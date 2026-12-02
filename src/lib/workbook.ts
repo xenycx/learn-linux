@@ -44,6 +44,7 @@ export const Section = z.discriminatedUnion('type', [
 		command: z.string(),
 		explanation: z.string(),
 		setup: z.string().optional(),
+		expect_error: z.boolean().optional(),
 		output: z.string().optional()
 	}),
 	z.object({

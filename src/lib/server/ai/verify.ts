@@ -67,7 +67,9 @@ export async function verifyWorkbook(wb: Workbook, log: (s: string) => void = ()
 				if (ex.setup) await run(vm, ex.setup, 'root');
 				const r = await run(vm, ex.command, 'user');
 				ex.output = (r.stdout + r.stderr).slice(0, 2500);
-				if (r.exitCode !== 0 && /command not found|No such file or directory/.test(r.stderr)) {
+				if (ex.expect_error) {
+					if (r.exitCode === 0) failures.push({ id: `example-${i + 1}`, phase: 'example', problem: `example is marked expect_error but succeeded: ${ex.command}`, ...r });
+				} else if (r.exitCode !== 0 && /command not found|No such file or directory/.test(r.stderr)) {
 					failures.push({ id: `example-${i + 1}`, phase: 'example', problem: `example command failed (exit ${r.exitCode}): ${ex.command}`, ...r });
 				}
 			}

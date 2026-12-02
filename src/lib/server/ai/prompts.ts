@@ -47,7 +47,7 @@ EXISTING CONCEPT CATALOG (reuse these ids when they fit): ${b.catalog.length ? b
 const SCHEMA = `{"day": int, "title": str, "summary": str, "estimated_minutes": int, "concepts_introduced": [id], "concepts_reinforced": [id],
  "sections": [
    {"type":"explain","markdown":str} |
-   {"type":"example","command":str,"explanation":str,"setup"?:str} |
+   {"type":"example","command":str,"explanation":str,"setup"?:str,"expect_error"?:bool} |
    {"type":"flags","command":str,"rows":[{"flag":str,"meaning":str,"mnemonic":str}]} |
    {"type":"try","prompt":str} |
    {"type":"exercise","id":kebab-id,"task":str,"setup":str,"check":str,"solution":str,"hints":[str],"concepts":[id]} |
@@ -61,7 +61,7 @@ const CONTRACT = `EXERCISE CONTRACT (an automated verifier runs every exercise o
 - "check": bash run as USER after the learner works. exit 0 = solved, non-zero = not yet. Check the RESULT, never the exact command typed; accept every correct way. It MUST fail right after setup. On failure print one short, helpful sentence to stdout. Compute expected values from the data itself.
 - "solution": bash run as USER that solves the task using ONLY known concepts and today's concepts (no tools the learner has not met); check must then pass.
 - "hints": 1-3, from gentle to almost-the-answer.
-- Example blocks: "command" runs as user after the example's optional "setup" (root); its real output is captured and shown, so keep the output short.`;
+- Example blocks: "command" runs as user after the example's optional "setup" (root); its real output is captured and shown, so keep the output short. An example that demonstrates an error on purpose (e.g. mkdir without -p) must set "expect_error": true.`;
 
 export const writerSystem = (lang: LangCode) => `You are an expert Linux instructor writing ONE day of a hands-on workbook. The learner reads it next to a live terminal and solves exercises that are checked automatically.
 
