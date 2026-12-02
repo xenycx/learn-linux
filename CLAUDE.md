@@ -57,6 +57,7 @@ A Linux course site where an AI writes the courses and learners practise in a re
 - **Lesson editor (`/admin/days/[id]`):** both languages side by side. Structure and scripts come from the primary language. Check in VM before saving. Every save, AI rewrite and restore keeps the old version in `day_versions`.
 - **Placement banks (`placement_banks`):** written by the AI per published course (job `placement_bank`, about $0.01 to $0.03). The autopilot writes missing ones when the queue is free. Admin can rewrite one from the course page.
 - **Older courses:** courses written before these rules may still delete `~/answers` in their setups, so Reset can wipe other answers there.
+- **Re-check (`recheck_days`, `src/lib/server/ai/recheck.ts`):** VM only, no AI. Each day stores `verified_with`; bump `VERIFY_VERSION` in `verify.ts` when the checks get stricter, and the autopilot re-checks every published day. A day that fails stays `published` (learners keep it) with `verification.recheck = true` and a note. The autopilot retries it once; `writeDay` keeps the old version live and only replaces it when the rewrite passes. Admin buttons: "Re-check all days" on `/admin`, "Re-check days" on a course.
 
 ## Lab image facts (learned the hard way)
 - **Compression:** the erofs image **must use zstd**. lz4 fails with ENOMEM on the wasm kernel (no vmap). Alpine's mkfs.erofs has no zstd, so `build.sh` uses Fedora's erofs-utils with `-zzstd,level=15 -C131072 -Efragments`, label `kwroot`.

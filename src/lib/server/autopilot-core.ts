@@ -37,6 +37,8 @@ export const MAX_DAY_RETRIES = 1;
 export const MAX_SUGGESTS_PER_DAY = 8;
 export const MIN_IDEAS = 3;
 export const MAX_BANK_ATTEMPTS = 2;
+/** Failed recheck_days jobs in 24 h before the autopilot stops starting new ones. */
+export const MAX_RECHECK_FAILS_PER_DAY = 3;
 
 const num = (v: unknown, d: number, lo: number, hi: number) => {
 	const n = Number(v);
@@ -62,7 +64,14 @@ export function normalizeSettings(raw: unknown): AutopilotSettings {
 }
 
 export type DayStatus = 'planned' | 'queued' | 'generating' | 'verifying' | 'translating' | 'needs_review' | 'published' | 'failed';
-export type DaySnap = { id: number; day: number; status: DayStatus; autoRetries: number };
+export type DaySnap = {
+	id: number;
+	day: number;
+	status: DayStatus;
+	autoRetries: number;
+	stale?: boolean; // published, but last checked with an older VERIFY_VERSION
+	flagged?: boolean; // published, but failed the re-check: still live, waiting for a rewrite
+};
 export type CourseSnap = {
 	id: number;
 	titles: string[]; // the title in every language it has
@@ -81,6 +90,7 @@ export type Snapshot = {
 	spent24h: number;
 	busyJobs: number; // jobs queued or running
 	suggests24h: number;
+	recheckFails24h?: number; // recheck_days jobs that failed in 24 h
 	courses: CourseSnap[]; // oldest first
 	ideas: IdeaSnap[]; // unused ideas, oldest first
 };
@@ -93,6 +103,7 @@ export type Action =
 	| { kind: 'dismiss_idea'; ideaId: number; title: string; reason: string }
 	| { kind: 'suggest' }
 	| { kind: 'placement_bank'; courseId: number; title: string; attempt: number }
+	| { kind: 'recheck'; days: number }
 	| { kind: 'wait'; reason: string };
 
 export const normTitle = (s: string) =>
@@ -106,11 +117,12 @@ const LEVEL_RANK: Record<string, number> = { beginner: 0, intermediate: 1, advan
 const levelRank = (l: string) => LEVEL_RANK[l.toLowerCase()] ?? 1;
 const money = (n: number) => `$${n.toFixed(2)}`;
 
+/** A day the AI should write again: it failed, needs review, or a live day failed the re-check. */
+export const isRetry = (d: DaySnap) => d.status === 'failed' || d.status === 'needs_review' || (d.status === 'published' && !!d.flagged);
+
 /** Days the autopilot should (re)write next, in order. Empty when the course is done. */
 export function pendingDays(c: CourseSnap): DaySnap[] {
-	return [...c.days]
-		.sort((a, b) => a.day - b.day)
-		.filter((d) => d.status === 'planned' || d.status === 'queued' || ((d.status === 'failed' || d.status === 'needs_review') && d.autoRetries < MAX_DAY_RETRIES));
+	return [...c.days].sort((a, b) => a.day - b.day).filter((d) => d.status === 'planned' || d.status === 'queued' || (isRetry(d) && d.autoRetries < MAX_DAY_RETRIES));
 }
 
 /** A course still needs work from the autopilot (and it has not given up on it). */
@@ -139,6 +151,11 @@ export function decide(s: Snapshot): Action[] {
 
 	if (s.busyJobs > 0) return [...out, { kind: 'wait', reason: `Queue busy (${s.busyJobs} job${s.busyJobs === 1 ? '' : 's'}), waiting` }];
 
+	// 0. Re-check published days written under older verifier rules. VM only, no
+	// AI, so no budget. The free queue (checked above) means at most one at a time.
+	const stale = s.courses.reduce((n, c) => n + c.days.filter((d) => d.status === 'published' && d.stale).length, 0);
+	if (stale > 0 && (s.recheckFails24h ?? 0) < MAX_RECHECK_FAILS_PER_DAY) return [...out, { kind: 'recheck', days: stale }];
+
 	let left = st.dailyBudgetUsd - s.spent24h;
 	const budgetWait = (): Action => ({ kind: 'wait', reason: `Budget reached (${money(s.spent24h)} of ${money(st.dailyBudgetUsd)} in 24 h), waiting` });
 
@@ -161,7 +178,7 @@ export function decide(s: Snapshot): Action[] {
 				title,
 				approve: c.status !== 'approved',
 				dayIds: chunk.map((d) => d.id),
-				retryDayIds: chunk.filter((d) => d.status === 'failed' || d.status === 'needs_review').map((d) => d.id)
+				retryDayIds: chunk.filter(isRetry).map((d) => d.id)
 			}
 		];
 	}

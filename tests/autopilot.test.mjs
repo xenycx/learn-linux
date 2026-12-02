@@ -1,7 +1,7 @@
 // Unit tests for the autopilot decision logic. Run: npm test (node --test tests/)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decide, normalizeSettings, needsBank, DEFAULTS, COST, MAX_SUGGESTS_PER_DAY, MAX_BANK_ATTEMPTS } from '../src/lib/server/autopilot-core.ts';
+import { decide, normalizeSettings, needsBank, DEFAULTS, COST, MAX_SUGGESTS_PER_DAY, MAX_BANK_ATTEMPTS, MAX_RECHECK_FAILS_PER_DAY, pendingDays } from '../src/lib/server/autopilot-core.ts';
 
 const on = { ...DEFAULTS, enabled: true };
 const snap = (o = {}) => ({ settings: on, force: false, spent24h: 0, busyJobs: 0, suggests24h: 0, courses: [], ideas: [], ...o });
@@ -189,4 +189,37 @@ test('placement: within the budget', () => {
 	// The create and suggest of the same tick come first.
 	const c = decide(snap({ settings: s, spent24h: 1 - COST.plan - COST.suggest - 0.01, courses: [live()], ideas: [idea(1)] }));
 	assert.deepEqual(kinds(c), ['create', 'suggest']);
+});
+
+test('re-check: stale published days get a recheck job first, with no budget needed', () => {
+	const c = course({ published: true, autoPublished: true, days: [day(1, 'published', { stale: true }), day(2, 'published', { stale: true }), day(3, 'planned')] });
+	const a = decide(snap({ spent24h: 5, courses: [c] }));
+	assert.deepEqual(kinds(a), ['recheck']);
+	assert.equal(a[0].days, 2);
+});
+
+test('re-check: never while the queue is busy, and stops after repeated job failures', () => {
+	const c = course({ published: true, autoPublished: true, days: [day(1, 'published', { stale: true })] });
+	assert.deepEqual(kinds(decide(snap({ busyJobs: 1, courses: [c] }))), ['wait']);
+	assert.ok(!kinds(decide(snap({ recheckFails24h: MAX_RECHECK_FAILS_PER_DAY, courses: [c], ideas: [idea(1), idea(2), idea(3), idea(4)] }))).includes('recheck'));
+	// Stale but not published (a draft day): not re-checked.
+	assert.ok(!kinds(decide(snap({ courses: [course({ days: [day(1, 'needs_review', { stale: true, autoRetries: 1 })] })] }))).includes('recheck'));
+});
+
+test('re-check: a flagged live day is retried once, even after older retries were reset', () => {
+	const flagged = day(2, 'published', { flagged: true, autoRetries: 0 });
+	const c = course({ published: true, autoPublished: true, days: [day(1, 'published'), flagged, day(3, 'published')] });
+	const [a] = decide(snap({ courses: [c] }));
+	assert.equal(a.kind, 'generate');
+	assert.deepEqual(a.dayIds, [2]);
+	assert.deepEqual(a.retryDayIds, [2]);
+	// After its one retry, the autopilot leaves it to the admin.
+	const done = course({ ...c, days: [day(1, 'published'), { ...flagged, autoRetries: 1 }] });
+	assert.equal(pendingDays(done).length, 0);
+	assert.ok(!kinds(decide(snap({ courses: [done], ideas: [idea(1), idea(2), idea(3), idea(4)] }))).includes('generate'));
+});
+
+test('re-check: published days that are not flagged are never rewritten', () => {
+	const c = course({ published: true, autoPublished: true, days: [day(1, 'published'), day(2, 'published', { autoRetries: 0 })] });
+	assert.equal(pendingDays(c).length, 0);
 });

@@ -21,6 +21,7 @@
 	const published = $derived(data.days.filter((d) => d.status === 'published').length);
 	const review = $derived(data.days.filter((d) => d.status === 'needs_review' || d.status === 'failed').length);
 	const bankBusy = $derived(data.bank?.status === 'queued' || data.bank?.status === 'writing');
+	const flagged = $derived(data.days.filter((d) => d.flagged).length);
 	const inFlight = $derived(data.days.filter((d) => working.includes(d.status)).length);
 	const lang: Record<string, string> = { en: 'English', ka: 'Georgian' };
 	const release: Record<string, string> = { all: 'all days at once', on_complete: 'after previous day', daily: 'one per day' };
@@ -82,6 +83,7 @@
 			<form method="POST" action="?/replan" use:enhance={keep}>
 				<button class="ghost small" disabled={busy} onclick={(e) => data.days.some((d) => d.langs.length) && !confirm('Re-planning replaces every day, including written workbooks. Continue?') && e.preventDefault()}><Icon name="retry" size={14} />Re-plan</button>
 			</form>
+			<form method="POST" action="?/recheck" use:enhance={keep}><button class="ghost small" disabled={busy || !published} title="Runs every published day in the lab again. No AI cost."><Icon name="check" size={13} />Re-check days</button></form>
 			<form method="POST" action="?/generateNext" use:enhance={keep}><button class="ghost small" disabled={busy}><Icon name="play" size={12} />Write next day</button></form>
 			<form method="POST" action="?/approve" use:enhance={keep}><button class="accent small" disabled={busy || !data.days.length}><Icon name="spark" size={14} />Approve & write all</button></form>
 			{#if busy}<form method="POST" action="?/cancelJobs" use:enhance={keep}><button class="ghost small danger"><Icon name="stop" size={14} />Stop</button></form>{/if}
@@ -94,6 +96,7 @@
 			<span class="mono dim">published</span>
 			{#if inFlight}<Status status="generating" label="{inFlight} in progress" />{/if}
 			{#if review}<Status status="needs_review" label="{review} to review" />{/if}
+			{#if flagged}<Status status="needs_review" label="{flagged} re-check failed" />{/if}
 		</div>
 	{/if}
 	{#if form?.message}<p class="err" role="alert">{form.message}</p>{/if}
@@ -108,6 +111,7 @@
 							<div class="tl">
 								<b>{d.plan.title}</b>
 								<Status status={d.status} />
+								{#if d.flagged}<Status status="needs_review" label="re-check failed" />{:else if d.stale}<Status status="queued" label="old rules" />{/if}
 								{#if d.plan.lab === 'concept'}<span class="tag">concept, no lab</span>{/if}
 								{#if d.langs.length}<span class="tag">{d.langs.join(' + ')} · v{d.version}</span>{/if}
 							</div>

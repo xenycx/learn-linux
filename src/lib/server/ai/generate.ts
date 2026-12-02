@@ -5,7 +5,8 @@ import { and, asc, eq, inArray, lt, desc } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { chatJSON, type Msg } from './llm';
 import * as P from './prompts';
-import { verifyWorkbook } from './verify';
+import { verifyWorkbook, VERIFY_VERSION } from './verify';
+import { isFlagged, RECHECK_NOTE } from './recheck';
 import { CoursePlan, Workbook, PlacementBank, bankProseOf, exercisesOf, proseOf, withBankProse, withProse } from '$lib/workbook';
 import { orderPath } from '$lib/path';
 import type { DayPlan, Lang } from '../db/schema';
@@ -106,8 +107,11 @@ export async function writeDay(dayId: number, ctx: Ctx) {
 	const course = await db.query.courses.findFirst({ where: eq(schema.courses.id, day.courseId) });
 	if (!course) throw new Error('course not found');
 	const allDays = await db.select().from(schema.courseDays).where(eq(schema.courseDays.courseId, course.id)).orderBy(asc(schema.courseDays.day));
+	// A live day the re-check flagged: learners keep the old version (status stays
+	// published) until the rewrite passes the lab check.
+	const live = day.status === 'published' && !!day.workbook && isFlagged(day.verification);
 	const setStatus = (status: typeof day.status) =>
-		db.update(schema.courseDays).set({ status, updatedAt: new Date() }).where(eq(schema.courseDays.id, dayId));
+		live ? Promise.resolve() : db.update(schema.courseDays).set({ status, updatedAt: new Date() }).where(eq(schema.courseDays.id, dayId));
 
 	await setStatus('generating');
 	const lang = course.primaryLang as P.LangCode;
@@ -169,6 +173,15 @@ export async function writeDay(dayId: number, ctx: Ctx) {
 	if (rows.length) await db.insert(schema.dayConcepts).values(rows).onConflictDoNothing();
 
 	const verified = !!result?.ok;
+	if (live && !verified) {
+		// Keep the old version live and flagged; the admin decides what to do next.
+		await db
+			.update(schema.courseDays)
+			.set({ verification: { ...(day.verification as object), rewrite: result?.failures ?? [] }, updatedAt: new Date() })
+			.where(eq(schema.courseDays.id, dayId));
+		await ctx.log(`Day ${day.day}: rewrite still failing, the old version stays live`);
+		return { verified };
+	}
 	// Keep the version this rewrite replaces (manual edits included).
 	if (day.workbook && Object.keys(day.workbook).length)
 		await db.insert(schema.dayVersions).values({ dayId, version: day.version, workbook: day.workbook, source: 'ai' });
@@ -178,8 +191,10 @@ export async function writeDay(dayId: number, ctx: Ctx) {
 			workbook: { [lang]: wb },
 			summary: wb.summary,
 			verification: result ?? null,
+			verifiedWith: VERIFY_VERSION,
 			version: day.version + 1,
-			status: verified ? (course.settings.translate ? 'translating' : 'published') : 'needs_review',
+			status: live ? 'published' : verified ? (course.settings.translate ? 'translating' : 'published') : 'needs_review',
+			...(live && day.note?.startsWith(RECHECK_NOTE) ? { note: null } : {}),
 			updatedAt: new Date()
 		})
 		.where(eq(schema.courseDays.id, dayId));
@@ -195,7 +210,8 @@ export async function translateDay(dayId: number, ctx: Ctx) {
 	const from = course.primaryLang as P.LangCode;
 	const to: P.LangCode = from === 'en' ? 'ka' : 'en';
 	const src = parse(Workbook, day.workbook[from], 'source workbook');
-	await db.update(schema.courseDays).set({ status: 'translating' }).where(eq(schema.courseDays.id, dayId));
+	// A day learners can already see stays visible while it is translated again.
+	if (day.status !== 'published') await db.update(schema.courseDays).set({ status: 'translating' }).where(eq(schema.courseDays.id, dayId));
 	await ctx.log(`  translating Day ${day.day} to ${P.langName(to)}…`);
 	const glossary = await db.select().from(schema.glossary);
 	const prose = proseOf(src);

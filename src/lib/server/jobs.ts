@@ -4,8 +4,9 @@
 import { and, asc, eq, gt, sql as dsql } from 'drizzle-orm';
 import { db, schema, sql } from './db';
 import * as gen from './ai/generate';
+import { recheckDays } from './ai/recheck';
 
-export type JobType = 'plan_course' | 'write_day' | 'translate_day' | 'generate_course' | 'suggest_courses' | 'write_review' | 'placement_bank';
+export type JobType = 'plan_course' | 'write_day' | 'translate_day' | 'generate_course' | 'suggest_courses' | 'write_review' | 'placement_bank' | 'recheck_days';
 
 export async function enqueue(type: JobType, payload: Record<string, unknown>, createdBy?: string) {
 	const [job] = await db.insert(schema.jobs).values({ type, payload, createdBy }).returning();
@@ -38,6 +39,9 @@ async function runJob(job: typeof schema.jobs.$inferSelect) {
 			return gen.writeReview(p.reviewId, ctx);
 		case 'placement_bank':
 			return gen.writePlacementBank(p.courseId, ctx);
+		case 'recheck_days':
+			// VM only, no AI. Day by day, and it stops when the job is cancelled.
+			return recheckDays({ courseId: p.courseId || undefined, force: !!job.payload.force }, ctx);
 		case 'generate_course': {
 			// Days in order, each building on the memory of the ones before it.
 			const fromDay = p.fromDay ?? 1;

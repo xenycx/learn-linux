@@ -10,6 +10,14 @@ import { exercisesOf, type Workbook } from '$lib/workbook';
 import type { Failure } from './prompts';
 import { personalizeScript } from '$lib/vm/personalize';
 
+/**
+ * Version of the verifier rules. Bump it when the checks get stricter: the
+ * autopilot then re-checks every published day (job recheck_days) and sends
+ * the ones that fail to the AI for a rewrite.
+ * 1: task paths must exist; all setups run together in page order.
+ */
+export const VERIFY_VERSION = 1;
+
 type Res = { exitCode: number | null; stdout: string; stderr: string };
 type VM = { exec: (f: string, a: string[], o: Record<string, unknown>) => Promise<Res> };
 

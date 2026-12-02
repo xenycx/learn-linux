@@ -10,6 +10,7 @@ import { env } from '$env/dynamic/private';
 import { db, schema, sql } from './db';
 import { enqueue } from './jobs';
 import { uniqueSlug } from './admin';
+import { VERIFY_VERSION } from './ai/verify';
 import { decide, isUnfinished, normalizeSettings, type Action, type AutopilotSettings, type CourseSnap, type Snapshot } from './autopilot-core';
 
 export { DEFAULTS, type AutopilotSettings } from './autopilot-core';
@@ -77,7 +78,15 @@ async function log(kind: string, message: string, courseId?: number) {
 async function snapshot(force: boolean): Promise<Snapshot> {
 	const courses = await db.select().from(schema.courses).orderBy(asc(schema.courses.createdAt), asc(schema.courses.id));
 	const days = await db
-		.select({ id: schema.courseDays.id, courseId: schema.courseDays.courseId, day: schema.courseDays.day, status: schema.courseDays.status, autoRetries: schema.courseDays.autoRetries })
+		.select({
+			id: schema.courseDays.id,
+			courseId: schema.courseDays.courseId,
+			day: schema.courseDays.day,
+			status: schema.courseDays.status,
+			autoRetries: schema.courseDays.autoRetries,
+			stale: dsql<boolean>`${schema.courseDays.workbook} is not null and ${schema.courseDays.verifiedWith} < ${VERIFY_VERSION}`,
+			flagged: dsql<boolean>`coalesce((${schema.courseDays.verification}->>'recheck')::boolean, false)`
+		})
 		.from(schema.courseDays);
 	const counts = await db
 		.select({ courseId: schema.autopilotLog.courseId, kind: schema.autopilotLog.kind, n: dsql<number>`count(*)::int` })
@@ -90,6 +99,10 @@ async function snapshot(force: boolean): Promise<Snapshot> {
 		.select({ suggests: dsql<number>`count(*)::int` })
 		.from(schema.jobs)
 		.where(and(eq(schema.jobs.type, 'suggest_courses'), gt(schema.jobs.createdAt, dsql`now() - interval '24 hours'`)));
+	const [{ recheckFails }] = await db
+		.select({ recheckFails: dsql<number>`count(*)::int` })
+		.from(schema.jobs)
+		.where(and(eq(schema.jobs.type, 'recheck_days'), eq(schema.jobs.status, 'failed'), gt(schema.jobs.createdAt, dsql`now() - interval '24 hours'`)));
 	const ideas = await db.select().from(schema.courseIdeas).where(eq(schema.courseIdeas.used, false)).orderBy(asc(schema.courseIdeas.id));
 	const banks = await db.select({ courseId: schema.placementBanks.courseId, status: schema.placementBanks.status }).from(schema.placementBanks);
 	return {
@@ -98,6 +111,7 @@ async function snapshot(force: boolean): Promise<Snapshot> {
 		spent24h: await spentLast24h(),
 		busyJobs: busy,
 		suggests24h: suggests,
+		recheckFails24h: recheckFails,
 		courses: courses.map(
 			(c): CourseSnap => ({
 				id: c.id,
@@ -149,7 +163,11 @@ async function run(a: Action, settings: AutopilotSettings): Promise<string> {
 						.set({ autoRetries: d.autoRetries + 1, note: d.status === 'needs_review' ? retryNote(d.verification) : d.note })
 						.where(eq(schema.courseDays.id, d.id));
 			}
-			await db.update(schema.courseDays).set({ status: 'queued' }).where(inArray(schema.courseDays.id, a.dayIds));
+			// Live days flagged by the re-check stay published while they are rewritten.
+			await db
+				.update(schema.courseDays)
+				.set({ status: 'queued' })
+				.where(and(inArray(schema.courseDays.id, a.dayIds), dsql`${schema.courseDays.status} <> 'published'`));
 			await enqueue('generate_course', { courseId: a.courseId, dayIds: a.dayIds, autopilot: true }, BY);
 			const parts = [a.approve ? 'Approved and writing' : 'Writing', `${a.dayIds.length} day${a.dayIds.length === 1 ? '' : 's'} of "${a.title}"`];
 			if (a.retryDayIds.length) parts.push(`(${a.retryDayIds.length} retried)`);
@@ -189,6 +207,12 @@ async function run(a: Action, settings: AutopilotSettings): Promise<string> {
 			await enqueue('placement_bank', { courseId: a.courseId, autopilot: true }, BY);
 			const m = `Writing the placement test for "${a.title}" (attempt ${a.attempt})`;
 			await log('placement', m, a.courseId);
+			return m;
+		}
+		case 'recheck': {
+			await enqueue('recheck_days', { autopilot: true }, BY);
+			const m = `Re-checking ${a.days} published day${a.days === 1 ? '' : 's'} with the new lab rules`;
+			await log('recheck', m);
 			return m;
 		}
 		case 'suggest': {

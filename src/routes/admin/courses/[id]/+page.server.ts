@@ -5,6 +5,11 @@ import { enqueue } from '$lib/server/jobs';
 import { recentJobs } from '$lib/server/admin';
 import type { DayPlan } from '$lib/server/db/schema';
 import type { PlacementBank } from '$lib/workbook';
+import { VERIFY_VERSION } from '$lib/server/ai/verify';
+import { isFlagged } from '$lib/server/ai/recheck';
+
+type Fail = { id: string; phase: string; problem: string };
+const failLines = (list: Fail[] | undefined, prefix = '') => (list ?? []).map((f) => `${prefix}${f.id} [${f.phase}] ${f.problem}`);
 
 const getCourse = async (id: number) => {
 	const c = await db.query.courses.findFirst({ where: eq(schema.courses.id, id) });
@@ -27,7 +32,13 @@ export const load = async ({ params }) => {
 			note: d.note,
 			version: d.version,
 			langs: Object.keys(d.workbook ?? {}),
-			failures: ((d.verification as { failures?: { id: string; phase: string; problem: string }[] } | null)?.failures ?? []).map((f) => `${f.id} [${f.phase}] ${f.problem}`)
+			// A live day that failed the re-check, and the failures of its rewrite if that failed too.
+			flagged: d.status === 'published' && isFlagged(d.verification),
+			stale: d.status === 'published' && !!d.workbook && d.verifiedWith < VERIFY_VERSION,
+			failures: [
+				...failLines((d.verification as { failures?: Fail[] } | null)?.failures),
+				...failLines((d.verification as { rewrite?: Fail[] } | null)?.rewrite, 'rewrite: ')
+			]
 		})),
 		jobs: await recentJobs({ courseId: course.id, dayIds: days.map((d) => d.id) }, 10),
 		bank: await bankView(course.id, course.primaryLang)
@@ -147,7 +158,13 @@ export const actions = {
 	regenerate: async ({ request, locals }) => {
 		const f = await request.formData();
 		const id = num(f, 'id');
-		await db.update(schema.courseDays).set({ status: 'queued', note: str(f, 'note') || null }).where(eq(schema.courseDays.id, id));
+		const day = await db.query.courseDays.findFirst({ where: eq(schema.courseDays.id, id) });
+		// A live day flagged by the re-check stays visible until its rewrite passes.
+		const live = day?.status === 'published' && isFlagged(day.verification);
+		await db
+			.update(schema.courseDays)
+			.set({ ...(live ? {} : { status: 'queued' as const }), note: str(f, 'note') || null })
+			.where(eq(schema.courseDays.id, id));
 		await enqueue('write_day', { dayId: id }, locals.user!.id);
 	},
 	translate: async ({ request, locals }) => {
@@ -169,6 +186,10 @@ export const actions = {
 			.values({ courseId: id, status: 'queued' })
 			.onConflictDoUpdate({ target: schema.placementBanks.courseId, set: { status: 'queued', error: null, updatedAt: new Date() } });
 		await enqueue('placement_bank', { courseId: id }, locals.user!.id);
+	},
+	/** Re-check every published day of this course in the lab (VM only, no AI). */
+	recheck: async ({ params, locals }) => {
+		await enqueue('recheck_days', { courseId: Number(params.id), force: true }, locals.user!.id);
 	},
 	cancelJobs: async ({ params }) => {
 		const id = Number(params.id);

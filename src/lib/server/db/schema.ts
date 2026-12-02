@@ -79,6 +79,7 @@ export const courseDays = pgTable(
 		note: text('note'), // admin's note for regeneration
 		autoRetries: integer('auto_retries').notNull().default(0), // retries started by the autopilot
 		verification: jsonb('verification').$type<unknown>(),
+		verifiedWith: integer('verified_with').notNull().default(0), // VERIFY_VERSION of the last lab check
 		version: integer('version').notNull().default(0),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 	},

@@ -12,6 +12,9 @@
 	let creating = $state(false);
 	let suggesting = $state(false);
 	const busy = $derived(data.jobs.some((j) => j.status === 'queued' || j.status === 'running'));
+	const recheckRunning = $derived(data.jobs.some((j) => j.type === 'recheck_days' && (j.status === 'queued' || j.status === 'running')));
+	const flagged = $derived(data.courses.reduce((n, c) => n + c.stats.flagged, 0));
+	const stale = $derived(data.courses.reduce((n, c) => n + c.stats.stale, 0));
 	const suggestRunning = $derived(data.jobs.some((j) => j.type === 'suggest_courses' && (j.status === 'queued' || j.status === 'running')));
 	onMount(() => {
 		const i = setInterval(() => busy && invalidateAll(), 3000);
@@ -45,6 +48,17 @@
 <Autopilot status={data.autopilot} />
 
 {#if data.courses.length}
+	<div class="recheck">
+		<p>
+			<Icon name="check" size={14} />
+			{#if recheckRunning}Re-checking days in the lab…
+			{:else if stale}{stale} published day{stale === 1 ? '' : 's'} checked with older lab rules.
+			{:else}Every published day passes the current lab rules{flagged ? `, except ${flagged} waiting for a rewrite` : ''}.{/if}
+		</p>
+		<form method="POST" action="?/recheck" use:enhance>
+			<button class="ghost small" disabled={recheckRunning} title="Runs every published day in the lab again. No AI cost.">Re-check all days</button>
+		</form>
+	</div>
 	<ul class="clist">
 		{#each data.courses as c (c.id)}
 			{@const other = c.primaryLang === 'en' ? 'ka' : 'en'}
@@ -58,6 +72,7 @@
 					<Status status={c.status} />
 					{#if c.stats.busy}<Status status="generating" label="{c.stats.busy} working" />{/if}
 					{#if c.stats.review}<Status status="needs_review" label="{c.stats.review} to review" />{/if}
+					{#if c.stats.flagged}<Status status="needs_review" label="{c.stats.flagged} re-check failed" />{/if}
 				</div>
 				<div class="cprog">
 					<Ascii value={c.stats.published} max={c.stats.total} width={10} label="{c.stats.published} of {c.stats.total} days published" />
@@ -275,6 +290,21 @@
 	}
 
 	/* Course rows */
+	.recheck {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		margin: 0 0 0.6rem;
+		font: 0.8rem/1.4 var(--mono);
+		color: var(--ink-2);
+	}
+	.recheck p {
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+		margin: 0;
+	}
 	.clist {
 		list-style: none;
 		margin: 0;

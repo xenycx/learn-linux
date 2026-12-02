@@ -5,6 +5,7 @@ import { db, schema } from '$lib/server/db';
 import { enqueue } from '$lib/server/jobs';
 import { recentJobs, totalCost, uniqueSlug } from '$lib/server/admin';
 import { autopilotStatus, runTick, saveSettings } from '$lib/server/autopilot';
+import { VERIFY_VERSION } from '$lib/server/ai/verify';
 
 export const load = async () => {
 	const courses = await db.select().from(schema.courses).orderBy(asc(schema.courses.position), desc(schema.courses.id));
@@ -14,12 +15,14 @@ export const load = async () => {
 			total: dsql<number>`count(*)::int`,
 			published: dsql<number>`count(*) filter (where status = 'published')::int`,
 			review: dsql<number>`count(*) filter (where status in ('needs_review','failed'))::int`,
-			busy: dsql<number>`count(*) filter (where status in ('queued','generating','verifying','translating'))::int`
+			busy: dsql<number>`count(*) filter (where status in ('queued','generating','verifying','translating'))::int`,
+			flagged: dsql<number>`count(*) filter (where status = 'published' and coalesce((verification->>'recheck')::boolean, false))::int`,
+			stale: dsql<number>`count(*) filter (where status = 'published' and workbook is not null and verified_with < ${VERIFY_VERSION})::int`
 		})
 		.from(schema.courseDays)
 		.groupBy(schema.courseDays.courseId);
 	return {
-		courses: courses.map((c) => ({ ...c, stats: stats.find((s) => s.courseId === c.id) ?? { total: 0, published: 0, review: 0, busy: 0 } })),
+		courses: courses.map((c) => ({ ...c, stats: stats.find((s) => s.courseId === c.id) ?? { total: 0, published: 0, review: 0, busy: 0, flagged: 0, stale: 0 } })),
 		ideas: await db.select().from(schema.courseIdeas).where(eq(schema.courseIdeas.used, false)).orderBy(desc(schema.courseIdeas.id)).limit(20),
 		jobs: await recentJobs(undefined, 12),
 		cost: await totalCost(),
@@ -72,6 +75,11 @@ export const actions = {
 		if (b.ideaId) await db.update(schema.courseIdeas).set({ used: true }).where(eq(schema.courseIdeas.id, b.ideaId));
 		await enqueue('plan_course', { courseId: course.id }, locals.user!.id);
 		redirect(303, `/admin/courses/${course.id}`);
+	},
+	/** Re-check every published day in the lab with the current rules (VM only, no AI). */
+	recheck: async ({ locals }) => {
+		await enqueue('recheck_days', { force: true }, locals.user!.id);
+		return { rechecking: true };
 	},
 	suggest: async ({ locals }) => {
 		await enqueue('suggest_courses', {}, locals.user!.id);

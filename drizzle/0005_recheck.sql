@@ -1,0 +1,1 @@
+ALTER TABLE "course_days" ADD COLUMN "verified_with" integer DEFAULT 0 NOT NULL;
