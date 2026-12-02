@@ -85,17 +85,62 @@ A Linux course site where an AI writes the courses and learners practise in a re
   - `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, from a GitHub OAuth app with callback `https://learn.xenyc.ge/auth/github/callback` (the logo for it is `static/brand/logo-512.png`)
   - `ADMIN_EMAILS` (the owner's GitHub email)
   - optional: `AUTOPILOT=1`, Google OAuth keys
-- **Status at the end of the first session:** the owner had not added these keys yet, so nobody could sign in on production and production had no courses. Ask whether they are done before testing production.
+- **Status (2026-12-03):**
+  - The owner has set all the keys. GitHub sign-in works and the owner is admin.
+  - The autopilot is running on production and has made the first course, "Shell Basics and File Skills" (8 days, live).
+  - The lesson editor, placement test, exercise auto-setup and re-check of old days are deployed (migrations 0003 to 0005).
 
 ## Autopilot
 - **Off by default.** Turn it on in `/admin` (Autopilot panel) or with `AUTOPILOT=1`.
-- **Budget:** `dailyBudgetUsd`, default $1 over 24 h. Rough cost: about $0.02 per plan or suggestion, about $0.05 per day, about $0.10 to $0.35 per course.
-- **Each tick:**
+- **Budget:** `dailyBudgetUsd`, default $1 over 24 h. Rough cost: about $0.02 per plan or suggestion, about $0.05 per day, about $0.10 to $0.35 per course, about $0.01 to $0.03 per placement bank. Re-checks are free (VM only).
+- **Each tick**, every `tickMinutes`, default 10 (logic in `autopilot-core.ts` `decide()`):
   1. Auto-publish any course with at least 1 published day.
   2. If the queue is busy, wait.
-  3. Otherwise continue the oldest unfinished course: plan it, approve it, write its days, and retry failed days once with a note.
-  4. Otherwise create a course from an idea, **only if all its prerequisite courses exist**. With an empty catalog, only a beginner idea that needs nothing.
-  5. Keep at least 3 startable ideas, with up to 8 suggestion runs per day.
+  3. **Re-check** published days that were verified with an older `VERIFY_VERSION` (job `recheck_days`, at most 3 failed runs in 24 h).
+  4. Continue the oldest unfinished course: plan it, approve it, write its days, and retry failed or flagged days once with a note.
+  5. Otherwise create a course from an idea, **only if all its prerequisite courses exist**. With an empty catalog, only a beginner idea that needs nothing.
+  6. Keep at least 3 startable ideas, with up to 8 suggestion runs per day.
+  7. Low priority: write a placement bank for a finished published course that has none.
+
+## Reading the admin screen (`/admin`)
+Use this to answer the owner's "what does this mean?" questions quickly.
+
+**Autopilot panel**
+- Header: on or off, AI spent in 24 h out of the budget, next step time, course count out of the max, queue size, and ideas in stock.
+- **Activity log:** the newest line is at the top. One line per action:
+
+| Label | Meaning |
+|---|---|
+| CREATE | A new course was made from an idea (title, level, days). |
+| PLAN | The AI is planning the course's days. Attempt N; it gives up after 2 failed attempts. |
+| GENERATE / WRITE | Days are being written, verified in the VM and translated (job `generate_course`). |
+| PUBLISH | The course became visible to learners (first day ready). |
+| SUGGEST | The AI was asked for new course ideas that continue the path. |
+| RECHECK | Old days are being re-tested against the current rules (no AI). |
+| PLACEMENT | A placement-test question bank is being written for a course. |
+| WAIT | Nothing started: the queue is busy (one job at a time), the budget is reached, or there's nothing to do. Normal. |
+| DISMISS | An idea was dropped, for example because it duplicates an existing course. |
+
+**Under the panel**
+- "Re-checking days in the lab…" means a `recheck_days` job is queued or running. The button stays grey until it is done.
+- **Course rows:** `#id`, title, `level · lang > translated lang · release mode`, a status pill (`draft`, `planning`, `planned`, `approved` = days are being or have been written), `[####----] published/total` days, Live (visible) or Hidden, and counts like "N working", "N to review", "re-check failed".
+
+**Day status pills** (course page)
+- `planned`, `queued`, `generating`, `verifying`, `translating`, `published`, `needs_review` (failed verification after 3 repairs), `failed` (the job crashed).
+- **re-check failed:** the day is still live but broke the new rules. The autopilot rewrites it once; if the rewrite fails, the old version stays live and the owner fixes it in the lesson editor.
+- **old rules:** the day hasn't been re-checked yet.
+
+**Recent jobs:** type, status (`queued`, `running`, `done`, `failed`, `cancelled`), AI cost, and the last log line. Click Log to see all of it.
+
+## Working with production safely
+- **Before pushing,** check that no AI job is running. A push deploys and restarts the app, and a restart interrupts the running job: it is re-queued and the interrupted day is rewritten. That's safe but costs extra. If the owner says a run is going, commit locally and wait for their go-ahead.
+- **Claude can't query the production database.** To see production state:
+  - `curl` the pages (`/healthz`, `/en`, course pages);
+  - MCP `panel_operations` (builds and deploys) and `panel_bot_logs` (stdout and stderr);
+  - `panel_env_list` (variable names only).
+  - For the admin view (jobs, autopilot log), ask the owner for a screenshot.
+- **Deploy check:** after the deploy, `/healthz` returns `ok`, and a course page plus `/en/placement` return 200. Those pages read the new columns, so a 200 means the migrations ran.
+- **After a deploy,** give the owner short numbered steps for anything they need to do in `/admin`.
 
 ## Local development
 ```bash
