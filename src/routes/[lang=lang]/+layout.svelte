@@ -15,7 +15,7 @@
 
 <header class="top">
 	<div class="container bar">
-		<a class="brand" href="/{data.lang}"><span class="prompt">$</span> {T.siteName}<span class="cursor"></span></a>
+		<a class="brand" href="/{data.lang}"><img class="mark" src="/brand/logo.svg" alt="" width="26" height="26" /><span class="prompt">$</span> {T.siteName}<span class="cursor"></span></a>
 		<nav>
 			<a href="/{data.lang}" aria-current={page.url.pathname === `/${data.lang}` ? 'page' : undefined}>{T.courses}</a>
 			<a href="/{data.lang}/me" aria-current={page.url.pathname.startsWith(`/${data.lang}/me`) ? 'page' : undefined}>{T.profile}</a>
@@ -57,6 +57,12 @@
 		display: flex;
 		align-items: center;
 		gap: 0.45rem;
+	}
+	.mark {
+		width: 26px;
+		height: 26px;
+		border-radius: 6px;
+		margin-right: 0.15rem;
 	}
 	.prompt {
 		color: var(--accent);

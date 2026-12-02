@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Linux Workshop">
+  <defs>
+    <pattern id="scan" width="512" height="8" patternUnits="userSpaceOnUse">
+      <rect width="512" height="2" fill="#ffffff" opacity="0.035"/>
+    </pattern>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#1f1c17"/>
+      <stop offset="1" stop-color="#0c0b09"/>
+    </radialGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="14" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="104" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="104" fill="url(#scan)"/>
+  <rect x="6" y="6" width="500" height="500" rx="99" fill="none" stroke="#45403a" stroke-width="4"/>
+  <!-- window dots -->
+  <circle cx="96" cy="100" r="15" fill="#3a352e"/>
+  <circle cx="144" cy="100" r="15" fill="#3a352e"/>
+  <circle cx="192" cy="100" r="15" fill="#f5a524"/>
+  <!-- prompt chevron -->
+  <path d="M118 196 L238 286 L118 376" fill="none" stroke="#f5a524" stroke-width="44" stroke-linecap="square" stroke-linejoin="miter" filter="url(#glow)"/>
+  <!-- block cursor -->
+  <rect x="272" y="330" width="128" height="46" fill="#ede7d8"/>
+</svg>
