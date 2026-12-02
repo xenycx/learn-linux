@@ -165,6 +165,9 @@ npm run dev                   # the built-in browser uses .claude/launch.json "l
 - **Design tokens:** in `src/lib/styles/app.css`. Icons are in `src/lib/components/Icon.svelte`; step tabs are `Stepper.svelte`.
 
 ## Not done yet / ideas
+- **Owner asked for these next (2026-12-03):**
+  - **Reject suggestions.** A Reject button with an optional reason on each course idea in `/admin`. Rejected ideas never become courses, and they go into the suggest prompt as "don't suggest anything like this: title (reason)". Also a "Reject course" action on a course the autopilot made that isn't written yet: cancel its jobs, delete it, and mark its idea rejected.
+  - **Live loading that shows what is happening.** Store progress on the running job (step, current, total, label): "Planning", "Writing day 3 of 8", "Checking exercise 4 of 6 in the lab", "Translating day 3", "Re-checking day 5 of 8", "Writing placement test". Show it live in `/admin` and on the course page as a terminal-style card with a `[###---]` bar, elapsed time and the latest log lines, refreshing every 2 s. Buttons show their own pending state (for example "Asking the AI…" after Suggest) until the job ends. Learner-side loading (lab boot stages) can get the same treatment.
 - Internet in the lab (Wisp proxy) for real `dnf install`, curl and similar.
 - A Rocky 8 image, for RHEL 8 versus 9 differences.
 - Checker messages ("not yet") come from bash, so they are English even on Georgian pages.
