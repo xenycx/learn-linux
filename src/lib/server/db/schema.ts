@@ -219,3 +219,18 @@ export const autopilotLog = pgTable(
 	},
 	(t) => [index('autopilot_log_at').on(t.at), index('autopilot_log_course').on(t.courseId, t.kind)]
 );
+
+// Earlier versions of a day's workbooks, saved before every manual edit and
+// AI rewrite, so the admin can restore one.
+export const dayVersions = pgTable(
+	'day_versions',
+	{
+		id: serial('id').primaryKey(),
+		dayId: integer('day_id').notNull().references(() => courseDays.id, { onDelete: 'cascade' }),
+		version: integer('version').notNull(),
+		workbook: jsonb('workbook').$type<Record<string, unknown>>().notNull(),
+		source: text('source').$type<'manual' | 'ai' | 'restore'>().notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [index('day_versions_day').on(t.dayId, t.version)]
+);

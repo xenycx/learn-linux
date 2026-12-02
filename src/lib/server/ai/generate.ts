@@ -23,7 +23,7 @@ class SchemaError extends Error {}
 
 /** Removes em/en dashes from prose the AI wrote (code is untouched: only prose fields are rewritten). */
 const undash = (t: string) => t.replace(/\s*[\u2014\u2013]\s*/g, (m, off: number, all: string) => (/[\d]/.test(all[off - 1] ?? '') && /[\d]/.test(all[off + m.length] ?? '') ? '-' : ', '));
-function plain(wb: Workbook): Workbook {
+export function plain(wb: Workbook): Workbook {
 	const prose = proseOf(wb);
 	for (const k of Object.keys(prose)) prose[k] = undash(prose[k]);
 	return withProse(wb, prose);
@@ -169,6 +169,9 @@ export async function writeDay(dayId: number, ctx: Ctx) {
 	if (rows.length) await db.insert(schema.dayConcepts).values(rows).onConflictDoNothing();
 
 	const verified = !!result?.ok;
+	// Keep the version this rewrite replaces (manual edits included).
+	if (day.workbook && Object.keys(day.workbook).length)
+		await db.insert(schema.dayVersions).values({ dayId, version: day.version, workbook: day.workbook, source: 'ai' });
 	await db
 		.update(schema.courseDays)
 		.set({
