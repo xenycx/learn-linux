@@ -91,7 +91,7 @@ class Lab {
 		// A shell the learner exits is replaced by a fresh one.
 		pty.ended.then(() => {
 			if (this.vm && this.pty === pty) {
-				for (const s of this.sinks) s(new TextEncoder().encode('\r\n[shell exited — starting a new one]\r\n'));
+				for (const s of this.sinks) s(new TextEncoder().encode('\r\n[shell exited. Starting a new one.]\r\n'));
 				void this.openShell();
 			}
 		});

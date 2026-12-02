@@ -1,95 +1,113 @@
 <script lang="ts">
 	import Markdown from './Markdown.svelte';
 	import Exercise from './Exercise.svelte';
-	import Quiz from './Quiz.svelte';
+	import Icon from './Icon.svelte';
 	import { lab } from '$lib/vm/lab.svelte';
+	import { useDrawer } from '$lib/day.svelte';
 	import { t, type Lang } from '$lib/i18n';
 	import { exercisesOf, type Workbook } from '$lib/workbook';
 
+	// Renders one part of a workbook: the reading part (explain, examples,
+	// flags, try-its) or the practice part (exercises, then the challenge).
+	// Quizzes have their own step (QuizRunner).
 	let {
 		wb,
+		part,
 		lang,
 		keyPrefix,
 		signedIn,
 		attempts = {},
-		passedCount = $bindable(0)
+		onpass
 	}: {
 		wb: Workbook;
+		part: 'learn' | 'practice';
 		lang: Lang;
 		keyPrefix: string;
 		signedIn: boolean;
 		attempts?: Record<string, { passed: boolean; hints: number }>;
-		passedCount?: number;
+		onpass?: (id: string) => void;
 	} = $props();
 	const T = $derived(t(lang));
-	const passed = new Set<string>();
-	const onpass = (id: string) => () => {
-		passed.add(id);
-		passedCount = passed.size;
-	};
-	const total = $derived(exercisesOf(wb).length);
+	const drawer = useDrawer();
+	const exercises = $derived(exercisesOf(wb).filter((e) => e !== wb.challenge));
+
+	function run(cmd: string) {
+		drawer?.show();
+		lab.type(cmd);
+	}
 </script>
 
-<p class="count mono">{T.exercisesDone(passedCount, total)}</p>
-
-{#each wb.sections as s, i (i)}
-	{#if s.type === 'explain'}
-		<Markdown src={s.markdown} />
-	{:else if s.type === 'example'}
-		<figure class="example">
-			<figcaption><span>{T.example}</span>
-				<button class="ghost small" onclick={() => lab.type(s.command)} disabled={lab.state !== 'ready'}>▶ {T.runInTerminal}</button>
-			</figcaption>
-			<pre class="cmd"><span class="ps">$</span> {s.command}</pre>
-			{#if s.output}<pre class="out" aria-label={T.output}>{s.output}</pre>{/if}
-			<Markdown src={s.explanation} />
-		</figure>
-	{:else if s.type === 'flags'}
-		<div class="flags">
-			<table>
-				<thead><tr><th>{T.flag}</th><th>{T.meaning}</th><th>{T.mnemonic}</th></tr></thead>
-				<tbody>
-					{#each s.rows as r, j (j)}
-						<tr><td><code>{r.flag}</code></td><td>{r.meaning}</td><td class="mn">{r.mnemonic}</td></tr>
-					{/each}
-				</tbody>
-			</table>
-			<p class="muted cap"><code>{s.command}</code></p>
-		</div>
-	{:else if s.type === 'try'}
-		<aside class="try"><b>{T.tryIt} →</b> <Markdown src={s.prompt} /></aside>
-	{:else if s.type === 'exercise'}
-		<Exercise ex={s} attemptKey="{keyPrefix}:{s.id}" {lang} {signedIn} initial={attempts[`${keyPrefix}:${s.id}`]} onpass={onpass(s.id)} />
-	{:else if s.type === 'quiz'}
-		<Quiz q={s} {lang} />
+{#if part === 'learn'}
+	{#each wb.sections as s, i (i)}
+		{#if s.type === 'explain'}
+			<Markdown src={s.markdown} />
+		{:else if s.type === 'example'}
+			<figure class="example">
+				<figcaption>
+					<span>{T.example}</span>
+					<button class="ghost small run" onclick={() => run(s.command)} disabled={lab.state !== 'ready'} title={lab.state !== 'ready' ? T.labBooting : undefined}>
+						<Icon name="play" size={12} />
+						{T.runInTerminal}
+					</button>
+				</figcaption>
+				<pre class="cmd" class:alone={!s.output}><span class="ps">$</span> {s.command}</pre>
+				{#if s.output}<pre class="out" aria-label={T.output}>{s.output}</pre>{/if}
+				<Markdown src={s.explanation} />
+			</figure>
+		{:else if s.type === 'flags'}
+			<div class="flags">
+				<table>
+					<thead><tr><th>{T.flag}</th><th>{T.meaning}</th><th>{T.mnemonic}</th></tr></thead>
+					<tbody>
+						{#each s.rows as r, j (j)}
+							<tr><td><code>{r.flag}</code></td><td>{r.meaning}</td><td class="mn">{r.mnemonic}</td></tr>
+						{/each}
+					</tbody>
+				</table>
+				<p class="muted cap"><code>{s.command}</code></p>
+			</div>
+		{:else if s.type === 'try'}
+			<aside class="try">
+				<span class="try-tag"><Icon name="terminal" size={15} /> {T.tryIt}</span>
+				<Markdown src={s.prompt} />
+			</aside>
+		{/if}
+	{/each}
+{:else}
+	{#each exercises as ex, i (ex.id)}
+		<Exercise {ex} n={i + 1} attemptKey="{keyPrefix}:{ex.id}" {lang} {signedIn} initial={attempts[`${keyPrefix}:${ex.id}`]} onpass={() => onpass?.(ex.id)} />
+	{/each}
+	{#if wb.challenge}
+		<Exercise ex={wb.challenge} challenge attemptKey="{keyPrefix}:{wb.challenge.id}" {lang} {signedIn} initial={attempts[`${keyPrefix}:${wb.challenge.id}`]} onpass={() => onpass?.(wb.challenge!.id)} />
 	{/if}
-{/each}
-
-{#if wb.challenge}
-	<Exercise ex={wb.challenge} challenge attemptKey="{keyPrefix}:{wb.challenge.id}" {lang} {signedIn} initial={attempts[`${keyPrefix}:${wb.challenge.id}`]} onpass={onpass(wb.challenge.id)} />
 {/if}
 
 <style>
-	.count {
-		font: 600 0.78rem/1 var(--mono);
-		color: var(--ink-3);
-	}
 	.example {
-		margin: 1rem 0;
+		margin: 1.4rem 0;
 	}
 	figcaption {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
+		gap: 0.6rem;
 		font: 700 0.72rem/1 var(--mono);
 		text-transform: uppercase;
 		letter-spacing: 0.1em;
 		color: var(--ink-3);
+		margin-bottom: 0.1rem;
+	}
+	.run {
+		text-transform: none;
+		letter-spacing: 0;
 	}
 	.cmd {
 		margin-bottom: 0;
 		border-radius: 8px 8px 0 0;
 		white-space: pre-wrap;
+	}
+	.cmd.alone {
+		border-radius: 8px;
 	}
 	.ps {
 		color: var(--accent);
@@ -98,18 +116,19 @@
 	.out {
 		margin-top: 0;
 		border-radius: 0 0 8px 8px;
-		background: #23262c;
-		color: #b9b5a8;
+		background: #161513;
+		border-top: 0;
+		color: var(--ink-2);
 		max-height: 320px;
 	}
-	.cmd:only-of-type {
-		border-radius: 8px;
+	.flags {
+		margin: 1.2rem 0;
+		overflow-x: auto;
 	}
 	.flags table {
 		width: 100%;
 		border-collapse: collapse;
 		font-size: 0.92rem;
-		margin-top: 0.8rem;
 	}
 	.flags th {
 		text-align: left;
@@ -134,13 +153,24 @@
 		margin-top: 0.3rem;
 	}
 	.try {
-		border-left: 3px solid var(--ink);
-		padding: 0.3rem 0.9rem;
-		margin: 1rem 0;
+		display: grid;
+		gap: 0.1rem;
+		padding: 0.7rem 1rem 0.5rem;
+		margin: 1.2rem 0;
 		background: var(--paper-2);
-		border-radius: 0 8px 8px 0;
+		border: 1px solid var(--rule);
+		border-radius: 8px;
 	}
-	.try :global(.md p:first-child) {
-		display: inline;
+	.try-tag {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		font: 700 0.72rem/1 var(--mono);
+		text-transform: uppercase;
+		letter-spacing: 0.1em;
+		color: var(--accent-ink);
+	}
+	.try :global(.md p) {
+		margin: 0.35rem 0;
 	}
 </style>

@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import '@xterm/xterm/css/xterm.css';
 	import { lab } from './lab.svelte';
+	import Icon from '$lib/components/Icon.svelte';
 	import { t, type Lang } from '$lib/i18n';
 
 	let { lang }: { lang: Lang } = $props();
@@ -20,10 +21,10 @@
 				lineHeight: 1.2,
 				cursorBlink: true,
 				theme: {
-					background: '#14161a',
-					foreground: '#e4e1d8',
-					cursor: '#f0b44c',
-					selectionBackground: '#3a3f4a',
+					background: '#0a0a09',
+					foreground: '#e8e3d4',
+					cursor: '#f5a524',
+					selectionBackground: '#5a4419',
 					black: '#1b1d22', red: '#e06c5c', green: '#9ccc65', yellow: '#f0b44c',
 					blue: '#6fa8dc', magenta: '#c792ea', cyan: '#5fc4c4', white: '#d8d4c8'
 				}
@@ -62,14 +63,14 @@
 <div class="term-wrap">
 	<div class="term-bar">
 		<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-		<span class="title">user@rocky9 — {T.terminal}</span>
+		<span class="title">user@rocky9 · {T.terminal}</span>
 		<span class="status" data-state={lab.state}>
-			{#if lab.state === 'ready'}● {T.labReady}
-			{:else if lab.state === 'booting' || lab.state === 'checking'}◌ {lab.message ? T.labDownloading(lab.message) : T.labBooting}
-			{:else if lab.state === 'error'}✕ {T.labError}
+			{#if lab.state === 'ready'}<i class="led"></i>{T.labReady}
+			{:else if lab.state === 'booting' || lab.state === 'checking'}<i class="led"></i>{lab.message ? T.labDownloading(lab.message) : T.labBooting}
+			{:else if lab.state === 'error'}<i class="led"></i>{T.labError}
 			{/if}
 		</span>
-		<button class="reset" onclick={() => confirm(T.resetConfirm) && lab.reset()} title={T.resetLab}>↺</button>
+		<button class="reset" onclick={() => confirm(T.resetConfirm) && lab.reset()} title={T.resetLab} aria-label={T.resetLab}><Icon name="retry" size={14} /></button>
 	</div>
 	{#if lab.state === 'unsupported'}
 		<div class="notice">{T.labUnsupported}<small>{lab.message}</small></div>
@@ -84,27 +85,28 @@
 		display: flex;
 		flex-direction: column;
 		height: 100%;
-		background: #14161a;
-		border-radius: 10px;
+		background: #0a0a09;
+		border: 1px solid var(--rule-2);
+		border-radius: 8px;
 		overflow: hidden;
-		box-shadow: 0 1px 0 #ffffff10 inset, 0 12px 40px -18px #0008;
+		box-shadow: 0 18px 50px -24px #000;
 	}
 	.term-bar {
 		display: flex;
 		align-items: center;
 		gap: 0.75rem;
-		padding: 0.5rem 0.75rem;
-		background: #1d2026;
-		color: #a7a294;
-		font: 500 0.78rem/1 var(--mono);
-		border-bottom: 1px solid #ffffff0d;
+		padding: 0.45rem 0.6rem 0.45rem 0.75rem;
+		background: #161513;
+		color: #a39a86;
+		font: 500 0.76rem/1 var(--mono);
+		border-bottom: 1px solid var(--rule);
 	}
 	.dots i {
 		display: inline-block;
 		width: 9px;
 		height: 9px;
 		border-radius: 50%;
-		background: #3a3d44;
+		background: #34302a;
 		margin-right: 4px;
 	}
 	.title {
@@ -113,27 +115,55 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
+	.status {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		white-space: nowrap;
+	}
+	.led {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: currentColor;
+		box-shadow: 0 0 8px currentColor;
+	}
 	.status[data-state='ready'] {
-		color: #9ccc65;
+		color: var(--ok);
 	}
 	.status[data-state='booting'],
 	.status[data-state='checking'] {
-		color: #f0b44c;
+		color: var(--accent);
+	}
+	.status[data-state='booting'] .led,
+	.status[data-state='checking'] .led {
+		animation: pulse 1.2s ease-in-out infinite;
+	}
+	@keyframes pulse {
+		50% {
+			opacity: 0.3;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.led {
+			animation: none !important;
+		}
 	}
 	.status[data-state='error'] {
-		color: #e06c5c;
+		color: var(--bad);
 	}
 	.reset {
 		background: none;
 		border: 1px solid #ffffff1a;
 		color: inherit;
-		border-radius: 6px;
-		padding: 0.2rem 0.45rem;
+		border-radius: 4px;
+		padding: 0.25rem 0.35rem;
 		cursor: pointer;
 	}
 	.reset:hover {
-		color: #e4e1d8;
+		color: #e8e3d4;
 		border-color: #ffffff40;
+		background: none;
 	}
 	.term {
 		flex: 1;
@@ -142,12 +172,12 @@
 	}
 	.notice {
 		padding: 1rem;
-		color: #f0b44c;
+		color: var(--accent);
 		font-size: 0.9rem;
 		display: grid;
 		gap: 0.3rem;
 	}
 	.notice small {
-		color: #a7a294;
+		color: #a39a86;
 	}
 </style>

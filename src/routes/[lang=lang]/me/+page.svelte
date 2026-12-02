@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import { t, pick } from '$lib/i18n';
 	import { guest } from '$lib/progress.svelte';
+	import Ascii from '$lib/components/Ascii.svelte';
 	let { data, form } = $props();
 	const T = $derived(t(data.lang));
 	let guestCount = $state(0);
@@ -21,7 +22,8 @@
 <div class="container page">
 	<h1>{T.profile}</h1>
 	{#if !data.signedIn}
-		<p>{T.guestNote} — {T.completed}: <b>{guestCount}</b></p>
+		<p>{T.guestNote}</p>
+		<p class="mono">{T.completed}: <b>{guestCount}</b></p>
 		<p class="muted">{T.signInWhy}</p>
 		<a class="btn" href="/{data.lang}/login?next=/{data.lang}/me">{T.signIn}</a>
 	{:else}
@@ -30,8 +32,7 @@
 			{#each data.courses as c (c.courseId)}
 				<li>
 					<a href="/{data.lang}/c/{c.slug}">{pick(c.title, data.lang)}</a>
-					<div class="meter"><div style="width:{(c.done / c.total) * 100}%"></div></div>
-					<span class="mono">{c.done}/{c.total}</span>
+					<Ascii value={c.done} max={c.total} width={14} label={T.courseProgress(c.done, c.total)} />
 				</li>
 			{/each}
 		</ul>
@@ -80,19 +81,21 @@
 	}
 	.courses li {
 		display: grid;
-		grid-template-columns: 1fr 200px 60px;
+		grid-template-columns: 1fr auto;
 		gap: 1rem;
 		align-items: center;
+		padding: 0.8rem 1rem;
+		background: var(--card);
+		border: 1px solid var(--rule);
+		border-radius: var(--radius);
 	}
-	.meter {
-		height: 6px;
-		background: var(--paper-2);
-		border-radius: 99px;
-		overflow: hidden;
+	.courses a {
+		font-weight: 700;
+		color: var(--ink);
+		text-decoration: none;
 	}
-	.meter div {
-		height: 100%;
-		background: var(--accent);
+	.courses a:hover {
+		color: var(--accent-ink);
 	}
 	.mono {
 		font-family: var(--mono);
@@ -112,12 +115,14 @@
 	.chip {
 		font: 500 0.78rem/1 var(--mono);
 		padding: 0.35rem 0.55rem;
-		border-radius: 6px;
+		border-radius: 4px;
 		background: color-mix(in srgb, var(--ok-soft) calc(var(--s, 0.5) * 100%), var(--paper-2));
+		color: color-mix(in srgb, var(--ok) calc(var(--s, 0.5) * 100%), var(--ink-2));
 		border: 1px solid var(--rule);
 	}
 	.chip.weak {
 		background: var(--bad-soft);
+		color: var(--bad);
 	}
 	.rv {
 		margin-top: 1.5rem;
@@ -139,7 +144,8 @@
 			grid-template-columns: 1fr;
 		}
 		.courses li {
-			grid-template-columns: 1fr 80px 50px;
+			grid-template-columns: 1fr;
+			gap: 0.4rem;
 		}
 	}
 </style>

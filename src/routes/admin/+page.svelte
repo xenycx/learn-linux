@@ -33,10 +33,10 @@
 				<td><a href="/admin/courses/{c.id}"><b>{pick(c.title)}</b></a><br /><small class="muted">{c.brief.level} · {c.primaryLang}{c.settings.translate ? ' → ' + (c.primaryLang === 'en' ? 'ka' : 'en') : ''} · release: {c.settings.release}</small></td>
 				<td><span class="pill">{c.status}</span>{#if c.stats.busy}<span class="pill warn">working…</span>{/if}{#if c.stats.review}<span class="pill bad">{c.stats.review} need review</span>{/if}</td>
 				<td class="mono">{c.stats.published}/{c.stats.total}</td>
-				<td>{c.published ? '✓ published' : '—'}</td>
+				<td>{c.published ? '✓ published' : '-'}</td>
 			</tr>
 		{:else}
-			<tr><td colspan="5" class="muted">No courses yet — create one below or ask the AI for ideas.</td></tr>
+			<tr><td colspan="5" class="muted">No courses yet. Create one below or ask the AI for ideas.</td></tr>
 		{/each}
 	</tbody>
 </table>
@@ -79,7 +79,7 @@
 			<h2>Course ideas</h2>
 			<form method="POST" action="?/suggest" use:enhance><button class="ghost small">✦ Suggest courses</button></form>
 		</div>
-		{#if form?.suggested}<p class="muted">The AI is thinking — ideas appear here in a minute.</p>{/if}
+		{#if form?.suggested}<p class="muted">The AI is thinking. Ideas appear here in a minute.</p>{/if}
 		<ul class="ideas">
 			{#each data.ideas as i (i.id)}
 				<li>

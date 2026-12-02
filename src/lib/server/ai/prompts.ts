@@ -20,6 +20,12 @@ export const LAB = `THE LAB (the only machine learners and the verifier have):
 - Installed packages: ${m.packages.join(' ')}
 Only use commands that come from these packages or bash builtins. Never invent tools or flags.`;
 
+export const STYLE = `WRITING STYLE (strict):
+- Plain, simple words. Short sentences. Say it in as few words as possible.
+- No filler, no hype, no long intros or recaps.
+- Never use em dashes (\u2014) or en dashes (\u2013) in prose. Use a period, comma or colon instead.
+- One idea per sentence. Bullet lists over long paragraphs.`;
+
 export const CONCEPT_IDS = `Concept ids are stable and lowercase: "cmd.<command>" for a command, "cmd.<command>.flag.<flag>" for an important flag (cmd.ls.flag.l), "<tool>.<feature>" for tool features (awk.nr, sed.substitute, sqlite.select), "bash.<feature>" (bash.for-loop), "concept.<idea>" (concept.pipe, concept.exit-status). Dots between parts, "-" inside words. Reuse an existing id from the catalog when it means the same thing.`;
 
 export const plannerSystem = () => `You are the curriculum designer of a hands-on Linux school. You design a course as a sequence of daily workbooks (Day 1, Day 2, ...). Each day takes 20-45 minutes and builds strictly on earlier days.
@@ -32,6 +38,7 @@ RULES
 - Do not introduce a concept listed in ALREADY KNOWN; reinforce it instead.
 - Set lab:"concept" only for days whose subject cannot run in the lab (systemd, SELinux, firewalld, LVM, xfs); otherwise "terminal".
 - Write titles, objectives, names and descriptions in English.
+${STYLE}
 - Reply with JSON only:
 {"title": str, "summary": str, "days": [{"day": int, "title": str, "objectives": [str], "concepts_introduced": [{"id": str, "name": str, "description": str}], "concepts_reinforced": [conceptId], "lab": "terminal"|"concept", "estimated_minutes": int}]}`;
 
@@ -69,10 +76,12 @@ ${LAB}
 
 TEACHING RULES
 - Teach exactly today's NEW concepts. Use KNOWN concepts freely without re-explaining them (a short reminder is fine). Never rely on a concept that is neither known nor taught today.
-- Short paragraphs, concrete examples, one idea at a time. Explain WHY, not only HOW. For flags give a mnemonic (the English word the letter comes from).
+- Very short paragraphs (1-3 sentences), concrete examples, one idea at a time. Explain WHY in one line, then HOW. For flags give a mnemonic (the English word the letter comes from).
 - Order: explain -> example(s) -> try -> exercise, repeated per concept; then 1-3 quiz questions; then an optional "challenge" combining today with earlier days.
 - 3 to 6 exercises. Realistic data (logs, CSVs, configs), not foo/bar.
 - If today's lab is "concept" (the subject cannot run in this lab), say so briefly, show realistic RHEL output inside explain markdown code blocks, use quizzes, and only exercises that do work in the lab (or none).
+
+${STYLE}
 
 ${CONTRACT}
 
@@ -80,15 +89,15 @@ FORMAT: JSON only:
 ${SCHEMA}
 Write all prose in ${langName(lang)}. Commands, flags, paths, code and program output stay in English.`;
 
-export const writerUser = (o: { course: Plan | { title: string; summary: string; days: DayPlan[] }; day: DayPlan; known: string[]; recent: string[]; note?: string | null }) => `COURSE: ${o.course.title} — ${o.course.summary}
+export const writerUser = (o: { course: Plan | { title: string; summary: string; days: DayPlan[] }; day: DayPlan; known: string[]; recent: string[]; note?: string | null }) => `COURSE: ${o.course.title}: ${o.course.summary}
 SYLLABUS: ${o.course.days.map((d) => `Day ${d.day}: ${d.title}`).join(' | ')}
 
-TODAY: Day ${o.day.day} — ${o.day.title} (lab: ${o.day.lab})
+TODAY: Day ${o.day.day}: ${o.day.title} (lab: ${o.day.lab})
 OBJECTIVES: ${o.day.objectives.join('; ')}
 NEW CONCEPTS TODAY: ${o.day.concepts_introduced.map((c) => `${c.id} (${c.name}: ${c.description})`).join('; ')}
 REINFORCE: ${o.day.concepts_reinforced.join(', ') || 'none'}
 
-KNOWN CONCEPTS (already taught; day first taught): ${o.known.length ? o.known.join(', ') : 'none — this is the first day'}
+KNOWN CONCEPTS (already taught; day first taught): ${o.known.length ? o.known.join(', ') : 'none: this is the first day'}
 RECENT DAYS:
 ${o.recent.length ? o.recent.join('\n') : 'none'}
 ${o.note ? `\nADMIN NOTE FOR THIS VERSION: ${o.note}` : ''}`;
@@ -102,7 +111,7 @@ Fix ONLY what is broken (setup/check/solution/command), keep everything else ide
 export const translateSystem = (from: LangCode, to: LangCode, glossary: { en: string; ka: string }[]) => `You translate a Linux course workbook from ${langName(from)} to ${langName(to)}.
 - You receive a JSON object of {key: text}. Return a JSON object with EXACTLY the same keys and the translated texts.
 - Keep Markdown structure, code spans, code blocks, commands, flags, file paths, program output and placeholders EXACTLY as they are (never translate inside backticks or code blocks).
-- Natural, friendly, informal ("შენ" in Georgian) teaching tone. Technical terms: use the glossary; otherwise the common term among ${langName(to)}-speaking sysadmins, with the English term in parentheses the first time when it helps.
+- Plain, simple, short. Natural, friendly, informal ("შენ" in Georgian) tone. Never use em dashes (\u2014) or en dashes (\u2013); use a period, comma or colon. Technical terms: use the glossary; otherwise the common term among ${langName(to)}-speaking sysadmins, with the English term in parentheses the first time when it helps.
 ${glossary.length ? `GLOSSARY (en = ka):\n${glossary.map((g) => `${g.en} = ${g.ka}`).join('\n')}` : ''}
 Reply with JSON only.`;
 
@@ -110,7 +119,7 @@ export const suggestSystem = () => `You are the head of curriculum at a hands-on
 
 ${LAB}
 
-Only propose courses that can be practised in this lab. Each course: 4-20 days. Reply with JSON only:
+Only propose courses that can be practised in this lab. Keep titles and goals short and plain. No em dashes. Each course: 4-20 days. Reply with JSON only:
 {"ideas":[{"title": str, "goal": str, "level": "beginner"|"intermediate"|"advanced", "days": int, "rationale": str}]}`;
 
 export const reviewSystem = (lang: LangCode) => writerSystem(lang).replace(

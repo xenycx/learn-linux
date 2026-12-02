@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { courseBySlug, daysOf, userProgress, workbookFor } from '$lib/server/progress';
 import type { Lang } from '$lib/i18n';
+import { exercisesOf } from '$lib/workbook';
 
 export const load = async ({ params, locals }) => {
 	const course = await courseBySlug(params.slug);
@@ -20,6 +21,8 @@ export const load = async ({ params, locals }) => {
 				title: wb?.title ?? d.plan.title,
 				summary: wb?.summary ?? null,
 				minutes: wb?.estimated_minutes ?? d.plan.estimated_minutes,
+				exercises: wb ? exercisesOf(wb).length : 0,
+				quizzes: wb ? wb.sections.filter((s) => s.type === 'quiz').length : 0,
 				concepts: d.plan.concepts_introduced.map((c) => c.name),
 				completedAt: prog?.get(d.id)?.completedAt?.getTime() ?? null,
 				started: !!prog?.get(d.id)

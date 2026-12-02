@@ -17,8 +17,8 @@
 	<div class="container bar">
 		<a class="brand" href="/{data.lang}"><span class="prompt">$</span> {T.siteName}<span class="cursor"></span></a>
 		<nav>
-			<a href="/{data.lang}">{T.courses}</a>
-			<a href="/{data.lang}/me">{T.profile}</a>
+			<a href="/{data.lang}" aria-current={page.url.pathname === `/${data.lang}` ? 'page' : undefined}>{T.courses}</a>
+			<a href="/{data.lang}/me" aria-current={page.url.pathname.startsWith(`/${data.lang}/me`) ? 'page' : undefined}>{T.profile}</a>
 			{#if data.user?.role === 'admin'}<a href="/admin">{T.admin}</a>{/if}
 			<a class="lang" href={switchHref} data-sveltekit-reload hreflang={other}>{other === 'ka' ? 'ქართ' : 'EN'}</a>
 			{#if data.user}
@@ -37,7 +37,7 @@
 <style>
 	.top {
 		border-bottom: 1px solid var(--rule);
-		background: color-mix(in srgb, var(--paper) 88%, white);
+		background: color-mix(in srgb, var(--paper) 86%, transparent);
 		position: sticky;
 		top: 0;
 		z-index: 20;
@@ -67,6 +67,7 @@
 		background: var(--accent);
 		display: inline-block;
 		animation: blink 1.1s steps(1) infinite;
+		box-shadow: var(--glow);
 	}
 	@keyframes blink {
 		50% {
@@ -88,11 +89,14 @@
 		color: var(--ink-2);
 		text-decoration: none;
 	}
-	nav a:hover {
+	nav a:hover,
+	nav a[aria-current='page'] {
 		color: var(--ink);
 	}
-	nav .btn {
-		color: var(--paper);
+	nav a[aria-current='page'] {
+		text-decoration: underline;
+		text-decoration-color: var(--accent);
+		text-underline-offset: 6px;
 	}
 	.lang {
 		font: 600 0.78rem/1 var(--mono);

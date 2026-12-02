@@ -20,6 +20,14 @@ function parse<T>(s: z.ZodType<T>, raw: unknown, label: string): T {
 }
 class SchemaError extends Error {}
 
+/** Removes em/en dashes from prose the AI wrote (code is untouched: only prose fields are rewritten). */
+const undash = (t: string) => t.replace(/\s*[\u2014\u2013]\s*/g, (m, off: number, all: string) => (/[\d]/.test(all[off - 1] ?? '') && /[\d]/.test(all[off + m.length] ?? '') ? '-' : ', '));
+function plain(wb: Workbook): Workbook {
+	const prose = proseOf(wb);
+	for (const k of Object.keys(prose)) prose[k] = undash(prose[k]);
+	return withProse(wb, prose);
+}
+
 async function upsertConcepts(list: { id: string; name: string; description: string }[]) {
 	for (const c of list) await db.insert(schema.concepts).values(c).onConflictDoNothing();
 }
@@ -103,7 +111,7 @@ export async function writeDay(dayId: number, ctx: Ctx) {
 	await setStatus('generating');
 	const lang = course.primaryLang as P.LangCode;
 	const { known, recent } = await memoryFor(course.id, day.day, course.prereqCourseIds);
-	await ctx.log(`Writing Day ${day.day} "${day.plan.title}" in ${P.langName(lang)} — memory: ${known.length} known concepts`);
+	await ctx.log(`Writing Day ${day.day} "${day.plan.title}" in ${P.langName(lang)}. Memory: ${known.length} known concepts`);
 	const msgs: Msg[] = [
 		{ role: 'system', content: P.writerSystem(lang) },
 		{
@@ -131,12 +139,13 @@ export async function writeDay(dayId: number, ctx: Ctx) {
 			raw = await chatJSON(msgs, { label: `fix format d${day.day}`, jobId: ctx.jobId });
 			continue;
 		}
+		wb = plain(wb);
 		wb.day = day.day;
 		await setStatus('verifying');
 		await ctx.log(`  verifying in the lab (attempt ${attempt + 1})…`);
 		result = await verifyWorkbook(wb, (s) => void ctx.log(s));
 		if (result.ok || attempt === MAX_REPAIRS) break;
-		await ctx.log(`  ${result.failures.length} failing — asking the AI to repair`);
+		await ctx.log(`  ${result.failures.length} failing, asking the AI to repair`);
 		await setStatus('generating');
 		msgs.push({ role: 'assistant', content: JSON.stringify(raw) }, { role: 'user', content: P.repairUser(result.failures) });
 		raw = await chatJSON(msgs, { label: `repair d${day.day}`, jobId: ctx.jobId });
@@ -195,7 +204,7 @@ export async function translateDay(dayId: number, ctx: Ctx) {
 	);
 	const missing = Object.keys(prose).filter((k) => typeof out[k] !== 'string');
 	if (missing.length) await ctx.log(`  ${missing.length} strings left untranslated`);
-	const translated = withProse(src, out);
+	const translated = plain(withProse(src, out));
 	await db
 		.update(schema.courseDays)
 		.set({ workbook: { ...day.workbook, [to]: translated }, status: 'published', updatedAt: new Date() })
@@ -261,7 +270,7 @@ export async function writeReview(reviewId: number, ctx: Ctx) {
 	let wb: Workbook | undefined;
 	for (let attempt = 0; attempt <= MAX_REPAIRS; attempt++) {
 		try {
-			wb = parse(Workbook, raw, 'review');
+			wb = plain(parse(Workbook, raw, 'review'));
 		} catch (e) {
 			if (!(e instanceof SchemaError)) throw e;
 			msgs.push({ role: 'assistant', content: JSON.stringify(raw) }, { role: 'user', content: `Invalid format: ${e.message}. Return the complete corrected JSON.` });
