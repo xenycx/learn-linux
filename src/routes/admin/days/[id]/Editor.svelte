@@ -412,17 +412,26 @@
 	.card {
 		background: var(--card);
 		border: 1px solid var(--rule);
-		border-left: 3px solid var(--rule-2);
-		border-radius: 0 var(--radius) var(--radius) 0;
+		border-radius: var(--radius);
 		padding: 0.8rem 1rem 1rem;
 		display: grid;
 		gap: 0.7rem;
 	}
-	.card[data-type='exercise'] {
-		border-left-color: var(--accent);
+	/* Section kind shown as a small square marker before the type label. */
+	.type::before {
+		content: '';
+		display: inline-block;
+		width: 0.5rem;
+		height: 0.5rem;
+		margin-right: 0.45rem;
+		background: var(--rule-2);
+		vertical-align: 0.05rem;
 	}
-	.card[data-type='quiz'] {
-		border-left-color: var(--ok);
+	.card[data-type='exercise'] .type::before {
+		background: var(--accent);
+	}
+	.card[data-type='quiz'] .type::before {
+		background: var(--ok);
 	}
 	.card.head {
 		margin: 0.8rem 0 0.4rem;
