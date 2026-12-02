@@ -143,6 +143,29 @@ class Lab {
 		this.input(cmd.replace(/\n+$/, '') + '\r');
 	}
 
+	private setups: Promise<unknown> = Promise.resolve();
+	/**
+	 * Runs a setup script as root, once. A marker file in the home remembers
+	 * it, so it survives reloads (and goes away with a lab reset). Setups run
+	 * one after another, in the order they were asked for, so two never touch
+	 * the same folder at once. `force` runs it again (Reset). `clear` is a
+	 * marker prefix to drop first, because this setup may have replaced
+	 * files that those setups made. Returns null when it was already done.
+	 */
+	setupOnce(key: string, script: string, o: { force?: boolean; clear?: string } = {}): Promise<ExecResult | null> {
+		const m = (k: string) => `/home/user/.ll-prepared-${k.replace(/[^a-zA-Z0-9_.-]+/g, '-')}`;
+		const marker = m(key);
+		const job = this.setups.then(async () => {
+			if (!o.force && (await this.exec(`test -e ${marker}`, 'user')).exitCode === 0) return null;
+			if (o.clear) await this.exec(`rm -f ${m(o.clear)}*`, 'user');
+			const r = await this.exec(script, 'root');
+			if (r.exitCode === 0) await this.exec(`touch ${marker}`, 'user');
+			return r;
+		});
+		this.setups = job.catch(() => {});
+		return job;
+	}
+
 	async exec(script: string, user: 'root' | 'user' = 'user'): Promise<ExecResult> {
 		await this.boot();
 		if (!this.vm) throw new Error(this.message || 'lab not running');

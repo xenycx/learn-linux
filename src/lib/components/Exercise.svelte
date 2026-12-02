@@ -31,9 +31,11 @@
 	let passed = $state(false);
 	let hints = $state(0);
 	let busy = $state<'' | 'prepare' | 'check'>('');
-	let prepared = $state(false);
 	let message = $state('');
 	let failed = $state(false);
+	// The setup marker is per day and exercise: "<day>-x-<id>". Examples use
+	// "<day>-e-<n>" (WorkbookView), so an example's setup can clear these.
+	const setupKey = $derived(attemptKey.replace(':', '-x-'));
 
 	onMount(() => {
 		const init = initial ?? (signedIn ? null : guest.attempt(attemptKey));
@@ -42,34 +44,45 @@
 			onpass?.();
 		}
 		hints = init?.hints ?? 0;
+		// The exercise's files must be there when the learner starts, without
+		// a button. Each exercise sets up once (in page order, one at a time).
+		if (!passed) void prepare();
 	});
 
-	async function prepare() {
+	/** Runs setup once; with force (Reset) runs it again. */
+	async function prepare(force = false): Promise<'ran' | 'done' | 'failed'> {
 		busy = 'prepare';
-		message = '';
-		const r = await lab.exec(ex.setup, 'root');
-		busy = '';
-		prepared = r.exitCode === 0;
-		message = prepared ? T.prepared : `${r.stdout}${r.stderr}`.trim();
-		failed = !prepared;
+		try {
+			const r = await lab.setupOnce(setupKey, ex.setup, { force });
+			if (r && r.exitCode !== 0) {
+				message = `${r.stdout}${r.stderr}`.trim() || `setup exited ${r.exitCode}`;
+				failed = true;
+				return 'failed';
+			}
+			if (force) {
+				message = T.resetDone;
+				failed = false;
+			}
+			return r ? 'ran' : 'done';
+		} catch {
+			return 'failed'; // the lab can't run here; the buttons say so
+		} finally {
+			busy = '';
+		}
 	}
 
 	async function check() {
-		busy = 'check';
-		if (!prepared && !passed) {
-			// Make sure the exercise's files exist (setup is idempotent... but
-			// would wipe work); only run it if the learner never prepared.
-			const probe = await lab.exec(`test -e /home/user/.ll-prepared-${ex.id}`, 'user');
-			if (probe.exitCode !== 0) {
-				await lab.exec(ex.setup, 'root');
-				await lab.exec(`touch /home/user/.ll-prepared-${ex.id}`, 'user');
-				prepared = true;
-				busy = '';
+		if (!passed) {
+			const p = await prepare();
+			if (p === 'failed') return;
+			if (p === 'ran') {
+				// Its files were missing (for example an example replaced them).
 				message = T.prepared;
 				failed = false;
 				return;
 			}
 		}
+		busy = 'check';
 		const r = await lab.exec(ex.check, 'user');
 		busy = '';
 		const ok = r.exitCode === 0;
@@ -80,11 +93,6 @@
 			onpass?.();
 		}
 		await saveAttempt(signedIn, attemptKey, ok, hints, ex.concepts).catch(() => {});
-	}
-
-	async function markPrepared() {
-		await prepare();
-		if (prepared) await lab.exec(`touch /home/user/.ll-prepared-${ex.id}`, 'user');
 	}
 </script>
 
@@ -99,8 +107,8 @@
 	</header>
 	<div class="task"><Markdown src={ex.task} /></div>
 	<div class="row">
-		<button class="ghost" onclick={markPrepared} disabled={!!busy || lab.state === 'unsupported'}>
-			{busy === 'prepare' ? T.preparing : T.prepare}
+		<button class="ghost" onclick={() => prepare(true)} disabled={!!busy || lab.state === 'unsupported'} title={T.resetExerciseTitle}>
+			{#if busy === 'prepare'}{T.preparing}{:else}<Icon name="retry" size={14} /> {T.resetExercise}{/if}
 		</button>
 		<button class="accent" onclick={check} disabled={!!busy || lab.state === 'unsupported'}>
 			{#if !busy && passed}<Icon name="check" size={15} />{/if}

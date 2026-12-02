@@ -9,6 +9,17 @@
 	const T = $derived(t(data.lang));
 	const day = useDay();
 	const list = $derived(exercisesOf(data.wb));
+	// The layout's attempts are loaded once per day; exercises passed since
+	// then (on this visit) live in the day state. An exercise shown as passed
+	// also does not set up its files again.
+	const attempts = $derived.by(() => {
+		const out = { ...data.attempts };
+		for (const id of day.passed) {
+			const k = `${data.day.id}:${id}`;
+			out[k] = out[k] ? { ...out[k], passed: true } : { attempts: 1, hints: 0, passed: true };
+		}
+		return out;
+	});
 </script>
 
 <svelte:head><title>{T.stepPractice} · {T.day} {data.day.day}: {data.wb.title}</title></svelte:head>
@@ -30,7 +41,7 @@
 			<li class="count"><Ascii value={day.passedCount} max={day.exerciseTotal} width={10} label={T.exercisesDone(day.passedCount, day.exerciseTotal)} /></li>
 		</ol>
 	</div>
-	<WorkbookView wb={data.wb} part="practice" lang={data.lang} keyPrefix={String(data.day.id)} signedIn={!!data.user} attempts={data.attempts} onpass={(id) => day.passed.add(id)} />
+	<WorkbookView wb={data.wb} part="practice" lang={data.lang} keyPrefix={String(data.day.id)} signedIn={!!data.user} {attempts} onpass={(id) => day.passed.add(id)} />
 {/if}
 
 <style>

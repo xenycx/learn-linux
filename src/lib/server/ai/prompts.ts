@@ -63,13 +63,17 @@ const SCHEMA = `{"day": int, "title": str, "summary": str, "estimated_minutes": 
  "challenge"?: {"type":"exercise", ...same fields as an exercise}}`;
 
 const CONTRACT = `EXERCISE CONTRACT (an automated verifier runs every exercise on a fresh machine; broken ones are rejected):
-- "setup": bash run as ROOT before the learner starts. Create every file, directory, user and data the task needs, under /home/user/<day-folder>/ (then chown -R user:user it) or elsewhere as needed. Idempotent (rm -rf the folder first), no network.
+- "setup": bash run as ROOT before the learner starts. The learner's lab runs ALL setups of the day once, in page order, then the learner works. So:
+  - Create every file and directory the task names, at exactly the paths the task uses.
+  - Each exercise gets its own folder: /home/user/<day-folder>/<exercise-id>/. rm -rf only that folder first, then chown -R user:user it. Other needs (users, files elsewhere) are fine.
+  - Never delete or empty ~/answers or another exercise's files. Use mkdir -p /home/user/answers and rm -f only this exercise's own answer file.
+  - Idempotent, no network.
 - "task": the OUTCOME the learner must reach (a file with certain content, a permission, an answer saved in ~/answers/<id>.txt, ...). Say exactly where results go. Markdown allowed.
 - "check": bash run as USER after the learner works. exit 0 = solved, non-zero = not yet. Check the RESULT, never the exact command typed; accept every correct way. It MUST fail right after setup. On failure print one short, helpful sentence to stdout. Compute expected values from the data itself.
 - Never hard-code a user name in checks or tasks. To test an owner use the uid (stat -c %u FILE = 1000) or compare with $(id -un). chown in setup may use user:user. Refer to the learner's home as ~ or /home/user.
 - "solution": bash run as USER that solves the task using ONLY known concepts and today's concepts (no tools the learner has not met); check must then pass.
 - "hints": 1-3, from gentle to almost-the-answer.
-- Example blocks: "command" runs as user after the example's optional "setup" (root); its real output is captured and shown, so keep the output short. An example that demonstrates an error on purpose (e.g. mkdir without -p) must set "expect_error": true.`;
+- Example blocks: "command" runs as user after the example's optional "setup" (root); its real output is captured and shown, so keep the output short. Example setups use their own folder, /home/user/<day-folder>/examples/, never an exercise's folder. An example that demonstrates an error on purpose (e.g. mkdir without -p) must set "expect_error": true.`;
 
 export const writerSystem = (lang: LangCode) => `You are an expert Linux instructor writing ONE day of a hands-on workbook. The learner reads it next to a live terminal and solves exercises that are checked automatically.
 

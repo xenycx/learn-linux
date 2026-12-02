@@ -31,8 +31,21 @@
 	const drawer = useDrawer();
 	const exercises = $derived(exercisesOf(wb).filter((e) => e !== wb.challenge));
 
-	function run(cmd: string) {
+	let running = $state(-1);
+	// An example's files come from its own setup. Run it once before the
+	// command. It may replace files that other setups of this day made, so it
+	// clears their markers: they set up again when needed.
+	async function run(cmd: string, setup: string | undefined, i: number) {
 		drawer?.show();
+		if (setup) {
+			running = i;
+			try {
+				await lab.setupOnce(`${keyPrefix}-e-${i}`, setup, { clear: `${keyPrefix}-` });
+			} catch {
+				/* the lab can't run here */
+			}
+			running = -1;
+		}
 		lab.type(cmd);
 	}
 </script>
@@ -45,7 +58,7 @@
 			<figure class="example">
 				<figcaption>
 					<span>{T.example}</span>
-					<button class="ghost small run" onclick={() => run(s.command)} disabled={lab.state !== 'ready'} title={lab.state !== 'ready' ? T.labBooting : undefined}>
+					<button class="ghost small run" onclick={() => run(s.command, s.setup, i)} disabled={lab.state !== 'ready' || running === i} title={lab.state !== 'ready' ? T.labBooting : undefined}>
 						<Icon name="play" size={12} />
 						{T.runInTerminal}
 					</button>
