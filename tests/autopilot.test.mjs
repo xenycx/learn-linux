@@ -120,3 +120,25 @@ test('normalizeSettings fills defaults and clamps', () => {
 	assert.equal(s.release, 'all');
 	assert.equal(s.primaryLang, 'ka');
 });
+
+test('path: an empty catalog starts with a beginner course that needs nothing', () => {
+	const ideas = [
+		idea(1, { level: 'intermediate', title: 'Awk' }),
+		idea(2, { level: 'beginner', title: 'Scripting', prereqs: ['Shell basics'] }),
+		idea(3, { level: 'beginner', title: 'First steps in the shell' })
+	];
+	const [a] = decide(snap({ ideas }));
+	assert.equal(a.kind, 'create');
+	assert.equal(a.ideaId, 3);
+});
+
+test('path: never creates a course before its prerequisite courses exist', () => {
+	const ideas = [idea(1, { title: 'Bash scripting', prereqs: ['Shell basics'] }), idea(2, { title: 'Awk', level: 'intermediate', prereqs: ['Text tools'] })];
+	const a = decide(snap({ ideas }));
+	assert.ok(!a.some((x) => x.kind === 'create'), 'nothing is startable');
+	assert.ok(a.some((x) => x.kind === 'suggest'), 'asks for startable ideas');
+	const courses = [course({ id: 5, titles: ['Shell basics'], days: [day(1, 'published')], published: true, autoPublished: true })];
+	const [b] = decide(snap({ courses, ideas }));
+	assert.equal(b.ideaId, 1);
+	assert.deepEqual(b.prereqIds, [5]);
+});

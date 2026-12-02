@@ -166,8 +166,12 @@ export function decide(s: Snapshot): Action[] {
 	}
 	const prereqIds = (i: IdeaSnap) => i.prereqs.map((t) => byTitle.get(normTitle(t)));
 	const ready = (i: IdeaSnap) => prereqIds(i).every((id) => id !== undefined);
-	// Ideas whose prerequisites exist first, then beginner before advanced, then oldest.
-	const ranked = [...fresh].sort((a, b) => Number(ready(b)) - Number(ready(a)) || levelRank(a.level) - levelRank(b.level) || a.id - b.id);
+	// Build the catalog as a path: only ideas whose prerequisite courses all
+	// exist can start. An empty catalog starts with a beginner course that
+	// needs nothing. Then beginner before advanced, then oldest.
+	const startable = (i: IdeaSnap) =>
+		ready(i) && (s.courses.length > 0 || (i.prereqs.length === 0 && levelRank(i.level) === 0));
+	const ranked = fresh.filter(startable).sort((a, b) => levelRank(a.level) - levelRank(b.level) || a.prereqs.length - b.prereqs.length || a.id - b.id);
 	const pick = ranked[0];
 	if (pick) {
 		if (left < COST.plan) return [...out, budgetWait()];
@@ -184,7 +188,8 @@ export function decide(s: Snapshot): Action[] {
 	}
 
 	// 3. Keep a few ideas in stock.
-	if (fresh.length - (pick ? 1 : 0) < MIN_IDEAS) {
+	// Count only ideas that can start soon; blocked ones do not keep the path moving.
+	if (ranked.length - (pick ? 1 : 0) < MIN_IDEAS) {
 		if (s.suggests24h >= MAX_SUGGESTS_PER_DAY) {
 			if (!pick) out.push({ kind: 'wait', reason: `No course ideas left and ${MAX_SUGGESTS_PER_DAY} suggestion runs in 24 h, waiting` });
 		} else if (left >= COST.suggest) out.push({ kind: 'suggest' });

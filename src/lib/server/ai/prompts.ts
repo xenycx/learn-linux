@@ -120,8 +120,14 @@ export const suggestSystem = () => `You are the head of curriculum at a hands-on
 
 ${LAB}
 
-Only propose courses that can be practised in this lab. Never repeat or rename an existing or already suggested course. Keep titles and goals short and plain. No em dashes. Each course: 4-20 days.
-"prereqs": exact titles of courses a learner should finish first, taken from EXISTING COURSES or from earlier ideas in your own list. Use [] for a course that needs nothing. A beginner course usually needs nothing.
+THE CATALOG IS ONE LEARNING PATH. Learners take courses in order; each course builds on the ones before it.
+- Read the CURRENT PATH (in learning order, with what each course already teaches). Propose the NEXT steps on that path.
+- If the path is EMPTY: your first idea MUST be the foundation course for absolute beginners ("first steps in the Linux shell": what a terminal is, the prompt, pwd, ls, cd, files and directories, getting help). It needs nothing. Then ideas that build on it, one small step at a time.
+- Order your list in learning order: simplest first. An idea may only depend on courses in the CURRENT PATH or on ideas EARLIER in your own list.
+- Prefer filling gaps close to what learners already know over jumping to advanced topics. Advanced topics come only after their basics exist.
+- Do not teach again what the path already covers; build on it.
+- Only propose courses that can be practised in this lab. Never repeat or rename an existing or already suggested course. Keep titles and goals short and plain. No em dashes. Each course: 4-20 days.
+"prereqs": exact titles of the courses a learner must finish first (from CURRENT PATH or earlier in your list). Use [] only for the foundation course or a truly standalone beginner course.
 Reply with JSON only:
 {"ideas":[{"title": str, "goal": str, "level": "beginner"|"intermediate"|"advanced", "days": int, "rationale": str, "prereqs": [str]}]}`;
 

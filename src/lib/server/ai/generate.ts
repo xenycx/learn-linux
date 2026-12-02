@@ -7,6 +7,7 @@ import { chatJSON, type Msg } from './llm';
 import * as P from './prompts';
 import { verifyWorkbook } from './verify';
 import { CoursePlan, Workbook, proseOf, withProse } from '$lib/workbook';
+import { orderPath } from '$lib/path';
 import type { DayPlan, Lang } from '../db/schema';
 import type { z } from 'zod';
 
@@ -234,7 +235,26 @@ const normTitle = (s: string) =>
 		.trim();
 
 export async function suggestCourses(ctx: Ctx) {
-	const existing = await db.select({ title: schema.courses.title, brief: schema.courses.brief }).from(schema.courses);
+	const existing = await db
+		.select({ id: schema.courses.id, title: schema.courses.title, brief: schema.courses.brief, prereqCourseIds: schema.courses.prereqCourseIds, position: schema.courses.position })
+		.from(schema.courses);
+	// What each course teaches (introduced concepts), so the AI builds on it.
+	const taught = await db
+		.select({ courseId: schema.courseDays.courseId, concept: schema.dayConcepts.conceptId })
+		.from(schema.dayConcepts)
+		.innerJoin(schema.courseDays, eq(schema.courseDays.id, schema.dayConcepts.dayId))
+		.where(eq(schema.dayConcepts.kind, 'introduced'));
+	const titleOf = (id: number) => existing.find((c) => c.id === id)?.title.en ?? existing.find((c) => c.id === id)?.title.ka ?? '?';
+	const path = orderPath(existing.map((c) => ({ ...c, level: c.brief.level })));
+	const pathText = path.length
+		? path
+				.map((c, i) => {
+					const pre = c.prereqCourseIds.map(titleOf).join(', ') || 'nothing';
+					const cs = [...new Set(taught.filter((t) => t.courseId === c.id).map((t) => t.concept))].slice(0, 25).join(', ');
+					return `${i + 1}. ${titleOf(c.id)} [${c.brief.level}, ${c.brief.days} days] needs: ${pre}. Teaches: ${cs || c.brief.goal}`;
+				})
+				.join('\n')
+		: 'EMPTY (no courses yet)';
 	// Used ideas too (created or dismissed), so the AI does not offer them again.
 	const ideas = await db.select({ title: schema.courseIdeas.title }).from(schema.courseIdeas).orderBy(desc(schema.courseIdeas.id)).limit(300);
 	const res = await chatJSON<{ ideas: { title: string; goal: string; level: string; days: number; rationale: string; prereqs?: string[] }[] }>(
@@ -242,9 +262,12 @@ export async function suggestCourses(ctx: Ctx) {
 			{ role: 'system', content: P.suggestSystem() },
 			{
 				role: 'user',
-				content: `EXISTING COURSES: ${existing.map((c) => `${c.title.en ?? c.title.ka} (${c.brief.days} days, ${c.brief.level})`).join('; ') || 'none'}
-ALREADY SUGGESTED (do not repeat): ${ideas.map((i) => i.title).join('; ') || 'none'}
-Propose 6 new courses. Cover topic areas the catalog does not cover yet. List beginner courses first.`
+				content: `CURRENT PATH (learning order):
+${pathText}
+
+ALREADY SUGGESTED, waiting to be built (do not repeat; you may depend on them only if listed in CURRENT PATH): ${ideas.map((i) => i.title).join('; ') || 'none'}
+
+Propose 6 new courses that continue this path, simplest first.`
 			}
 		],
 		{ label: 'suggest courses', jobId: ctx.jobId, maxTokens: 8000 }

@@ -25,6 +25,13 @@
 	const next = $derived(rows.find((r) => !r.done && r.unlock === 'open'));
 	const allDone = $derived(rows.length > 0 && doneCount === rows.length);
 	const dayHref = (n: number) => `/${data.lang}/c/${data.course.slug}/day/${n}`;
+	// Linked courses on the path. Guests: progress from this browser.
+	let guestCourses = $state<Record<number, number>>({});
+	onMount(() => {
+		if (!data.user) guestCourses = guest.completedByCourse();
+	});
+	const isDone = (c: { id: number; total: number; done: number | null }) => c.total > 0 && (c.done ?? guestCourses[c.id] ?? 0) >= c.total;
+	const nextAfter = $derived(data.path.after[0]);
 </script>
 
 <svelte:head><title>{pick(data.course.title, data.lang)} · {T.siteName}</title></svelte:head>
@@ -43,13 +50,44 @@
 		</div>
 		<div class="st-act">
 			{#if allDone}
-				<a class="btn accent big" href="/{data.lang}/c/{data.course.slug}/certificate">{T.certificate} <Icon name="arrow-right" size={17} /></a>
+				{#if nextAfter}
+					<a class="btn accent big" href="/{data.lang}/c/{nextAfter.slug}">{T.nextCourse}: {pick(nextAfter.title, data.lang)} <Icon name="arrow-right" size={17} /></a>
+				{/if}
+				<a class="btn {nextAfter ? 'ghost' : 'accent'} big" href="/{data.lang}/c/{data.course.slug}/certificate">{T.certificate} <Icon name="arrow-right" size={17} /></a>
 			{:else if next}
 				<a class="btn accent big" href={dayHref(next.day)}>{doneCount ? T.continue : T.start} · {T.day} {next.day} <Icon name="arrow-right" size={17} /></a>
 			{/if}
 		</div>
 		{#if !data.user}<p class="muted guest">{T.guestNote}</p>{/if}
 	</section>
+
+	{#if data.path.before.length || data.path.after.length}
+		<nav class="pathlinks" aria-label={T.nextCourse}>
+			{#if data.path.before.length}
+				<div>
+					<span class="pl-h mono">{T.beforeThis}</span>
+					{#each data.path.before as c (c.id)}
+						<a href="/{data.lang}/c/{c.slug}" class:ok={isDone(c)}>
+							<span class="mark" aria-hidden="true">{isDone(c) ? '✓' : '·'}</span>
+							{pick(c.title, data.lang)}
+							{#if !isDone(c)}<small>{T.notDoneYet}</small>{/if}
+						</a>
+					{/each}
+				</div>
+			{/if}
+			{#if data.path.after.length}
+				<div>
+					<span class="pl-h mono">{T.afterThis}</span>
+					{#each data.path.after as c (c.id)}
+						<a href="/{data.lang}/c/{c.slug}" class:ok={isDone(c)}>
+							<span class="mark" aria-hidden="true">{isDone(c) ? '✓' : '→'}</span>
+							{pick(c.title, data.lang)}
+						</a>
+					{/each}
+				</div>
+			{/if}
+		</nav>
+	{/if}
 
 	<ol class="days">
 		{#each rows as d (d.id)}
@@ -87,6 +125,48 @@
 </div>
 
 <style>
+	.pathlinks {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+		gap: 0.8rem 1.5rem;
+		margin: 1.2rem 0 0;
+		padding: 0.9rem 1rem;
+		border: 1px dashed var(--rule-2);
+		border-radius: var(--radius);
+	}
+	.pathlinks div {
+		display: grid;
+		gap: 0.35rem;
+		align-content: start;
+	}
+	.pl-h {
+		font-size: 0.7rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--ink-3);
+	}
+	.pathlinks a {
+		color: var(--ink);
+		text-decoration: none;
+		display: flex;
+		gap: 0.5rem;
+		align-items: baseline;
+	}
+	.pathlinks a:hover {
+		color: var(--accent-ink);
+	}
+	.pathlinks .mark {
+		font-family: var(--mono);
+		color: var(--accent);
+		width: 1ch;
+	}
+	.pathlinks a.ok .mark {
+		color: var(--ok);
+	}
+	.pathlinks small {
+		color: var(--ink-3);
+		font-size: 0.75rem;
+	}
 	.wrap {
 		max-width: 880px;
 		padding-top: 2rem;

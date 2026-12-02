@@ -4,6 +4,7 @@
 	import { guest } from '$lib/progress.svelte';
 	import Ascii from '$lib/components/Ascii.svelte';
 	import Icon from '$lib/components/Icon.svelte';
+	import { nextCourse } from '$lib/path';
 	let { data } = $props();
 	const T = $derived(t(data.lang));
 	let guestDone = $state<Record<number, number>>({});
@@ -11,7 +12,16 @@
 		if (!data.user) guestDone = guest.completedByCourse();
 	});
 	const levelKey = (l: string) => (/adv/i.test(l) ? 'advanced' : /inter/i.test(l) ? 'intermediate' : 'beginner');
-	const first = $derived(data.courses[0]);
+	// Courses form one path (server sends them in path order).
+	const doneDays = (c: (typeof data.courses)[number]) => c.done ?? guestDone[c.id] ?? 0;
+	const finished = (id: number) => {
+		const c = data.courses.find((x) => x.id === id);
+		return !!c && c.total > 0 && doneDays(c) >= c.total;
+	};
+	const next = $derived(nextCourse(data.courses, finished));
+	const first = $derived(next ?? data.courses[0]);
+	const titleOf = (id: number) => pick(data.courses.find((x) => x.id === id)?.title, data.lang);
+	const who = $derived(data.user?.username ?? 'guest');
 </script>
 
 <svelte:head><title>{T.siteName}</title></svelte:head>
@@ -21,16 +31,16 @@
 		<h1><span class="pr" aria-hidden="true">$</span> {T.tagline}</h1>
 		<p class="lead">{T.heroLead}</p>
 		{#if first}
-			<a class="btn accent big" href="/{data.lang}/c/{first.slug}">{T.start} <Icon name="arrow-right" size={17} /></a>
+			<a class="btn accent big" href="/{data.lang}/c/{first.slug}">{next && doneDays(next) ? T.continue : T.start}: {pick(first.title, data.lang)} <Icon name="arrow-right" size={17} /></a>
 		{/if}
 	</div>
 	<div class="tty" aria-hidden="true">
-		<div class="tty-bar"><i></i><i></i><i></i><span>user@rocky9</span></div>
-		<pre><span class="p">[user@rocky9 ~]$</span> cat /etc/rocky-release
+		<div class="tty-bar"><i></i><i></i><i></i><span>{who}@rocky9</span></div>
+		<pre><span class="p">[{who}@rocky9 ~]$</span> cat /etc/rocky-release
 Rocky Linux release 9
-<span class="p">[user@rocky9 ~]$</span> ls courses/
+<span class="p">[{who}@rocky9 ~]$</span> ls courses/
 {#each data.courses as c (c.id)}<span class="dir">{c.slug}/</span>  {/each}
-<span class="p">[user@rocky9 ~]$</span> <span class="cur"></span></pre>
+<span class="p">[{who}@rocky9 ~]$</span> <span class="cur"></span></pre>
 	</div>
 </section>
 
@@ -43,9 +53,9 @@ Rocky Linux release 9
 		</div>
 	{:else}
 		<ul class="courses">
-			{#each data.courses as c (c.id)}
-				{@const done = c.done ?? guestDone[c.id] ?? 0}
-				<li>
+			{#each data.courses as c, i (c.id)}
+				{@const done = doneDays(c)}
+				<li class:next={next?.id === c.id}>
 					<a class="card" href="/{data.lang}/c/{c.slug}">
 						<div class="num">
 							<span>{String(c.total).padStart(2, '0')}</span>
@@ -53,11 +63,18 @@ Rocky Linux release 9
 						</div>
 						<div class="body">
 							<div class="tags">
+								<span class="step mono">{T.step(i + 1)}</span>
+								{#if i === 0}<span class="pill ok">{T.startHere}</span>{/if}
+								{#if next?.id === c.id && i !== 0}<span class="pill accent">{T.nextForYou}</span>{/if}
+								{#if finished(c.id)}<span class="pill ok">✓ {T.completed}</span>{/if}
 								<span class="pill">{T.level[levelKey(c.level)]}</span>
 								{#if c.ready < c.total}<span class="pill warn">{c.ready}/{c.total} · {T.comingSoon}</span>{/if}
 							</div>
 							<h3>{pick(c.title, data.lang)}</h3>
 							<p class="sum">{pick(c.summary, data.lang)}</p>
+							{#if c.prereqCourseIds.length}
+								<p class="after mono">{T.afterCourses}: {c.prereqCourseIds.map(titleOf).join(', ')}</p>
+							{/if}
 							<div class="foot">
 								<Ascii value={done} max={c.total} width={12} label={T.courseProgress(done, c.total)} />
 								<span class="go">{done ? T.continue : T.start} <Icon name="arrow-right" size={16} /></span>
@@ -72,6 +89,25 @@ Rocky Linux release 9
 </section>
 
 <style>
+	.step {
+		font-size: 0.72rem;
+		color: var(--accent);
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+	.after {
+		font-size: 0.76rem;
+		color: var(--ink-3);
+		margin: 0.15rem 0 0;
+	}
+	li.next :global(.card) {
+		border-color: var(--accent);
+		box-shadow: var(--glow);
+	}
+	.pill.accent {
+		background: var(--accent-soft);
+		color: var(--accent-ink);
+	}
 	.hero {
 		display: grid;
 		grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
