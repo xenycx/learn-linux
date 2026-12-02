@@ -64,3 +64,6 @@ App site, framework `sveltekit-node`, with a PostgreSQL service and release comm
 
 ## Lab limits
 These topics can't run in the lab and are taught with explanations and quizzes instead: systemd, SELinux, the firewall, xfs and LVM. See [docs/lab-support.md](docs/lab-support.md).
+
+## Licenses
+The files in `rootfs/rocky9/files/` are adapted from unkernel's Debian image (GPL-2.0-or-later, see their SPDX headers). The lab image bundles Rocky Linux packages under their own licenses. The `unkernel` npm package is MIT AND GPL-2.0-only.
