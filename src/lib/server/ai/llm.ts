@@ -15,6 +15,8 @@ export async function chatJSON<T = unknown>(
 	messages: Msg[],
 	{ label = 'call', jobId, temperature = 0.4, maxTokens = 32000, retries = 2 }: { label?: string; jobId?: number; temperature?: number; maxTokens?: number; retries?: number } = {}
 ): Promise<T> {
+	// Tests only: AI_FAKE=1 makes every model call fail at once, with no cost.
+	if (env.AI_FAKE === '1') throw new Error(`${label}: AI_FAKE=1, model calls are off`);
 	const key = env.AI_API_KEY;
 	if (!key) throw new Error('AI_API_KEY is not set');
 	const base = env.AI_BASE_URL || 'https://api.deepseek.com';

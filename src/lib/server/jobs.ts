@@ -44,9 +44,11 @@ async function runJob(job: typeof schema.jobs.$inferSelect) {
 				.from(schema.courseDays)
 				.where(and(eq(schema.courseDays.courseId, p.courseId), gt(schema.courseDays.day, fromDay - 1)))
 				.orderBy(asc(schema.courseDays.day));
+			// The autopilot passes the exact days to (re)write, including needs_review days it retries.
+			const only = Array.isArray(job.payload.dayIds) ? new Set(job.payload.dayIds as number[]) : undefined;
 			let done = 0;
 			for (const d of days) {
-				if (!p.regenerate && (d.status === 'published' || d.status === 'needs_review')) continue;
+				if (only ? !only.has(d.id) : !p.regenerate && (d.status === 'published' || d.status === 'needs_review')) continue;
 				const [cur] = await db.select({ status: schema.jobs.status }).from(schema.jobs).where(eq(schema.jobs.id, job.id));
 				if (cur?.status === 'cancelled') return { done, cancelled: true };
 				await gen.writeDay(d.id, ctx);

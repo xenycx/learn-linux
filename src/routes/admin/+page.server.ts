@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { db, schema } from '$lib/server/db';
 import { enqueue } from '$lib/server/jobs';
 import { recentJobs, totalCost, uniqueSlug } from '$lib/server/admin';
+import { autopilotStatus, runTick, saveSettings } from '$lib/server/autopilot';
 
 export const load = async () => {
 	const courses = await db.select().from(schema.courses).orderBy(asc(schema.courses.position), desc(schema.courses.id));
@@ -21,9 +22,22 @@ export const load = async () => {
 		courses: courses.map((c) => ({ ...c, stats: stats.find((s) => s.courseId === c.id) ?? { total: 0, published: 0, review: 0, busy: 0 } })),
 		ideas: await db.select().from(schema.courseIdeas).where(eq(schema.courseIdeas.used, false)).orderBy(desc(schema.courseIdeas.id)).limit(20),
 		jobs: await recentJobs(undefined, 12),
-		cost: await totalCost()
+		cost: await totalCost(),
+		autopilot: await autopilotStatus()
 	};
 };
+
+const AutopilotForm = z
+	.object({
+		dailyBudgetUsd: z.coerce.number().min(0).max(1000),
+		tickMinutes: z.coerce.number().int().min(1).max(1440),
+		maxCourses: z.coerce.number().int().min(0).max(10000),
+		minDays: z.coerce.number().int().min(1).max(60),
+		maxDays: z.coerce.number().int().min(1).max(60),
+		primaryLang: z.enum(['en', 'ka']),
+		release: z.enum(['all', 'on_complete', 'daily'])
+	})
+	.refine((v) => v.maxDays >= v.minDays, { message: 'max days must be at least min days', path: ['maxDays'] });
 
 const NewCourse = z.object({
 	title: z.string().min(3).max(120),
@@ -62,6 +76,20 @@ export const actions = {
 	suggest: async ({ locals }) => {
 		await enqueue('suggest_courses', {}, locals.user!.id);
 		return { suggested: true };
+	},
+	autopilotSave: async ({ request }) => {
+		const f = await request.formData();
+		const parsed = AutopilotForm.safeParse(Object.fromEntries(f));
+		if (!parsed.success) return fail(400, { autopilotError: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') });
+		await saveSettings({ ...parsed.data, enabled: f.get('enabled') === 'on', translate: f.get('translate') === 'on', autoPublish: f.get('autoPublish') === 'on' });
+		return { autopilotSaved: true };
+	},
+	autopilotToggle: async ({ request }) => {
+		await saveSettings({ enabled: (await request.formData()).get('on') === '1' });
+		return { autopilotSaved: true };
+	},
+	autopilotRunNow: async () => {
+		return { autopilotRan: await runTick({ force: true }) };
 	},
 	dismissIdea: async ({ request }) => {
 		const id = Number((await request.formData()).get('id'));

@@ -2,9 +2,13 @@ import type { Handle, ServerInit } from '@sveltejs/kit';
 import { building } from '$app/environment';
 import { userFromCookie } from '$lib/server/auth';
 import { startWorker } from '$lib/server/jobs';
+import { startAutopilot } from '$lib/server/autopilot';
 
 export const init: ServerInit = async () => {
-	if (!building) await startWorker();
+	if (!building) {
+		await startWorker();
+		startAutopilot();
+	}
 };
 
 export const handle: Handle = async ({ event, resolve }) => {

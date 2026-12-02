@@ -226,27 +226,53 @@ export async function translateDay(dayId: number, ctx: Ctx) {
 	await ctx.log(`  Day ${day.day}: translated ✓`);
 }
 
+const normTitle = (s: string) =>
+	s
+		.toLowerCase()
+		.normalize('NFKD')
+		.replace(/[^\p{L}\p{N}]+/gu, ' ')
+		.trim();
+
 export async function suggestCourses(ctx: Ctx) {
 	const existing = await db.select({ title: schema.courses.title, brief: schema.courses.brief }).from(schema.courses);
-	const ideas = await db.select({ title: schema.courseIdeas.title }).from(schema.courseIdeas).where(eq(schema.courseIdeas.used, false));
-	const res = await chatJSON<{ ideas: { title: string; goal: string; level: string; days: number; rationale: string }[] }>(
+	// Used ideas too (created or dismissed), so the AI does not offer them again.
+	const ideas = await db.select({ title: schema.courseIdeas.title }).from(schema.courseIdeas).orderBy(desc(schema.courseIdeas.id)).limit(300);
+	const res = await chatJSON<{ ideas: { title: string; goal: string; level: string; days: number; rationale: string; prereqs?: string[] }[] }>(
 		[
 			{ role: 'system', content: P.suggestSystem() },
 			{
 				role: 'user',
 				content: `EXISTING COURSES: ${existing.map((c) => `${c.title.en ?? c.title.ka} (${c.brief.days} days, ${c.brief.level})`).join('; ') || 'none'}
 ALREADY SUGGESTED (do not repeat): ${ideas.map((i) => i.title).join('; ') || 'none'}
-Propose 6 new courses.`
+Propose 6 new courses. Cover topic areas the catalog does not cover yet. List beginner courses first.`
 			}
 		],
 		{ label: 'suggest courses', jobId: ctx.jobId, maxTokens: 8000 }
 	);
-	const list = (res.ideas ?? []).filter((i) => i.title && i.goal).slice(0, 10);
+	const seen = new Set([...existing.flatMap((c) => [c.title.en, c.title.ka]), ...ideas.map((i) => i.title)].filter((t): t is string => !!t).map(normTitle));
+	const list = (res.ideas ?? [])
+		.filter((i) => i.title && i.goal)
+		.filter((i) => {
+			const k = normTitle(i.title);
+			if (seen.has(k)) return false;
+			seen.add(k);
+			return true;
+		})
+		.slice(0, 10);
+	const levels = ['beginner', 'intermediate', 'advanced'];
 	if (list.length)
 		await db.insert(schema.courseIdeas).values(
-			list.map((i) => ({ title: i.title, goal: i.goal, level: i.level ?? 'beginner', days: Math.min(30, Math.max(3, Number(i.days) || 7)), rationale: i.rationale ?? '' }))
+			list.map((i) => ({
+				title: i.title,
+				goal: i.goal,
+				level: levels.includes(String(i.level).toLowerCase()) ? String(i.level).toLowerCase() : 'beginner',
+				days: Math.min(30, Math.max(3, Number(i.days) || 7)),
+				rationale: i.rationale ?? '',
+				prereqs: Array.isArray(i.prereqs) ? i.prereqs.filter((t) => typeof t === 'string' && t.trim()).slice(0, 5) : []
+			}))
 		);
-	await ctx.log(`${list.length} course ideas added`);
+	const dupes = (res.ideas ?? []).length - list.length;
+	await ctx.log(`${list.length} course ideas added${dupes > 0 ? ` (${dupes} duplicates skipped)` : ''}`);
 	return { count: list.length };
 }
 

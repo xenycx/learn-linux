@@ -1,34 +1,100 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
+	import Status from './Status.svelte';
 	type Job = { id: number; type: string; status: string; log: string[]; error: string | null; cost: number; tokensOut: number; createdAt: Date; payload: Record<string, unknown> };
 	let { jobs }: { jobs: Job[] } = $props();
 	let open = $state<Record<number, boolean>>({});
-	const cls = (s: string) => (s === 'done' ? 'ok' : s === 'failed' ? 'bad' : s === 'running' || s === 'queued' ? 'warn' : '');
+	const when = (d: Date) => new Date(d).toISOString().slice(5, 16).replace('T', ' ');
+	const args = (p: Record<string, unknown>) =>
+		Object.entries(p ?? {})
+			.map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : v}`)
+			.join(' ');
+	const last = (j: Job) => (j.error ? j.error.split('\n')[0] : (j.log.at(-1) ?? ''));
 </script>
 
-<table class="admin-table">
-	<thead><tr><th>#</th><th>Type</th><th>Status</th><th>AI cost</th><th>Last log line</th></tr></thead>
-	<tbody>
-		{#each jobs as j (j.id)}
-			<tr>
-				<td class="mono">{j.id}</td>
-				<td class="mono">{j.type} <small class="muted">{JSON.stringify(j.payload)}</small></td>
-				<td><span class="pill {cls(j.status)}">{j.status}</span></td>
-				<td class="mono">${j.cost.toFixed(4)}<br /><small class="muted">{j.tokensOut} out</small></td>
-				<td>
-					<button class="ghost small" onclick={() => (open[j.id] = !open[j.id])}>{open[j.id] ? 'hide' : 'log'}</button>
-					<span class="mono muted">{j.error ? j.error.split('\n')[0] : (j.log.at(-1) ?? '')}</span>
-					{#if open[j.id]}<pre class="joblog">{j.log.join('\n')}{j.error ? '\n\n' + j.error : ''}</pre>{/if}
-				</td>
-			</tr>
-		{:else}
-			<tr><td colspan="5" class="muted">No jobs.</td></tr>
-		{/each}
-	</tbody>
-</table>
+{#if !jobs.length}
+	<div class="empty">
+		<Icon name="terminal" size={20} />
+		<b>No jobs yet.</b>
+		<p>Jobs appear here when the AI plans, writes or translates something.</p>
+	</div>
+{:else}
+	<div class="table-wrap">
+		<table class="admin-table jobs">
+			<thead><tr><th>Job</th><th>Status</th><th>Created, UTC</th><th class="r">AI cost</th><th>Last log line</th></tr></thead>
+			<tbody>
+				{#each jobs as j (j.id)}
+					<tr>
+						<td>
+							<span class="mono id">#{j.id}</span> <span class="mono type">{j.type}</span>
+							{#if args(j.payload)}<div class="mono args">{args(j.payload)}</div>{/if}
+						</td>
+						<td><Status status={j.status} /></td>
+						<td class="mono dim">{when(j.createdAt)}</td>
+						<td class="mono r">${j.cost.toFixed(4)}<div class="dim">{j.tokensOut.toLocaleString('en')} tok out</div></td>
+						<td><div class="logcell">
+							<button class="ghost small" aria-expanded={!!open[j.id]} onclick={() => (open[j.id] = !open[j.id])}>
+								<Icon name={open[j.id] ? 'chevron-up' : 'chevron-down'} size={14} />Log
+							</button>
+							<span class="mono line" class:bad={!!j.error} title={last(j)}>{last(j) || 'no output'}</span>
+						</div></td>
+					</tr>
+					{#if open[j.id]}
+						<tr class="logrow">
+							<td colspan="5"><pre class="joblog">{j.log.join('\n') || '(empty log)'}{j.error ? '\n\n' + j.error : ''}</pre></td>
+						</tr>
+					{/if}
+				{/each}
+			</tbody>
+		</table>
+	</div>
+{/if}
 
 <style>
-	.mono {
-		font-family: var(--mono);
-		font-size: 0.78rem;
+	.jobs {
+		min-width: 760px;
+	}
+	.id {
+		color: var(--ink-3);
+	}
+	.type {
+		color: var(--ink);
+		font-weight: 600;
+	}
+	.args {
+		color: var(--ink-3);
+		font-size: 0.72rem;
+		margin-top: 0.2rem;
+	}
+	.dim {
+		color: var(--ink-3);
+		font-size: 0.72rem;
+	}
+	.r {
+		text-align: right;
+		white-space: nowrap;
+	}
+	td.mono.dim {
+		white-space: nowrap;
+	}
+	.logcell {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		max-width: 420px;
+	}
+	.line {
+		color: var(--ink-3);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		min-width: 0;
+	}
+	.line.bad {
+		color: var(--bad);
+	}
+	.logrow td {
+		padding: 0;
+		background: var(--term);
 	}
 </style>

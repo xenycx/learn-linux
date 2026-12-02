@@ -76,6 +76,7 @@ export const courseDays = pgTable(
 		workbook: jsonb('workbook').$type<Record<string, unknown>>(),
 		summary: text('summary'),
 		note: text('note'), // admin's note for regeneration
+		autoRetries: integer('auto_retries').notNull().default(0), // retries started by the autopilot
 		verification: jsonb('verification').$type<unknown>(),
 		version: integer('version').notNull().default(0),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
@@ -186,6 +187,7 @@ export const courseIdeas = pgTable('course_ideas', {
 	level: text('level').notNull(),
 	days: integer('days').notNull(),
 	rationale: text('rationale').notNull().default(''),
+	prereqs: jsonb('prereqs').$type<string[]>().notNull().default([]), // titles of prerequisite courses
 	used: boolean('used').notNull().default(false),
 	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 });
@@ -195,3 +197,24 @@ export const glossary = pgTable('glossary', {
 	en: text('en').primaryKey(),
 	ka: text('ka').notNull()
 });
+
+// Key/value settings (the autopilot config and its scheduler state).
+export const settings = pgTable('settings', {
+	key: text('key').primaryKey(),
+	value: jsonb('value').$type<unknown>().notNull(),
+	updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+});
+
+// What the autopilot did, for the admin. Repeated "waiting" lines bump count.
+export const autopilotLog = pgTable(
+	'autopilot_log',
+	{
+		id: serial('id').primaryKey(),
+		at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+		kind: text('kind').notNull(),
+		message: text('message').notNull(),
+		courseId: integer('course_id'),
+		count: integer('count').notNull().default(1)
+	},
+	(t) => [index('autopilot_log_at').on(t.at), index('autopilot_log_course').on(t.courseId, t.kind)]
+);

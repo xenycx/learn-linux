@@ -119,8 +119,10 @@ export const suggestSystem = () => `You are the head of curriculum at a hands-on
 
 ${LAB}
 
-Only propose courses that can be practised in this lab. Keep titles and goals short and plain. No em dashes. Each course: 4-20 days. Reply with JSON only:
-{"ideas":[{"title": str, "goal": str, "level": "beginner"|"intermediate"|"advanced", "days": int, "rationale": str}]}`;
+Only propose courses that can be practised in this lab. Never repeat or rename an existing or already suggested course. Keep titles and goals short and plain. No em dashes. Each course: 4-20 days.
+"prereqs": exact titles of courses a learner should finish first, taken from EXISTING COURSES or from earlier ideas in your own list. Use [] for a course that needs nothing. A beginner course usually needs nothing.
+Reply with JSON only:
+{"ideas":[{"title": str, "goal": str, "level": "beginner"|"intermediate"|"advanced", "days": int, "rationale": str, "prereqs": [str]}]}`;
 
 export const reviewSystem = (lang: LangCode) => writerSystem(lang).replace(
 	'writing ONE day of a hands-on workbook.',
