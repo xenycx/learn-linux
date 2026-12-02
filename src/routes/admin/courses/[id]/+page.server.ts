@@ -1,0 +1,156 @@
+import { error, fail, redirect } from '@sveltejs/kit';
+import { and, asc, eq, gt, sql as dsql } from 'drizzle-orm';
+import { db, schema } from '$lib/server/db';
+import { enqueue } from '$lib/server/jobs';
+import { recentJobs } from '$lib/server/admin';
+import type { DayPlan } from '$lib/server/db/schema';
+
+const getCourse = async (id: number) => {
+	const c = await db.query.courses.findFirst({ where: eq(schema.courses.id, id) });
+	if (!c) error(404);
+	return c;
+};
+
+export const load = async ({ params }) => {
+	const course = await getCourse(Number(params.id));
+	const days = await db.select().from(schema.courseDays).where(eq(schema.courseDays.courseId, course.id)).orderBy(asc(schema.courseDays.day));
+	const all = await db.select({ id: schema.courses.id, title: schema.courses.title }).from(schema.courses);
+	return {
+		course,
+		courses: all.filter((c) => c.id !== course.id),
+		days: days.map((d) => ({
+			id: d.id,
+			day: d.day,
+			plan: d.plan,
+			status: d.status,
+			note: d.note,
+			version: d.version,
+			langs: Object.keys(d.workbook ?? {}),
+			failures: ((d.verification as { failures?: { id: string; phase: string; problem: string }[] } | null)?.failures ?? []).map((f) => `${f.id} [${f.phase}] ${f.problem}`)
+		})),
+		jobs: await recentJobs({ courseId: course.id, dayIds: days.map((d) => d.id) }, 10)
+	};
+};
+
+const num = (f: FormData, k: string) => Number(f.get(k));
+const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
+
+export const actions = {
+	settings: async ({ request, params }) => {
+		const f = await request.formData();
+		const c = await getCourse(Number(params.id));
+		await db
+			.update(schema.courses)
+			.set({
+				title: { ...c.title, en: str(f, 'title_en') || c.title.en, ka: str(f, 'title_ka') || c.title.ka },
+				summary: { ...c.summary, en: str(f, 'summary_en') || c.summary.en, ka: str(f, 'summary_ka') || c.summary.ka },
+				brief: { ...c.brief, goal: str(f, 'goal') || c.brief.goal, notes: str(f, 'notes'), level: str(f, 'level') || c.brief.level, days: num(f, 'days') || c.brief.days },
+				settings: { release: (str(f, 'release') || c.settings.release) as 'all', translate: f.get('translate') === 'on' },
+				prereqCourseIds: f.getAll('prereqs').map(Number).filter(Boolean),
+				position: num(f, 'position') || 0
+			})
+			.where(eq(schema.courses.id, c.id));
+	},
+	publish: async ({ request, params }) => {
+		const on = (await request.formData()).get('on') === '1';
+		await db.update(schema.courses).set({ published: on }).where(eq(schema.courses.id, Number(params.id)));
+	},
+	replan: async ({ params, locals }) => {
+		await enqueue('plan_course', { courseId: Number(params.id) }, locals.user!.id);
+	},
+	saveDay: async ({ request }) => {
+		const f = await request.formData();
+		const day = await db.query.courseDays.findFirst({ where: eq(schema.courseDays.id, num(f, 'id')) });
+		if (!day) return fail(404);
+		const intro = str(f, 'introduced').split(/[,\s]+/).filter(Boolean);
+		const prev = new Map(day.plan.concepts_introduced.map((c) => [c.id, c]));
+		const plan: DayPlan = {
+			...day.plan,
+			title: str(f, 'title') || day.plan.title,
+			objectives: str(f, 'objectives').split('\n').map((s) => s.trim()).filter(Boolean),
+			lab: str(f, 'lab') === 'concept' ? 'concept' : 'terminal',
+			concepts_introduced: intro.map((id) => prev.get(id) ?? { id, name: id.split('.').slice(1).join(' '), description: '' }),
+			concepts_reinforced: str(f, 'reinforced').split(/[,\s]+/).filter(Boolean)
+		};
+		await db.update(schema.courseDays).set({ plan, note: str(f, 'note') || null }).where(eq(schema.courseDays.id, day.id));
+	},
+	addDay: async ({ params }) => {
+		const id = Number(params.id);
+		const [{ max }] = await db.select({ max: dsql<number>`coalesce(max(day),0)::int` }).from(schema.courseDays).where(eq(schema.courseDays.courseId, id));
+		await db.insert(schema.courseDays).values({
+			courseId: id,
+			day: max + 1,
+			plan: { day: max + 1, title: 'New day', objectives: ['…'], concepts_introduced: [], concepts_reinforced: [], lab: 'terminal', estimated_minutes: 30 }
+		});
+	},
+	deleteDay: async ({ request, params }) => {
+		const f = await request.formData();
+		const day = await db.query.courseDays.findFirst({ where: eq(schema.courseDays.id, num(f, 'id')) });
+		if (!day) return;
+		await db.transaction(async (tx) => {
+			await tx.delete(schema.courseDays).where(eq(schema.courseDays.id, day.id));
+			await tx
+				.update(schema.courseDays)
+				.set({ day: dsql`${schema.courseDays.day} - 1` })
+				.where(and(eq(schema.courseDays.courseId, Number(params.id)), gt(schema.courseDays.day, day.day)));
+		});
+	},
+	move: async ({ request, params }) => {
+		const f = await request.formData();
+		const id = num(f, 'id');
+		const dir = num(f, 'dir');
+		const days = await db.select().from(schema.courseDays).where(eq(schema.courseDays.courseId, Number(params.id))).orderBy(asc(schema.courseDays.day));
+		const i = days.findIndex((d) => d.id === id);
+		const j = i + dir;
+		if (i < 0 || j < 0 || j >= days.length) return;
+		await db.transaction(async (tx) => {
+			await tx.update(schema.courseDays).set({ day: -1 }).where(eq(schema.courseDays.id, days[i].id));
+			await tx.update(schema.courseDays).set({ day: days[i].day }).where(eq(schema.courseDays.id, days[j].id));
+			await tx.update(schema.courseDays).set({ day: days[j].day }).where(eq(schema.courseDays.id, days[i].id));
+		});
+	},
+	approve: async ({ params, locals }) => {
+		const id = Number(params.id);
+		await db.update(schema.courses).set({ status: 'approved' }).where(eq(schema.courses.id, id));
+		await db.update(schema.courseDays).set({ status: 'queued' }).where(and(eq(schema.courseDays.courseId, id), dsql`status in ('planned','failed')`));
+		await enqueue('generate_course', { courseId: id }, locals.user!.id);
+	},
+	generateNext: async ({ params, locals }) => {
+		const id = Number(params.id);
+		const next = await db.query.courseDays.findFirst({
+			where: and(eq(schema.courseDays.courseId, id), dsql`status in ('planned','failed','queued')`),
+			orderBy: asc(schema.courseDays.day)
+		});
+		if (!next) return fail(400, { message: 'Every day is already written' });
+		await db.update(schema.courses).set({ status: 'approved' }).where(eq(schema.courses.id, id));
+		await db.update(schema.courseDays).set({ status: 'queued' }).where(eq(schema.courseDays.id, next.id));
+		await enqueue('write_day', { dayId: next.id }, locals.user!.id);
+	},
+	regenerate: async ({ request, locals }) => {
+		const f = await request.formData();
+		const id = num(f, 'id');
+		await db.update(schema.courseDays).set({ status: 'queued', note: str(f, 'note') || null }).where(eq(schema.courseDays.id, id));
+		await enqueue('write_day', { dayId: id }, locals.user!.id);
+	},
+	translate: async ({ request, locals }) => {
+		const id = num(await request.formData(), 'id');
+		await enqueue('translate_day', { dayId: id }, locals.user!.id);
+	},
+	setStatus: async ({ request }) => {
+		const f = await request.formData();
+		const s = str(f, 'status');
+		if (!['published', 'needs_review', 'planned'].includes(s)) return fail(400);
+		await db.update(schema.courseDays).set({ status: s as 'published' }).where(eq(schema.courseDays.id, num(f, 'id')));
+	},
+	cancelJobs: async ({ params }) => {
+		const id = Number(params.id);
+		await db
+			.update(schema.jobs)
+			.set({ status: 'cancelled' })
+			.where(and(dsql`status in ('queued','running')`, dsql`(${schema.jobs.payload}->>'courseId')::int = ${id}`));
+	},
+	delete: async ({ params }) => {
+		await db.delete(schema.courses).where(eq(schema.courses.id, Number(params.id)));
+		redirect(303, '/admin');
+	}
+};

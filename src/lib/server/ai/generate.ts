@@ -1,0 +1,282 @@
+// The generation pipeline: plan a course, write a day with course memory,
+// verify + repair, translate, record concepts. Also course suggestions and
+// personal review workbooks. Called from the job worker.
+import { and, asc, eq, inArray, lt, desc } from 'drizzle-orm';
+import { db, schema } from '../db';
+import { chatJSON, type Msg } from './llm';
+import * as P from './prompts';
+import { verifyWorkbook } from './verify';
+import { CoursePlan, Workbook, proseOf, withProse } from '$lib/workbook';
+import type { DayPlan, Lang } from '../db/schema';
+import type { z } from 'zod';
+
+type Ctx = { jobId: number; log: (s: string) => Promise<void> | void };
+const MAX_REPAIRS = 3;
+
+function parse<T>(s: z.ZodType<T>, raw: unknown, label: string): T {
+	const r = s.safeParse(raw);
+	if (!r.success) throw new SchemaError(`${label}: ${r.error.issues.slice(0, 6).map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`);
+	return r.data;
+}
+class SchemaError extends Error {}
+
+async function upsertConcepts(list: { id: string; name: string; description: string }[]) {
+	for (const c of list) await db.insert(schema.concepts).values(c).onConflictDoNothing();
+}
+
+/** Concept ids the learner of this course already knows from prerequisite courses. */
+async function prereqConcepts(prereqIds: number[]): Promise<string[]> {
+	if (!prereqIds.length) return [];
+	const rows = await db
+		.selectDistinct({ id: schema.dayConcepts.conceptId })
+		.from(schema.dayConcepts)
+		.innerJoin(schema.courseDays, eq(schema.courseDays.id, schema.dayConcepts.dayId))
+		.where(and(inArray(schema.courseDays.courseId, prereqIds), eq(schema.dayConcepts.kind, 'introduced')));
+	return rows.map((r) => r.id);
+}
+
+export async function planCourse(courseId: number, ctx: Ctx) {
+	const course = await db.query.courses.findFirst({ where: eq(schema.courses.id, courseId) });
+	if (!course) throw new Error('course not found');
+	await db.update(schema.courses).set({ status: 'planning' }).where(eq(schema.courses.id, courseId));
+	const known = await prereqConcepts(course.prereqCourseIds);
+	const catalog = (await db.select({ id: schema.concepts.id }).from(schema.concepts).limit(800)).map((c) => c.id);
+	const title = course.title.en ?? course.title.ka ?? '';
+	await ctx.log(`Planning "${title}" (${course.brief.days} days, ${known.length} known concepts)…`);
+	const msgs: Msg[] = [
+		{ role: 'system', content: P.plannerSystem() },
+		{ role: 'user', content: P.plannerUser({ title, ...course.brief, known, catalog }) }
+	];
+	let plan: CoursePlan | undefined;
+	for (let i = 0; i < 3 && !plan; i++) {
+		const raw = await chatJSON(msgs, { label: 'plan', jobId: ctx.jobId });
+		try {
+			plan = parse(CoursePlan, raw, 'plan');
+		} catch (e) {
+			if (!(e instanceof SchemaError)) throw e;
+			await ctx.log(`  schema problem, asking again: ${e.message}`);
+			msgs.push({ role: 'assistant', content: JSON.stringify(raw) }, { role: 'user', content: `Invalid format: ${e.message}. Return the complete corrected JSON.` });
+		}
+	}
+	if (!plan) throw new Error('the model did not return a valid plan');
+	plan.days.forEach((d, i) => (d.day = i + 1));
+	await db.transaction(async (tx) => {
+		await tx.delete(schema.courseDays).where(eq(schema.courseDays.courseId, courseId));
+		await tx.insert(schema.courseDays).values(plan!.days.map((d) => ({ courseId, day: d.day, plan: d as DayPlan, status: 'planned' as const })));
+		await tx
+			.update(schema.courses)
+			.set({ status: 'planned', summary: { ...course.summary, en: plan!.summary } })
+			.where(eq(schema.courses.id, courseId));
+	});
+	for (const d of plan.days) await ctx.log(`  Day ${d.day}: ${d.title} [+${d.concepts_introduced.map((c) => c.id).join(', ')}]`);
+	return { days: plan.days.length };
+}
+
+/** Course memory for a day: concepts from prerequisite courses and earlier days, and recent summaries. */
+async function memoryFor(courseId: number, dayNo: number, prereqIds: number[]) {
+	const earlier = await db
+		.select()
+		.from(schema.courseDays)
+		.where(and(eq(schema.courseDays.courseId, courseId), lt(schema.courseDays.day, dayNo)))
+		.orderBy(asc(schema.courseDays.day));
+	const known = new Map<string, string>();
+	for (const id of await prereqConcepts(prereqIds)) known.set(id, 'prerequisite course');
+	for (const d of earlier) {
+		// What a day actually taught (recorded after generation), else what it planned to teach.
+		const rows = await db.select().from(schema.dayConcepts).where(eq(schema.dayConcepts.dayId, d.id));
+		const ids = rows.length ? rows.filter((r) => r.kind === 'introduced').map((r) => r.conceptId) : d.plan.concepts_introduced.map((c) => c.id);
+		for (const id of ids) if (!known.has(id)) known.set(id, `day ${d.day}`);
+	}
+	const recent = earlier.slice(-3).map((d) => `Day ${d.day} (${d.plan.title}): ${d.summary ?? d.plan.objectives.join('; ')}`);
+	return { known: [...known].map(([id, when]) => `${id} (${when})`), recent };
+}
+
+export async function writeDay(dayId: number, ctx: Ctx) {
+	const day = await db.query.courseDays.findFirst({ where: eq(schema.courseDays.id, dayId) });
+	if (!day) throw new Error('day not found');
+	const course = await db.query.courses.findFirst({ where: eq(schema.courses.id, day.courseId) });
+	if (!course) throw new Error('course not found');
+	const allDays = await db.select().from(schema.courseDays).where(eq(schema.courseDays.courseId, course.id)).orderBy(asc(schema.courseDays.day));
+	const setStatus = (status: typeof day.status) =>
+		db.update(schema.courseDays).set({ status, updatedAt: new Date() }).where(eq(schema.courseDays.id, dayId));
+
+	await setStatus('generating');
+	const lang = course.primaryLang as P.LangCode;
+	const { known, recent } = await memoryFor(course.id, day.day, course.prereqCourseIds);
+	await ctx.log(`Writing Day ${day.day} "${day.plan.title}" in ${P.langName(lang)} — memory: ${known.length} known concepts`);
+	const msgs: Msg[] = [
+		{ role: 'system', content: P.writerSystem(lang) },
+		{
+			role: 'user',
+			content: P.writerUser({
+				course: { title: course.title.en ?? course.title.ka ?? '', summary: course.summary.en ?? '', days: allDays.map((d) => d.plan) },
+				day: day.plan,
+				known,
+				recent,
+				note: day.note
+			})
+		}
+	];
+
+	let raw = await chatJSON(msgs, { label: `write d${day.day}`, jobId: ctx.jobId });
+	let wb: Workbook | undefined;
+	let result: Awaited<ReturnType<typeof verifyWorkbook>> | undefined;
+	for (let attempt = 0; attempt <= MAX_REPAIRS; attempt++) {
+		try {
+			wb = parse(Workbook, raw, `day ${day.day}`);
+		} catch (e) {
+			if (!(e instanceof SchemaError)) throw e;
+			await ctx.log(`  format problem, asking for a fix: ${e.message}`);
+			msgs.push({ role: 'assistant', content: JSON.stringify(raw) }, { role: 'user', content: `Your JSON does not match the required format: ${e.message}. Return the complete corrected workbook JSON.` });
+			raw = await chatJSON(msgs, { label: `fix format d${day.day}`, jobId: ctx.jobId });
+			continue;
+		}
+		wb.day = day.day;
+		await setStatus('verifying');
+		await ctx.log(`  verifying in the lab (attempt ${attempt + 1})…`);
+		result = await verifyWorkbook(wb, (s) => void ctx.log(s));
+		if (result.ok || attempt === MAX_REPAIRS) break;
+		await ctx.log(`  ${result.failures.length} failing — asking the AI to repair`);
+		await setStatus('generating');
+		msgs.push({ role: 'assistant', content: JSON.stringify(raw) }, { role: 'user', content: P.repairUser(result.failures) });
+		raw = await chatJSON(msgs, { label: `repair d${day.day}`, jobId: ctx.jobId });
+	}
+	if (!wb) {
+		await setStatus('failed');
+		throw new Error('no valid workbook after repairs');
+	}
+
+	// Memory: record what this day introduced / reinforced (unknown ids get a catalog entry).
+	const planned = new Map(day.plan.concepts_introduced.map((c) => [c.id, c]));
+	await upsertConcepts(
+		[...new Set([...wb.concepts_introduced, ...wb.concepts_reinforced])].map((id) => planned.get(id) ?? { id, name: id.split('.').slice(1).join(' '), description: '' })
+	);
+	await db.delete(schema.dayConcepts).where(eq(schema.dayConcepts.dayId, dayId));
+	const rows = [
+		...wb.concepts_introduced.map((conceptId) => ({ dayId, conceptId, kind: 'introduced' as const })),
+		...wb.concepts_reinforced.filter((c) => !wb!.concepts_introduced.includes(c)).map((conceptId) => ({ dayId, conceptId, kind: 'reinforced' as const }))
+	];
+	if (rows.length) await db.insert(schema.dayConcepts).values(rows).onConflictDoNothing();
+
+	const verified = !!result?.ok;
+	await db
+		.update(schema.courseDays)
+		.set({
+			workbook: { [lang]: wb },
+			summary: wb.summary,
+			verification: result ?? null,
+			version: day.version + 1,
+			status: verified ? (course.settings.translate ? 'translating' : 'published') : 'needs_review',
+			updatedAt: new Date()
+		})
+		.where(eq(schema.courseDays.id, dayId));
+	await ctx.log(verified ? `Day ${day.day}: verified ✓` : `Day ${day.day}: still failing after ${MAX_REPAIRS} repairs → needs review`);
+	if (verified && course.settings.translate) await translateDay(dayId, ctx);
+	return { verified };
+}
+
+export async function translateDay(dayId: number, ctx: Ctx) {
+	const day = await db.query.courseDays.findFirst({ where: eq(schema.courseDays.id, dayId) });
+	const course = day && (await db.query.courses.findFirst({ where: eq(schema.courses.id, day.courseId) }));
+	if (!day || !course || !day.workbook) throw new Error('nothing to translate');
+	const from = course.primaryLang as P.LangCode;
+	const to: P.LangCode = from === 'en' ? 'ka' : 'en';
+	const src = parse(Workbook, day.workbook[from], 'source workbook');
+	await db.update(schema.courseDays).set({ status: 'translating' }).where(eq(schema.courseDays.id, dayId));
+	await ctx.log(`  translating Day ${day.day} to ${P.langName(to)}…`);
+	const glossary = await db.select().from(schema.glossary);
+	const prose = proseOf(src);
+	const out = await chatJSON<Record<string, string>>(
+		[
+			{ role: 'system', content: P.translateSystem(from, to, glossary) },
+			{ role: 'user', content: JSON.stringify(prose) }
+		],
+		{ label: `translate d${day.day}`, jobId: ctx.jobId }
+	);
+	const missing = Object.keys(prose).filter((k) => typeof out[k] !== 'string');
+	if (missing.length) await ctx.log(`  ${missing.length} strings left untranslated`);
+	const translated = withProse(src, out);
+	await db
+		.update(schema.courseDays)
+		.set({ workbook: { ...day.workbook, [to]: translated }, status: 'published', updatedAt: new Date() })
+		.where(eq(schema.courseDays.id, dayId));
+	// Course title/summary in the other language, once.
+	if (!course.title[to as Lang] || !course.summary[to as Lang]) {
+		const t = await chatJSON<Record<string, string>>(
+			[
+				{ role: 'system', content: P.translateSystem(from, to, glossary) },
+				{ role: 'user', content: JSON.stringify({ title: course.title[from as Lang] ?? '', summary: course.summary[from as Lang] ?? '' }) }
+			],
+			{ label: 'translate course', jobId: ctx.jobId, maxTokens: 4000 }
+		);
+		await db
+			.update(schema.courses)
+			.set({ title: { ...course.title, [to]: t.title }, summary: { ...course.summary, [to]: t.summary } })
+			.where(eq(schema.courses.id, course.id));
+	}
+	await ctx.log(`  Day ${day.day}: translated ✓`);
+}
+
+export async function suggestCourses(ctx: Ctx) {
+	const existing = await db.select({ title: schema.courses.title, brief: schema.courses.brief }).from(schema.courses);
+	const ideas = await db.select({ title: schema.courseIdeas.title }).from(schema.courseIdeas).where(eq(schema.courseIdeas.used, false));
+	const res = await chatJSON<{ ideas: { title: string; goal: string; level: string; days: number; rationale: string }[] }>(
+		[
+			{ role: 'system', content: P.suggestSystem() },
+			{
+				role: 'user',
+				content: `EXISTING COURSES: ${existing.map((c) => `${c.title.en ?? c.title.ka} (${c.brief.days} days, ${c.brief.level})`).join('; ') || 'none'}
+ALREADY SUGGESTED (do not repeat): ${ideas.map((i) => i.title).join('; ') || 'none'}
+Propose 6 new courses.`
+			}
+		],
+		{ label: 'suggest courses', jobId: ctx.jobId, maxTokens: 8000 }
+	);
+	const list = (res.ideas ?? []).filter((i) => i.title && i.goal).slice(0, 10);
+	if (list.length)
+		await db.insert(schema.courseIdeas).values(
+			list.map((i) => ({ title: i.title, goal: i.goal, level: i.level ?? 'beginner', days: Math.min(30, Math.max(3, Number(i.days) || 7)), rationale: i.rationale ?? '' }))
+		);
+	await ctx.log(`${list.length} course ideas added`);
+	return { count: list.length };
+}
+
+export async function writeReview(reviewId: number, ctx: Ctx) {
+	const rv = await db.query.reviewWorkbooks.findFirst({ where: eq(schema.reviewWorkbooks.id, reviewId) });
+	if (!rv) throw new Error('review not found');
+	await db.update(schema.reviewWorkbooks).set({ status: 'generating' }).where(eq(schema.reviewWorkbooks.id, reviewId));
+	const weak = await db.select().from(schema.concepts).where(inArray(schema.concepts.id, rv.concepts));
+	const knownRows = await db
+		.select({ id: schema.userConcepts.conceptId })
+		.from(schema.userConcepts)
+		.where(eq(schema.userConcepts.userId, rv.userId))
+		.orderBy(desc(schema.userConcepts.strength))
+		.limit(150);
+	const msgs: Msg[] = [
+		{ role: 'system', content: P.reviewSystem(rv.lang as P.LangCode) },
+		{ role: 'user', content: P.reviewUser(weak, knownRows.map((r) => r.id)) }
+	];
+	await ctx.log(`Review workbook for ${weak.map((w) => w.id).join(', ')}`);
+	let raw = await chatJSON(msgs, { label: 'review', jobId: ctx.jobId });
+	let wb: Workbook | undefined;
+	for (let attempt = 0; attempt <= MAX_REPAIRS; attempt++) {
+		try {
+			wb = parse(Workbook, raw, 'review');
+		} catch (e) {
+			if (!(e instanceof SchemaError)) throw e;
+			msgs.push({ role: 'assistant', content: JSON.stringify(raw) }, { role: 'user', content: `Invalid format: ${e.message}. Return the complete corrected JSON.` });
+			raw = await chatJSON(msgs, { label: 'review fix', jobId: ctx.jobId });
+			continue;
+		}
+		const r = await verifyWorkbook(wb, (s) => void ctx.log(s));
+		if (r.ok) break;
+		if (attempt === MAX_REPAIRS) {
+			await db.update(schema.reviewWorkbooks).set({ status: 'failed' }).where(eq(schema.reviewWorkbooks.id, reviewId));
+			throw new Error('review workbook did not verify');
+		}
+		msgs.push({ role: 'assistant', content: JSON.stringify(raw) }, { role: 'user', content: P.repairUser(r.failures) });
+		raw = await chatJSON(msgs, { label: 'review repair', jobId: ctx.jobId });
+	}
+	await db.update(schema.reviewWorkbooks).set({ status: 'ready', workbook: wb }).where(eq(schema.reviewWorkbooks.id, reviewId));
+	await ctx.log('review ready ✓');
+}

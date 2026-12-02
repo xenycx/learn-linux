@@ -1,0 +1,197 @@
+import { pgTable, text, integer, timestamp, jsonb, boolean, primaryKey, serial, index, real } from 'drizzle-orm/pg-core';
+
+export type Lang = 'en' | 'ka';
+export type I18n = Partial<Record<Lang, string>>;
+
+export const users = pgTable('users', {
+	id: text('id').primaryKey(),
+	email: text('email').notNull().unique(),
+	name: text('name').notNull().default(''),
+	avatar: text('avatar'),
+	role: text('role').$type<'admin' | 'learner'>().notNull().default('learner'),
+	lang: text('lang').$type<Lang>().notNull().default('ka'),
+	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+});
+
+export const oauthAccounts = pgTable(
+	'oauth_accounts',
+	{
+		provider: text('provider').notNull(),
+		providerUserId: text('provider_user_id').notNull(),
+		userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' })
+	},
+	(t) => [primaryKey({ columns: [t.provider, t.providerUserId] })]
+);
+
+export const sessions = pgTable('sessions', {
+	id: text('id').primaryKey(), // sha256 of the cookie token
+	userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+	expiresAt: timestamp('expires_at', { withTimezone: true }).notNull()
+});
+
+export type CourseSettings = {
+	release: 'all' | 'on_complete' | 'daily';
+	translate: boolean;
+};
+export type CourseBrief = { goal: string; level: string; days: number; notes: string };
+
+export const courses = pgTable('courses', {
+	id: serial('id').primaryKey(),
+	slug: text('slug').notNull().unique(),
+	title: jsonb('title').$type<I18n>().notNull(),
+	summary: jsonb('summary').$type<I18n>().notNull().default({}),
+	brief: jsonb('brief').$type<CourseBrief>().notNull(),
+	primaryLang: text('primary_lang').$type<Lang>().notNull().default('en'),
+	prereqCourseIds: jsonb('prereq_course_ids').$type<number[]>().notNull().default([]),
+	settings: jsonb('settings').$type<CourseSettings>().notNull().default({ release: 'all', translate: true }),
+	// draft -> planning -> planned (admin reviews) -> approved -> (days generate) ; published = visible to learners
+	status: text('status').$type<'draft' | 'planning' | 'planned' | 'approved'>().notNull().default('draft'),
+	published: boolean('published').notNull().default(false),
+	position: integer('position').notNull().default(0),
+	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+});
+
+export type DayPlan = {
+	day: number;
+	title: string;
+	objectives: string[];
+	concepts_introduced: { id: string; name: string; description: string }[];
+	concepts_reinforced: string[];
+	lab: 'terminal' | 'concept';
+	estimated_minutes: number;
+};
+
+export const courseDays = pgTable(
+	'course_days',
+	{
+		id: serial('id').primaryKey(),
+		courseId: integer('course_id').notNull().references(() => courses.id, { onDelete: 'cascade' }),
+		day: integer('day').notNull(),
+		plan: jsonb('plan').$type<DayPlan>().notNull(),
+		status: text('status')
+			.$type<'planned' | 'queued' | 'generating' | 'verifying' | 'translating' | 'needs_review' | 'published' | 'failed'>()
+			.notNull()
+			.default('planned'),
+		// workbook per language: { en: Workbook, ka: Workbook }
+		workbook: jsonb('workbook').$type<Record<string, unknown>>(),
+		summary: text('summary'),
+		note: text('note'), // admin's note for regeneration
+		verification: jsonb('verification').$type<unknown>(),
+		version: integer('version').notNull().default(0),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [index('course_days_course').on(t.courseId, t.day)]
+);
+
+export const concepts = pgTable('concepts', {
+	id: text('id').primaryKey(),
+	name: text('name').notNull(),
+	description: text('description').notNull().default('')
+});
+
+export const dayConcepts = pgTable(
+	'day_concepts',
+	{
+		dayId: integer('day_id').notNull().references(() => courseDays.id, { onDelete: 'cascade' }),
+		conceptId: text('concept_id').notNull().references(() => concepts.id),
+		kind: text('kind').$type<'introduced' | 'reinforced'>().notNull()
+	},
+	(t) => [primaryKey({ columns: [t.dayId, t.conceptId] })]
+);
+
+export const jobs = pgTable(
+	'jobs',
+	{
+		id: serial('id').primaryKey(),
+		type: text('type').notNull(),
+		payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
+		status: text('status').$type<'queued' | 'running' | 'done' | 'failed' | 'cancelled'>().notNull().default('queued'),
+		log: jsonb('log').$type<string[]>().notNull().default([]),
+		result: jsonb('result').$type<unknown>(),
+		error: text('error'),
+		createdBy: text('created_by'),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+		startedAt: timestamp('started_at', { withTimezone: true }),
+		finishedAt: timestamp('finished_at', { withTimezone: true })
+	},
+	(t) => [index('jobs_status').on(t.status, t.id)]
+);
+
+export const aiCalls = pgTable('ai_calls', {
+	id: serial('id').primaryKey(),
+	jobId: integer('job_id'),
+	label: text('label').notNull(),
+	model: text('model').notNull(),
+	tokensIn: integer('tokens_in').notNull().default(0),
+	tokensCached: integer('tokens_cached').notNull().default(0),
+	tokensOut: integer('tokens_out').notNull().default(0),
+	costUsd: real('cost_usd').notNull().default(0),
+	ms: integer('ms').notNull().default(0),
+	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+});
+
+export const progress = pgTable(
+	'progress',
+	{
+		userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+		dayId: integer('day_id').notNull().references(() => courseDays.id, { onDelete: 'cascade' }),
+		status: text('status').$type<'started' | 'completed'>().notNull(),
+		completedAt: timestamp('completed_at', { withTimezone: true }),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [primaryKey({ columns: [t.userId, t.dayId] })]
+);
+
+export const exerciseAttempts = pgTable(
+	'exercise_attempts',
+	{
+		userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+		key: text('key').notNull(), // "<dayId>:<exerciseId>" or "review:<id>:<exerciseId>"
+		passed: boolean('passed').notNull().default(false),
+		attempts: integer('attempts').notNull().default(0),
+		hintsUsed: integer('hints_used').notNull().default(0),
+		lastAt: timestamp('last_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [primaryKey({ columns: [t.userId, t.key] })]
+);
+
+// How well a learner knows a concept: +1 per passed exercise, -0.5 per failed check, clamped 0..5.
+export const userConcepts = pgTable(
+	'user_concepts',
+	{
+		userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+		conceptId: text('concept_id').notNull().references(() => concepts.id),
+		strength: real('strength').notNull().default(0),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [primaryKey({ columns: [t.userId, t.conceptId] })]
+);
+
+// Personal review workbooks, generated for one learner from their weak concepts.
+export const reviewWorkbooks = pgTable('review_workbooks', {
+	id: serial('id').primaryKey(),
+	userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+	status: text('status').$type<'queued' | 'generating' | 'ready' | 'failed'>().notNull().default('queued'),
+	lang: text('lang').$type<Lang>().notNull(),
+	concepts: jsonb('concepts').$type<string[]>().notNull(),
+	workbook: jsonb('workbook').$type<unknown>(),
+	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+});
+
+// Course ideas the AI suggested; the admin turns one into a course.
+export const courseIdeas = pgTable('course_ideas', {
+	id: serial('id').primaryKey(),
+	title: text('title').notNull(),
+	goal: text('goal').notNull(),
+	level: text('level').notNull(),
+	days: integer('days').notNull(),
+	rationale: text('rationale').notNull().default(''),
+	used: boolean('used').notNull().default(false),
+	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+});
+
+// Term glossary keeping en<->ka translations consistent.
+export const glossary = pgTable('glossary', {
+	en: text('en').primaryKey(),
+	ka: text('ka').notNull()
+});

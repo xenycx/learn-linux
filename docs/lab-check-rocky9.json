@@ -1,0 +1,300 @@
+{
+  "image": "out/rocky9.erofs",
+  "bootMs": 53,
+  "results": [
+    {
+      "topic": "os-release",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 4514,
+      "out": "NAME=\"Rocky Linux\" | VERSION=\"9.8 (Blue Onyx)\" | RELEASE_TYPE=\"stable\" | ID=\"rocky\""
+    },
+    {
+      "topic": "hostnamectl",
+      "ok": false,
+      "exitCode": 1,
+      "ms": 79,
+      "out": "System has not been booted with systemd as init system (PID 1). Can't operate. | Failed to connect to bus: Host is down"
+    },
+    {
+      "topic": "shell/bash",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 63,
+      "out": "GNU bash, version 5.1.8(1)-release (aarch64-redhat-linux-gnu) | 5"
+    },
+    {
+      "topic": "pipes+redirect",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 57,
+      "out": "5 | heredoc ok"
+    },
+    {
+      "topic": "files",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 68,
+      "out": "symbolic link"
+    },
+    {
+      "topic": "tree/du/file",
+      "ok": false,
+      "exitCode": 1,
+      "ms": 337,
+      "out": "64 directories, 87 files | 22M\t/usr/share"
+    },
+    {
+      "topic": "find",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 15,
+      "out": "/etc/DIR_COLORS | /etc/DIR_COLORS.lightbgcolor | /etc/aliases"
+    },
+    {
+      "topic": "grep/regex",
+      "ok": false,
+      "exitCode": 141,
+      "ms": 20,
+      "out": "17 | /etc/aliases"
+    },
+    {
+      "topic": "sed/awk",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 40,
+      "out": "nobody | user | aXc | GNU Awk 5.1.0, API: 3.0 (GNU MPFR 4.1.0-p9, GNU MP 6.2.0)"
+    },
+    {
+      "topic": "text tools",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 24,
+      "out": "1c1 | < 1 | --- | > 2"
+    },
+    {
+      "topic": "archives",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 52,
+      "out": "z/ | z/f |         2                     2 files"
+    },
+    {
+      "topic": "man pages",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 345,
+      "out": "LS(1)                            User Commands                           LS(1) |  | NAME |        ls - list directory contents"
+    },
+    {
+      "topic": "permissions",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 14,
+      "out": "640 | 0022"
+    },
+    {
+      "topic": "sudo/users",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 327,
+      "out": "uid=1001(alice) gid=1001(alice) groups=1001(alice) | passwd: Note: deleting a password also unlocks the password."
+    },
+    {
+      "topic": "acl",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 17,
+      "out": "user:nobody:r-- | getfacl: Removing leading '/' from absolute path names"
+    },
+    {
+      "topic": "selinux",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 17,
+      "out": "Disabled | SELinux status:                 disabled | ? /etc/passwd"
+    },
+    {
+      "topic": "processes",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 221,
+      "out": "Tasks:  35 total,   1 running,  34 sleeping,   0 stopped,   0 zombie | %Cpu(s):  6.2 us,  0.0 sy,  0.0 ni, 93.8 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st | MiB Mem :    745.1 total,    554.0 free,     28.0 used,    179.1 bu"
+    },
+    {
+      "topic": "jobs/nohup",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 1014,
+      "out": "ok"
+    },
+    {
+      "topic": "/proc,lsof",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 50,
+      "out": "COMMAND PID USER   FD   TYPE DEVICE SIZE/OFF    NODE NAME | bash    271 user  cwd    DIR   0,21       60      35 /home/user | bash    271 user  rtd    DIR   0,21      100       2 / |  18:18:05 up 0 min,  0 users,  load a"
+    },
+    {
+      "topic": "systemctl",
+      "ok": false,
+      "exitCode": 1,
+      "ms": 47,
+      "out": "systemd 252 (252-79.el9_9.1.rocky.0.1) | System has not been booted with systemd as init system (PID 1). Can't operate. | Failed to connect to bus: Host is down"
+    },
+    {
+      "topic": "journalctl",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 25,
+      "out": "-- No entries -- | No journal files were found."
+    },
+    {
+      "topic": "crond/atd",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 2041,
+      "out": "95 atd | warning: commands will be executed using /bin/sh | job 1 at Wed Dec  2 18:18:00 2026 | at-ok"
+    },
+    {
+      "topic": "disks/ext4 loop",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 47,
+      "out": "Filesystem      Size  Used Avail Use% Mounted on | /dev/loop0       55M   14K   51M   1% /mnt/t"
+    },
+    {
+      "topic": "parted/fdisk",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 73,
+      "out": "1      1049kB  67.1MB  66.0MB               p |  | Disk /tmp/p.img: 64 MiB, 67108864 bytes, 131072 sectors | Units: sectors of 1 * 512 = 512 bytes"
+    },
+    {
+      "topic": "xfs",
+      "ok": false,
+      "exitCode": 32,
+      "ms": 49,
+      "out": "mount: /mnt/t: unknown filesystem type 'xfs'."
+    },
+    {
+      "topic": "lvm",
+      "ok": false,
+      "exitCode": 3,
+      "ms": 150,
+      "out": "  Check that device-mapper is available in the kernel. |   Incompatible libdevmapper 1.02.207-RHEL9 (2026-06-04) and kernel driver (unknown version). |   striped: Required device-mapper target(s) not detected in your ker"
+    },
+    {
+      "topic": "lsblk/blkid",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 32,
+      "out": "/dev/wda: LABEL=\"kwroot\" UUID=\"f0766ba0-b3ef-48e3-a426-65cab1a075c5\" TYPE=\"erofs\" | /dev/loop0: UUID=\"ShMpIx-35RD-4S4D-0vC2-4eLO-1pzv-UwzTfT\" TYPE=\"LVM2_member\" | TARGET SOURCE  FSTYPE  OPTIONS | /      overlay overlay r"
+    },
+    {
+      "topic": "network ip",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 26,
+      "out": "lo               UNKNOWN        127.0.0.1/8"
+    },
+    {
+      "topic": "ss/nc loopback",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 2309,
+      "out": "LISTEN 0      10         127.0.0.1:9999      0.0.0.0:*    | hello"
+    },
+    {
+      "topic": "telnet",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 7,
+      "out": "/usr/bin/telnet"
+    },
+    {
+      "topic": "firewalld/nft",
+      "ok": false,
+      "exitCode": 127,
+      "ms": 6,
+      "out": "bash: line 1: nft: command not found"
+    },
+    {
+      "topic": "ssh localhost",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 695,
+      "out": "118 sshd | ssh-ok | Warning: Permanently added 'localhost' (ED25519) to the list of known hosts."
+    },
+    {
+      "topic": "rsync",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 118,
+      "out": "f"
+    },
+    {
+      "topic": "dnf/rpm offline",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 9225,
+      "out": "apr.aarch64                             1.7.0-12.el9_3                    course | apr-util.aarch64                        1.6.1-23.el9_8.1                  course | apr-util-bdb.aarch64                    1.6.1-23.el9_8"
+    },
+    {
+      "topic": "sysinfo",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 20,
+      "out": "CPU op-mode(s):      64-bit | Byte Order:          Little Endian | Rocky Linux release 9.8 (Blue Onyx) | Wed Dec  2 18:18:20 UTC 2026"
+    },
+    {
+      "topic": "tmux",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 165,
+      "out": "t: 1 windows (created Wed Dec  2 18:18:20 2026)"
+    },
+    {
+      "topic": "vim/nano",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 46,
+      "out": "/usr/bin/nano"
+    },
+    {
+      "topic": "checksums/openssl",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 55,
+      "out": "98ea6e4f216f2fb4b69fff9b3a44842c38686ca685f3f55dc48c5d3fb1107be4  - | aGkK | cd8392f3"
+    },
+    {
+      "topic": "strace",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 23,
+      "out": "------ ----------- ----------- --------- --------- ---------------- | 100.00    0.000000           0        25         2 total"
+    },
+    {
+      "topic": "sqlite/jq/git",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 70,
+      "out": "2 | 1 | git version 2.52.1"
+    },
+    {
+      "topic": "dmesg/modules",
+      "ok": false,
+      "exitCode": 1,
+      "ms": 29,
+      "out": "[    9.559848] loop0: detected capacity change from 0 to 655360 | [    9.574549] loop0: detected capacity change from 0 to 262144 | libkmod: kmod_module_new_from_loaded: could not open /proc/modules: No such file or dire"
+    },
+    {
+      "topic": "mc",
+      "ok": true,
+      "exitCode": 0,
+      "ms": 17,
+      "out": "GNU Midnight Commander unknown"
+    }
+  ]
+}
