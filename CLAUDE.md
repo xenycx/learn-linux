@@ -44,11 +44,19 @@ A Linux course site where an AI writes the courses and learners practise in a re
 | `src/lib/workbook.ts` | Zod schemas for plans and workbooks, shared by server and browser. |
 | `src/lib/i18n.ts` | All UI strings, `ka` and `en`. Add every new string to both. |
 | `src/routes/[lang=lang]/...` | Learner pages: catalog (path, Start here, Next for you), course (before/after links), day steps `day/[n]` Learn, `/practice`, `/quiz`, profile `me`, review workbooks, certificate, login. |
-| `src/routes/admin/...` | Admin: courses, new-course form, ideas, the Autopilot panel (`Autopilot.svelte`), plan editor, day JSON, jobs, AI spend. |
+| `src/routes/admin/...` | Admin: courses, new-course form, ideas, the Autopilot panel (`Autopilot.svelte`), plan editor, the lesson editor `days/[id]` (Edit, History, JSON tabs; `Editor.svelte`), placement bank per course, jobs, AI spend. |
+| `src/routes/[lang=lang]/placement` | Placement test: walks the path, per course 3 quiz items plus 1 hands-on task in the lab. The first failed block is where the learner continues. Passed courses go to `course_passes` and count as done (no certificate). |
 | `rootfs/rocky9/` | Lab image recipe: `Dockerfile`, our `kw-init` (PID 1, starts crond, atd, sshd), and `build.sh`, which writes `out/rocky9.erofs`. |
 | `scripts/fetch-vm.mjs` | Fills `vm/` with `unkernel.wasm` and its `.br`, plus the image (from `out/` or downloaded from `vm.lock.json`, sha-checked). |
 | `scripts/rivet-build.sh` | Cached RivetPanel build. Skips `npm ci` and the vite build when nothing changed. |
 | `tools/lab-check.mjs` | Probes every topic in the image. Results are in `docs/lab-support.md`. |
+
+## Lessons, exercises, placement
+- **Exercise setup:** in the browser, each exercise's setup runs automatically, once, when Practice opens (`lab.setupOnce`, marker files). Reset runs it again. Example "Run" runs the example's setup first.
+- **Exercise rules for the AI:** each exercise uses `/home/user/<day-folder>/<exercise-id>/`, examples use `.../examples/`, and nothing deletes `~/answers`. The verifier also checks that paths named in a task exist, and that all setups run together in page order without breaking each other.
+- **Lesson editor (`/admin/days/[id]`):** both languages side by side. Structure and scripts come from the primary language. Check in VM before saving. Every save, AI rewrite and restore keeps the old version in `day_versions`.
+- **Placement banks (`placement_banks`):** written by the AI per published course (job `placement_bank`, about $0.01 to $0.03). The autopilot writes missing ones when the queue is free. Admin can rewrite one from the course page.
+- **Older courses:** courses written before these rules may still delete `~/answers` in their setups, so Reset can wipe other answers there.
 
 ## Lab image facts (learned the hard way)
 - **Compression:** the erofs image **must use zstd**. lz4 fails with ENOMEM on the wasm kernel (no vmap). Alpine's mkfs.erofs has no zstd, so `build.sh` uses Fedora's erofs-utils with `-zzstd,level=15 -C131072 -Efragments`, label `kwroot`.
