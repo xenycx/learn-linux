@@ -120,5 +120,12 @@
 		nav a:not(.lang):not(.btn) {
 			display: none;
 		}
+		.brand {
+			font-size: 0.9rem;
+			white-space: nowrap;
+		}
+		.cursor {
+			display: none;
+		}
 	}
 </style>

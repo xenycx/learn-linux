@@ -13,6 +13,7 @@
 	let passedCount = $state(0);
 	let completed = $state(false);
 	let mounted = $state(false);
+	let labOpen = $state(true);
 	const total = $derived(exercisesOf(data.wb).length);
 
 	const completedAt = (id: number) => data.days.find((d) => d.id === id)?.completedAt ?? (!signedIn && mounted ? (guest.day(id)?.status === 'completed' ? guest.day(id)!.at : null) : null);
@@ -69,7 +70,8 @@
 			</footer>
 		{/if}
 	</article>
-	<aside class="lab">
+	<aside class="lab" class:collapsed={!labOpen}>
+		<button class="toggle" onclick={() => (labOpen = !labOpen)} aria-expanded={labOpen}>{labOpen ? '▾' : '▴'} {T.terminal}</button>
 		<Terminal lang={data.lang} />
 	</aside>
 </div>
@@ -79,6 +81,7 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		gap: 0;
+		overflow-x: clip;
 		min-height: calc(100vh - 56px);
 	}
 	.book {
@@ -145,22 +148,50 @@
 	.locked {
 		padding: 3rem 0;
 	}
+	.toggle {
+		display: none;
+	}
 	@media (max-width: 960px) {
 		.split {
-			grid-template-columns: 1fr;
+			grid-template-columns: minmax(0, 1fr);
 		}
 		.book {
 			justify-self: stretch;
 			max-width: none;
+			padding-bottom: 48vh;
 		}
 		.lab {
-			position: sticky;
+			position: fixed;
+			left: 0;
+			right: 0;
 			bottom: 0;
 			top: auto;
-			height: 45vh;
+			height: 44vh;
+			z-index: 30;
+			padding: 0 0.5rem 0.5rem;
 			border-left: 0;
 			border-top: 1px solid var(--rule);
-			order: 2;
+			box-shadow: 0 -10px 30px -12px #0004;
+			display: flex;
+			flex-direction: column;
+			transition: height 0.2s ease;
+		}
+		.lab.collapsed {
+			height: 2.4rem;
+			overflow: hidden;
+		}
+		.toggle {
+			display: block;
+			align-self: center;
+			background: none;
+			color: var(--ink-2);
+			border: 0;
+			padding: 0.45rem 1rem;
+			font: 600 0.8rem/1 var(--mono);
+		}
+		.lab :global(.term-wrap) {
+			flex: 1;
+			min-height: 0;
 		}
 	}
 </style>

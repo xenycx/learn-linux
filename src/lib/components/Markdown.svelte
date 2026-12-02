@@ -10,6 +10,17 @@
 <div class="md">{@html html}</div>
 
 <style>
+	.md {
+		overflow-wrap: anywhere;
+	}
+	.md :global(pre) {
+		overflow-x: auto;
+		max-width: 100%;
+	}
+	.md :global(table) {
+		display: block;
+		overflow-x: auto;
+	}
 	.md :global(p) {
 		margin: 0.55rem 0;
 	}
