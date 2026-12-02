@@ -12,6 +12,7 @@
 	<h1>{T.signIn}</h1>
 	<p class="muted">{T.signInWhy}</p>
 	<div class="buttons">
+		{#if !data.providers.github && !data.providers.google && !data.providers.dev}<p class="muted">{T.noProviders}</p>{/if}
 		{#if data.providers.github}<a class="btn" href="/auth/github{q}" data-sveltekit-reload>{T.signInWith('GitHub')}</a>{/if}
 		{#if data.providers.google}<a class="btn ghost" href="/auth/google{q}" data-sveltekit-reload>{T.signInWith('Google')}</a>{/if}
 		{#if data.providers.dev}
