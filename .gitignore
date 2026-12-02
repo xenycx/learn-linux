@@ -5,4 +5,4 @@ out/
 .svelte-kit/
 build/
 static/vm/
-vm/
+/vm/
