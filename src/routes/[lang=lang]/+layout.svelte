@@ -4,7 +4,18 @@
 	import { invalidateAll } from '$app/navigation';
 	import { t } from '$lib/i18n';
 	import { mergeGuestIfAny } from '$lib/progress.svelte';
+	import { browser } from '$app/environment';
+	import { lab } from '$lib/vm/lab.svelte';
 	let { data, children } = $props();
+	// The lab is the learner's own machine: their login name, a greeting.
+	// Set before child pages boot the lab (this runs first).
+	const identity = () => {
+		const T0 = t(data.lang);
+		const first = (data.user?.name || data.user?.username || '').split(/\s+/)[0];
+		const username = data.user?.username ?? 'guest';
+		return { username, displayName: data.user?.name ?? 'Guest', greeting: [T0.labHello(first, username), T0.labHelloSub] };
+	};
+	if (browser) lab.setIdentity(identity());
 	onMount(async () => {
 		if (await mergeGuestIfAny(!!data.user).catch(() => false)) await invalidateAll();
 	});

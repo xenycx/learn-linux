@@ -15,6 +15,13 @@
       "when": 1796241388045,
       "tag": "0001_autopilot",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796242160030,
+      "tag": "0002_username",
+      "breakpoints": true
     }
   ]
 }

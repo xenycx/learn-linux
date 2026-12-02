@@ -63,7 +63,7 @@
 <div class="term-wrap">
 	<div class="term-bar">
 		<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-		<span class="title">user@rocky9 · {T.terminal}</span>
+		<span class="title">{lab.username}@rocky9 · {T.terminal}</span>
 		<span class="status" data-state={lab.state}>
 			{#if lab.state === 'ready'}<i class="led"></i>{T.labReady}
 			{:else if lab.state === 'booting' || lab.state === 'checking'}<i class="led"></i>{lab.message ? T.labDownloading(lab.message) : T.labBooting}

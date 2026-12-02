@@ -7,6 +7,7 @@ export const users = pgTable('users', {
 	id: text('id').primaryKey(),
 	email: text('email').notNull().unique(),
 	name: text('name').notNull().default(''),
+	username: text('username'), // GitHub login or email name; the lab's Linux user name
 	avatar: text('avatar'),
 	role: text('role').$type<'admin' | 'learner'>().notNull().default('learner'),
 	lang: text('lang').$type<Lang>().notNull().default('ka'),

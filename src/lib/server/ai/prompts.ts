@@ -12,7 +12,7 @@ export const langName = (l: LangCode) => LANG_NAME[l];
 
 export const LAB = `THE LAB (the only machine learners and the verifier have):
 - ${m.os}, aarch64, Linux kernel ${m.kernel}, running in the browser. RHEL 9 compatible (dnf, rpm, /etc layout of RHEL).
-- Learner shell: bash as "user" (uid 1000, home /home/user, passwordless sudo). Root via sudo.
+- Learner shell: bash, uid 1000, home /home/user, passwordless sudo. The login NAME is the learner's own (for example "nino"), not "user"; "user" is only an alias of uid 1000. Root via sudo.
 - No systemd: PID 1 is a small init. systemctl, journalctl, hostnamectl do NOT work. Daemons running: ${m.services.join(', ')}.
 - No internet. dnf works only against a local offline repo containing: ${m.offlineRepo.join(', ')}.
 - As root, loop devices with ext2/3/4, vfat and exfat, plus parted, fdisk, mkfs, mount, lsblk and blkid, work on image files (truncate + losetup or mount -o loop). NOT available: xfs, LVM/device-mapper, iptables/nftables/firewalld, SELinux enforcing, kernel modules.
@@ -66,6 +66,7 @@ const CONTRACT = `EXERCISE CONTRACT (an automated verifier runs every exercise o
 - "setup": bash run as ROOT before the learner starts. Create every file, directory, user and data the task needs, under /home/user/<day-folder>/ (then chown -R user:user it) or elsewhere as needed. Idempotent (rm -rf the folder first), no network.
 - "task": the OUTCOME the learner must reach (a file with certain content, a permission, an answer saved in ~/answers/<id>.txt, ...). Say exactly where results go. Markdown allowed.
 - "check": bash run as USER after the learner works. exit 0 = solved, non-zero = not yet. Check the RESULT, never the exact command typed; accept every correct way. It MUST fail right after setup. On failure print one short, helpful sentence to stdout. Compute expected values from the data itself.
+- Never hard-code a user name in checks or tasks. To test an owner use the uid (stat -c %u FILE = 1000) or compare with $(id -un). chown in setup may use user:user. Refer to the learner's home as ~ or /home/user.
 - "solution": bash run as USER that solves the task using ONLY known concepts and today's concepts (no tools the learner has not met); check must then pass.
 - "hints": 1-3, from gentle to almost-the-answer.
 - Example blocks: "command" runs as user after the example's optional "setup" (root); its real output is captured and shown, so keep the output short. An example that demonstrates an error on purpose (e.g. mkdir without -p) must set "expect_error": true.`;

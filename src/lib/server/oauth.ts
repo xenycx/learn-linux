@@ -27,7 +27,7 @@ export async function callback(event: RequestEvent, name: 'github' | 'google'): 
 	const code = event.url.searchParams.get('code');
 	const state = event.url.searchParams.get('state');
 	if (!p || !code || !state || state !== event.cookies.get('oauth_state')) error(400, 'Invalid sign-in state');
-	let profile: { id: string; email: string; name: string; avatar?: string | null };
+	let profile: { id: string; email: string; name: string; avatar?: string | null; login?: string | null };
 	if (name === 'github') {
 		const tokens = await (p as import('arctic').GitHub).validateAuthorizationCode(code);
 		const h = { authorization: `Bearer ${tokens.accessToken()}`, 'user-agent': 'learn-linux' };
@@ -35,7 +35,7 @@ export async function callback(event: RequestEvent, name: 'github' | 'google'): 
 		const emails: { email: string; primary: boolean; verified: boolean }[] = await fetch('https://api.github.com/user/emails', { headers: h }).then((r) => r.json());
 		const email = emails.find((e) => e.primary && e.verified)?.email ?? emails.find((e) => e.verified)?.email;
 		if (!email) error(400, 'Your GitHub account has no verified email');
-		profile = { id: String(u.id), email, name: u.name ?? u.login, avatar: u.avatar_url };
+		profile = { id: String(u.id), email, name: u.name ?? u.login, avatar: u.avatar_url, login: u.login };
 	} else {
 		const verifier = event.cookies.get('oauth_verifier') ?? '';
 		const tokens = await (p as import('arctic').Google).validateAuthorizationCode(code, verifier);

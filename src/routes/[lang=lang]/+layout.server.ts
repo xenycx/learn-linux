@@ -1,5 +1,6 @@
 import { enabledProviders } from '$lib/server/auth';
 import type { Lang } from '$lib/i18n';
+import { linuxUsername } from '$lib/vm/personalize';
 
 export const load = ({ params, locals, cookies }) => {
 	const lang = params.lang as Lang;
@@ -7,7 +8,7 @@ export const load = ({ params, locals, cookies }) => {
 	const u = locals.user;
 	return {
 		lang,
-		user: u ? { id: u.id, name: u.name, email: u.email, avatar: u.avatar, role: u.role } : null,
+		user: u ? { id: u.id, name: u.name, email: u.email, avatar: u.avatar, role: u.role, username: u.username ?? linuxUsername(u.email, u.name) } : null,
 		providers: enabledProviders()
 	};
 };

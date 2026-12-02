@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm';
 import { GitHub, Google } from 'arctic';
 import { env } from '$env/dynamic/private';
 import { db, schema } from './db';
+import { linuxUsername } from '$lib/vm/personalize';
 
 export const SESSION_COOKIE = 'll_session';
 const DAY = 24 * 3600 * 1000;
@@ -48,7 +49,7 @@ const isAdminEmail = (email: string) =>
 		.includes(email.toLowerCase());
 
 /** Finds or creates the user for an OAuth identity (linking by verified email). */
-export async function upsertOAuthUser(provider: string, providerUserId: string, profile: { email: string; name: string; avatar?: string | null }) {
+export async function upsertOAuthUser(provider: string, providerUserId: string, profile: { email: string; name: string; avatar?: string | null; login?: string | null }) {
 	const link = await db.query.oauthAccounts.findFirst({
 		where: (a, { and, eq }) => and(eq(a.provider, provider), eq(a.providerUserId, providerUserId))
 	});
@@ -63,12 +64,15 @@ export async function upsertOAuthUser(provider: string, providerUserId: string, 
 				email: profile.email.toLowerCase(),
 				name: profile.name,
 				avatar: profile.avatar ?? null,
+				username: linuxUsername(profile.login, profile.email, profile.name),
 				role: isAdminEmail(profile.email) ? 'admin' : 'learner'
 			});
 		}
 		await db.insert(schema.oauthAccounts).values({ provider, providerUserId, userId }).onConflictDoNothing();
 	}
 	if (isAdminEmail(profile.email)) await db.update(schema.users).set({ role: 'admin' }).where(eq(schema.users.id, userId));
+	// Keep the lab user name in step with the provider login.
+	if (profile.login) await db.update(schema.users).set({ username: linuxUsername(profile.login, profile.email) }).where(eq(schema.users.id, userId));
 	return userId;
 }
 

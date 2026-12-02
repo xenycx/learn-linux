@@ -3,6 +3,9 @@
 // disk, which holds the distro's writable layer). Exercises use exec():
 // setup as root, check as user.
 import { browser } from '$app/environment';
+import { linuxUsername, personalizeScript } from './personalize';
+
+export type LabIdentity = { username: string; displayName: string; greeting: string[] };
 
 type ExecResult = { stdout: string; stderr: string; exitCode: number | null };
 type Pty = {
@@ -29,6 +32,14 @@ class Lab {
 	private scrollbackBytes = 0;
 	private booting: Promise<void> | null = null;
 	private size = { cols: 80, rows: 24 };
+	identity = $state<LabIdentity>({ username: 'guest', displayName: 'Guest', greeting: [] });
+	/** Who the lab belongs to. Set before boot; applied on every boot. */
+	setIdentity(id: LabIdentity) {
+		this.identity = { ...id, username: linuxUsername(id.username) };
+	}
+	get username() {
+		return this.identity.username;
+	}
 
 	boot(): Promise<void> {
 		if (!browser) return Promise.resolve();
@@ -62,6 +73,11 @@ class Lab {
 			}
 		} as never)) as unknown as Kernel;
 		this.vm = vm;
+		// The learner's own name on the machine (whoami, prompt, ls -l).
+		await vm
+			.exec('bash', ['-c', personalizeScript(this.identity.username, this.identity.displayName)], { user: 'root' })
+			.catch((e: unknown) => console.warn('personalize failed', e));
+		this.banner();
 		await this.openShell();
 		this.state = 'ready';
 		vm.exited.then(() => {
@@ -95,6 +111,18 @@ class Lab {
 				void this.openShell();
 			}
 		});
+	}
+
+	/** A short greeting at the top of the terminal (not sent to the shell). */
+	private banner() {
+		const amber = (t: string) => `\x1b[38;5;214m${t}\x1b[0m`;
+		const dim = (t: string) => `\x1b[2m${t}\x1b[0m`;
+		const lines = this.identity.greeting.map((l, i) => (i === 0 ? amber(l) : dim(l)));
+		if (!lines.length) return;
+		const out = new TextEncoder().encode(lines.join('\r\n') + '\r\n\r\n');
+		this.scrollback.push(out);
+		this.scrollbackBytes += out.length;
+		for (const s of this.sinks) s(out);
 	}
 
 	/** Attach a terminal view; it gets the scrollback first. Returns a detach function. */

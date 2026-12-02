@@ -7,7 +7,7 @@ import { safeNext } from '$lib/server/oauth';
 export const POST = async ({ cookies, url }) => {
 	if (env.DEV_LOGIN !== '1') error(404);
 	const email = (env.ADMIN_EMAILS ?? 'admin@local').split(',')[0].trim();
-	const id = await upsertOAuthUser('dev', email, { email, name: 'Dev Admin' });
+	const id = await upsertOAuthUser('dev', email, { email, name: 'Dev Admin', login: 'devadmin' });
 	await createSession(cookies, id);
 	redirect(303, safeNext(url.searchParams.get('next')));
 };

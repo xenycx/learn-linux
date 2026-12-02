@@ -5,12 +5,13 @@ import { existsSync } from 'node:fs';
 import { env } from '$env/dynamic/private';
 import { exercisesOf, type Workbook } from '$lib/workbook';
 import type { Failure } from './prompts';
+import { personalizeScript } from '$lib/vm/personalize';
 
 type Res = { exitCode: number | null; stdout: string; stderr: string };
 type VM = { exec: (f: string, a: string[], o: Record<string, unknown>) => Promise<Res> };
 
 export function imagePath(): string {
-	const candidates = [env.VM_IMAGE_PATH, 'build/client/vm/rocky9.erofs', 'static/vm/rocky9.erofs', 'out/rocky9.erofs'];
+	const candidates = [env.VM_IMAGE_PATH, `${env.VM_DIR || 'vm'}/rocky9.erofs`, 'out/rocky9.erofs'];
 	const found = candidates.find((p) => p && existsSync(p));
 	if (!found) throw new Error('lab image not found (set VM_IMAGE_PATH or run scripts/fetch-vm.mjs)');
 	return found;
@@ -18,7 +19,11 @@ export function imagePath(): string {
 
 async function boot(): Promise<VM> {
 	const { createKernel } = await import('unkernel');
-	return (await createKernel({ distro: imagePath(), memoryMiB: Number(env.VM_MEMORY_MIB ?? 640) })) as unknown as VM;
+	const vm = (await createKernel({ distro: imagePath(), memoryMiB: Number(env.VM_MEMORY_MIB ?? 640) })) as unknown as VM;
+	// Same as a learner's lab: uid 1000 is named after the learner, not "user".
+	// A check that hard-codes the name "user" fails here, as it would for them.
+	await run(vm, personalizeScript('tester', 'Test Learner'), 'root');
+	return vm;
 }
 const run = (vm: VM, script: string, user: string): Promise<Res> =>
 	vm
