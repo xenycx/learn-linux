@@ -4,6 +4,7 @@ import { db, schema } from '$lib/server/db';
 import { enqueue } from '$lib/server/jobs';
 import { recentJobs } from '$lib/server/admin';
 import type { DayPlan } from '$lib/server/db/schema';
+import type { PlacementBank } from '$lib/workbook';
 
 const getCourse = async (id: number) => {
 	const c = await db.query.courses.findFirst({ where: eq(schema.courses.id, id) });
@@ -28,9 +29,26 @@ export const load = async ({ params }) => {
 			langs: Object.keys(d.workbook ?? {}),
 			failures: ((d.verification as { failures?: { id: string; phase: string; problem: string }[] } | null)?.failures ?? []).map((f) => `${f.id} [${f.phase}] ${f.problem}`)
 		})),
-		jobs: await recentJobs({ courseId: course.id, dayIds: days.map((d) => d.id) }, 10)
+		jobs: await recentJobs({ courseId: course.id, dayIds: days.map((d) => d.id) }, 10),
+		bank: await bankView(course.id, course.primaryLang)
 	};
 };
+
+async function bankView(courseId: number, lang: string) {
+	const b = await db.query.placementBanks.findFirst({ where: eq(schema.placementBanks.courseId, courseId) });
+	if (!b) return null;
+	const items = b.items as Record<string, PlacementBank>;
+	const main = items[lang] ?? Object.values(items)[0];
+	return {
+		status: b.status,
+		version: b.version,
+		error: b.error,
+		updatedAt: b.updatedAt.toISOString(),
+		langs: Object.keys(items),
+		quizzes: main?.quizzes.map((q) => ({ id: q.id, question: q.question, answer: q.options[q.answer] })) ?? [],
+		tasks: main?.tasks.map((t) => ({ id: t.id, task: t.task })) ?? []
+	};
+}
 
 const num = (f: FormData, k: string) => Number(f.get(k));
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
@@ -142,12 +160,26 @@ export const actions = {
 		if (!['published', 'needs_review', 'planned'].includes(s)) return fail(400);
 		await db.update(schema.courseDays).set({ status: s as 'published' }).where(eq(schema.courseDays.id, num(f, 'id')));
 	},
+	placement: async ({ params, locals }) => {
+		const id = Number(params.id);
+		const ready = await db.query.courseDays.findFirst({ where: and(eq(schema.courseDays.courseId, id), eq(schema.courseDays.status, 'published')) });
+		if (!ready) return fail(400, { message: 'Publish at least one day first' });
+		await db
+			.insert(schema.placementBanks)
+			.values({ courseId: id, status: 'queued' })
+			.onConflictDoUpdate({ target: schema.placementBanks.courseId, set: { status: 'queued', error: null, updatedAt: new Date() } });
+		await enqueue('placement_bank', { courseId: id }, locals.user!.id);
+	},
 	cancelJobs: async ({ params }) => {
 		const id = Number(params.id);
 		await db
 			.update(schema.jobs)
 			.set({ status: 'cancelled' })
 			.where(and(dsql`status in ('queued','running')`, dsql`(${schema.jobs.payload}->>'courseId')::int = ${id}`));
+		await db
+			.update(schema.placementBanks)
+			.set({ status: 'failed', error: 'stopped by the admin' })
+			.where(and(eq(schema.placementBanks.courseId, id), eq(schema.placementBanks.status, 'queued')));
 	},
 	delete: async ({ params }) => {
 		await db.delete(schema.courses).where(eq(schema.courses.id, Number(params.id)));

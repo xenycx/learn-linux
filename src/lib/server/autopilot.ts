@@ -82,7 +82,7 @@ async function snapshot(force: boolean): Promise<Snapshot> {
 	const counts = await db
 		.select({ courseId: schema.autopilotLog.courseId, kind: schema.autopilotLog.kind, n: dsql<number>`count(*)::int` })
 		.from(schema.autopilotLog)
-		.where(inArray(schema.autopilotLog.kind, ['plan', 'publish']))
+		.where(inArray(schema.autopilotLog.kind, ['plan', 'publish', 'placement']))
 		.groupBy(schema.autopilotLog.courseId, schema.autopilotLog.kind);
 	const count = (courseId: number, kind: string) => counts.find((c) => c.courseId === courseId && c.kind === kind)?.n ?? 0;
 	const [{ busy }] = await db.select({ busy: dsql<number>`count(*)::int` }).from(schema.jobs).where(inArray(schema.jobs.status, ['queued', 'running']));
@@ -91,6 +91,7 @@ async function snapshot(force: boolean): Promise<Snapshot> {
 		.from(schema.jobs)
 		.where(and(eq(schema.jobs.type, 'suggest_courses'), gt(schema.jobs.createdAt, dsql`now() - interval '24 hours'`)));
 	const ideas = await db.select().from(schema.courseIdeas).where(eq(schema.courseIdeas.used, false)).orderBy(asc(schema.courseIdeas.id));
+	const banks = await db.select({ courseId: schema.placementBanks.courseId, status: schema.placementBanks.status }).from(schema.placementBanks);
 	return {
 		settings: await effectiveSettings(),
 		force,
@@ -105,7 +106,9 @@ async function snapshot(force: boolean): Promise<Snapshot> {
 				published: c.published,
 				planAttempts: count(c.id, 'plan'),
 				autoPublished: count(c.id, 'publish') > 0,
-				days: days.filter((d) => d.courseId === c.id)
+				days: days.filter((d) => d.courseId === c.id),
+				bank: banks.find((b) => b.courseId === c.id)?.status ?? 'none',
+				bankAttempts: count(c.id, 'placement')
 			})
 		),
 		ideas: ideas.map((i) => ({ id: i.id, title: i.title, goal: i.goal, level: i.level, days: i.days, prereqs: i.prereqs ?? [] }))
@@ -176,6 +179,16 @@ async function run(a: Action, settings: AutopilotSettings): Promise<string> {
 			await db.update(schema.courseIdeas).set({ used: true }).where(eq(schema.courseIdeas.id, a.ideaId));
 			const m = `Skipped idea "${a.title}": ${a.reason}`;
 			await log('dismiss', m);
+			return m;
+		}
+		case 'placement_bank': {
+			await db
+				.insert(schema.placementBanks)
+				.values({ courseId: a.courseId, status: 'queued' })
+				.onConflictDoUpdate({ target: schema.placementBanks.courseId, set: { status: 'queued', updatedAt: new Date() } });
+			await enqueue('placement_bank', { courseId: a.courseId, autopilot: true }, BY);
+			const m = `Writing the placement test for "${a.title}" (attempt ${a.attempt})`;
+			await log('placement', m, a.courseId);
 			return m;
 		}
 		case 'suggest': {

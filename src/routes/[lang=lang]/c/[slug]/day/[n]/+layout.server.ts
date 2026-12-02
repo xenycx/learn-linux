@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { courseBySlug, daysOf, userProgress, workbookFor, attemptsFor, setDayStatus } from '$lib/server/progress';
+import { courseBySlug, daysOf, userProgress, workbookFor, attemptsFor, setDayStatus, passesOf } from '$lib/server/progress';
 import type { Lang } from '$lib/i18n';
 
 export const load = async ({ params, locals }) => {
@@ -23,6 +23,8 @@ export const load = async ({ params, locals }) => {
 		wb,
 		translated: !!(day.workbook as Record<string, unknown> | null)?.[lang],
 		attempts: locals.user ? await attemptsFor(locals.user.id, `${day.id}:`) : {},
+		// Passed in the placement test: every ready day is open.
+		passed: locals.user ? (await passesOf(locals.user.id)).has(course.id) : null,
 		isAdmin
 	};
 };

@@ -18,8 +18,10 @@
 		}
 		return null;
 	};
+	// Passed in the placement test: every ready day is open (no day counts as done).
+	const passed = $derived(data.passed ?? (mounted && guest.passed(data.course.id)));
 	const rows = $derived(
-		data.days.map((d, i) => ({ ...d, unlock: unlockState(data.course.release, data.days, i, completedAt), done: !!completedAt(d.id) }))
+		data.days.map((d, i) => ({ ...d, unlock: unlockState(passed ? 'all' : data.course.release, data.days, i, completedAt), done: !!completedAt(d.id) }))
 	);
 	const doneCount = $derived(rows.filter((r) => r.done).length);
 	const next = $derived(rows.find((r) => !r.done && r.unlock === 'open'));
@@ -30,7 +32,8 @@
 	onMount(() => {
 		if (!data.user) guestCourses = guest.completedByCourse();
 	});
-	const isDone = (c: { id: number; total: number; done: number | null }) => c.total > 0 && (c.done ?? guestCourses[c.id] ?? 0) >= c.total;
+	const isDone = (c: { id: number; total: number; done: number | null; passed: boolean | null }) =>
+		(c.total > 0 && (c.done ?? guestCourses[c.id] ?? 0) >= c.total) || (c.passed ?? (mounted && guest.passed(c.id)));
 	const nextAfter = $derived(data.path.after[0]);
 </script>
 
@@ -54,10 +57,14 @@
 					<a class="btn accent big" href="/{data.lang}/c/{nextAfter.slug}">{T.nextCourse}: {pick(nextAfter.title, data.lang)} <Icon name="arrow-right" size={17} /></a>
 				{/if}
 				<a class="btn {nextAfter ? 'ghost' : 'accent'} big" href="/{data.lang}/c/{data.course.slug}/certificate">{T.certificate} <Icon name="arrow-right" size={17} /></a>
+			{:else if passed && nextAfter}
+				<a class="btn accent big" href="/{data.lang}/c/{nextAfter.slug}">{T.nextCourse}: {pick(nextAfter.title, data.lang)} <Icon name="arrow-right" size={17} /></a>
+				{#if next}<a class="btn ghost big" href={dayHref(next.day)}>{T.day} {next.day} <Icon name="arrow-right" size={17} /></a>{/if}
 			{:else if next}
 				<a class="btn accent big" href={dayHref(next.day)}>{doneCount ? T.continue : T.start} · {T.day} {next.day} <Icon name="arrow-right" size={17} /></a>
 			{/if}
 		</div>
+		{#if passed && !allDone}<p class="passed"><span class="pill ok"><Icon name="check" size={12} /> {T.passedByTest}</span> {T.passedNote}</p>{/if}
 		{#if !data.user}<p class="muted guest">{T.guestNote}</p>{/if}
 	</section>
 
@@ -211,6 +218,16 @@
 	}
 	.status :global(.ascii) {
 		font-size: 0.95rem;
+	}
+	.passed {
+		flex-basis: 100%;
+		margin: 0;
+		font-size: 0.88rem;
+		color: var(--ink-2);
+		display: flex;
+		gap: 0.6rem;
+		align-items: center;
+		flex-wrap: wrap;
 	}
 	.guest {
 		flex-basis: 100%;

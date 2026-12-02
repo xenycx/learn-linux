@@ -6,14 +6,17 @@ import { browser } from '$app/environment';
 const KEY = 'll-guest-progress-v1';
 type DayEntry = { status: 'started' | 'completed'; at: number; courseId: number };
 type Attempt = { passed: boolean; attempts: number; hints: number; concepts?: string[] };
-type Data = { days: Record<string, DayEntry>; attempts: Record<string, Attempt> };
+export type PassScore = { quiz: number; of: number; task: boolean | null };
+type Pass = { at: number; score: PassScore };
+type Data = { days: Record<string, DayEntry>; attempts: Record<string, Attempt>; passes: Record<string, Pass> };
 
+const empty = (): Data => ({ days: {}, attempts: {}, passes: {} });
 function load(): Data {
-	if (!browser) return { days: {}, attempts: {} };
+	if (!browser) return empty();
 	try {
-		return { days: {}, attempts: {}, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+		return { ...empty(), ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
 	} catch {
-		return { days: {}, attempts: {} };
+		return empty();
 	}
 }
 
@@ -44,11 +47,23 @@ class Guest {
 		for (const d of Object.values(this.data.days)) if (d.status === 'completed') out[d.courseId] = (out[d.courseId] ?? 0) + 1;
 		return out;
 	}
+	/** Courses passed in the placement test (as a guest). */
+	passed(courseId: number) {
+		return !!this.data.passes[courseId];
+	}
+	passedIds() {
+		return Object.keys(this.data.passes).map(Number);
+	}
+	/** A new placement result replaces the last one. */
+	setPasses(list: { courseId: number; score: PassScore }[]) {
+		this.data.passes = Object.fromEntries(list.map((p) => [p.courseId, { at: Date.now(), score: p.score }]));
+		this.save();
+	}
 	hasData() {
-		return Object.keys(this.data.days).length + Object.keys(this.data.attempts).length > 0;
+		return Object.keys(this.data.days).length + Object.keys(this.data.attempts).length + Object.keys(this.data.passes).length > 0;
 	}
 	clear() {
-		this.data = { days: {}, attempts: {} };
+		this.data = empty();
 		if (browser) localStorage.removeItem(KEY);
 	}
 }
@@ -74,7 +89,13 @@ export async function saveDay(signedIn: boolean, dayId: number, courseId: number
 /** After sign-in: push guest progress to the account once. */
 export async function mergeGuestIfAny(signedIn: boolean) {
 	if (!signedIn || !guest.hasData()) return false;
-	await post('/api/merge', { days: guest.data.days, attempts: guest.data.attempts });
+	await post('/api/merge', { days: guest.data.days, attempts: guest.data.attempts, passes: guest.data.passes });
 	guest.clear();
 	return true;
+}
+
+/** Saves a placement test result: the courses passed (replaces the last result). */
+export async function savePlacement(signedIn: boolean, passed: { courseId: number; score: PassScore }[]) {
+	if (signedIn) await post('/api/placement', { passed });
+	else guest.setPasses(passed);
 }

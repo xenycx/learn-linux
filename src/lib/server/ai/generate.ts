@@ -6,7 +6,7 @@ import { db, schema } from '../db';
 import { chatJSON, type Msg } from './llm';
 import * as P from './prompts';
 import { verifyWorkbook } from './verify';
-import { CoursePlan, Workbook, proseOf, withProse } from '$lib/workbook';
+import { CoursePlan, Workbook, PlacementBank, bankProseOf, exercisesOf, proseOf, withBankProse, withProse } from '$lib/workbook';
 import { orderPath } from '$lib/path';
 import type { DayPlan, Lang } from '../db/schema';
 import type { z } from 'zod';
@@ -340,4 +340,146 @@ export async function writeReview(reviewId: number, ctx: Ctx) {
 	}
 	await db.update(schema.reviewWorkbooks).set({ status: 'ready', workbook: wb }).where(eq(schema.reviewWorkbooks.id, reviewId));
 	await ctx.log('review ready ✓');
+}
+
+// ---------------------------------------------------------------------------
+// Placement test bank: quiz items and hands-on tasks for one course, written
+// from what its days really teach. Tasks are checked in the lab like
+// exercises (repaired up to 2 times, then dropped), then translated.
+
+const BANK_REPAIRS = 2;
+export const BANK_MIN_QUIZZES = 4;
+
+function plainBank(b: PlacementBank): PlacementBank {
+	const prose = bankProseOf(b);
+	for (const k of Object.keys(prose)) prose[k] = undash(prose[k]);
+	return withBankProse(b, prose);
+}
+
+/** Moves the right answer to a random place, so it is not always A or B. */
+function shuffleAnswers(b: PlacementBank): PlacementBank {
+	for (const q of b.quizzes) {
+		const right = q.options[q.answer];
+		const opts = [...q.options];
+		for (let i = opts.length - 1; i > 0; i--) {
+			const j = Math.floor(Math.random() * (i + 1));
+			[opts[i], opts[j]] = [opts[j], opts[i]];
+		}
+		q.options = opts;
+		q.answer = opts.indexOf(right);
+	}
+	return b;
+}
+
+/** Unique ids, valid answers, at most 8 quizzes and 3 tasks. */
+function tidyBank(b: PlacementBank): PlacementBank {
+	const seen = new Set<string>();
+	const uniq = <T extends { id: string }>(x: T) => {
+		let id = x.id;
+		for (let i = 2; seen.has(id); i++) id = `${x.id}-${i}`;
+		seen.add(id);
+		return { ...x, id };
+	};
+	return {
+		quizzes: b.quizzes.filter((q) => q.options.length >= 2 && q.answer < q.options.length).map(uniq).slice(0, 8),
+		tasks: b.tasks.map(uniq).slice(0, 3)
+	};
+}
+
+/** A bank's tasks as a workbook, so verifyWorkbook can run them. */
+const tasksWorkbook = (b: PlacementBank) =>
+	({ day: 1, title: 'placement', summary: '', estimated_minutes: 10, concepts_introduced: [], concepts_reinforced: [], sections: b.tasks.map((t) => ({ ...t, type: 'exercise' })) }) as unknown as Workbook;
+
+export async function writePlacementBank(courseId: number, ctx: Ctx) {
+	const course = await db.query.courses.findFirst({ where: eq(schema.courses.id, courseId) });
+	if (!course) throw new Error('course not found');
+	const days = (await db.select().from(schema.courseDays).where(eq(schema.courseDays.courseId, courseId)).orderBy(asc(schema.courseDays.day))).filter(
+		(d) => d.status === 'published' && d.workbook
+	);
+	if (!days.length) throw new Error('the course has no published days to test');
+	const prev = await db.query.placementBanks.findFirst({ where: eq(schema.placementBanks.courseId, courseId) });
+	const setBank = (v: Partial<typeof schema.placementBanks.$inferInsert>) =>
+		db
+			.insert(schema.placementBanks)
+			.values({ courseId, ...v })
+			.onConflictDoUpdate({ target: schema.placementBanks.courseId, set: { ...v, updatedAt: new Date() } });
+	await setBank({ status: 'writing', error: null });
+
+	const lang = course.primaryLang as P.LangCode;
+	const title = course.title[lang as Lang] ?? course.title.en ?? course.title.ka ?? '';
+	const known = await prereqConcepts(course.prereqCourseIds);
+	// What each day really teaches: plan concepts plus the exercises' tasks.
+	const dayText = days.map((d) => {
+		const wb = ((d.workbook as Record<string, unknown>)[lang] ?? Object.values(d.workbook as Record<string, unknown>)[0]) as Workbook;
+		const ex = exercisesOf(wb).map((e) => `  - exercise: ${e.task.replace(/\s+/g, ' ').slice(0, 260)}`);
+		const qz = wb.sections.flatMap((s) => (s.type === 'quiz' ? [`  - quiz: ${s.question.replace(/\s+/g, ' ').slice(0, 160)}`] : []));
+		return [
+			`Day ${d.day}: ${wb.title}`,
+			`  objectives: ${d.plan.objectives.join('; ')}`,
+			`  new concepts: ${d.plan.concepts_introduced.map((c) => `${c.id} (${c.name}: ${c.description})`).join('; ')}`,
+			...ex,
+			...qz
+		].join('\n');
+	});
+	await ctx.log(`Placement test for "${title}" (${days.length} days, in ${P.langName(lang)})`);
+	const msgs: Msg[] = [
+		{ role: 'system', content: P.placementSystem(lang) },
+		{ role: 'user', content: P.placementUser({ title, summary: course.summary[lang as Lang] ?? course.summary.en ?? '', known, days: dayText }) }
+	];
+	let raw = await chatJSON(msgs, { label: 'placement', jobId: ctx.jobId });
+	let bank: PlacementBank | undefined;
+	let failing = new Set<string>();
+	for (let attempt = 0, fixes = 0; attempt <= BANK_REPAIRS; ) {
+		try {
+			bank = tidyBank(parse(PlacementBank, raw, 'placement'));
+		} catch (e) {
+			if (!(e instanceof SchemaError) || fixes++ >= 2) throw e;
+			await ctx.log(`  format problem, asking for a fix: ${e.message}`);
+			msgs.push({ role: 'assistant', content: JSON.stringify(raw) }, { role: 'user', content: `Your JSON does not match the required format: ${e.message}. Return the complete corrected JSON.` });
+			raw = await chatJSON(msgs, { label: 'placement fix', jobId: ctx.jobId });
+			continue;
+		}
+		bank = plainBank(bank);
+		if (!bank.tasks.length) break;
+		await ctx.log(`  checking ${bank.tasks.length} task(s) in the lab (attempt ${attempt + 1})…`);
+		const r = await verifyWorkbook(tasksWorkbook(bank), (s) => void ctx.log(s));
+		failing = new Set(r.failures.map((f) => f.id));
+		if (r.ok || attempt === BANK_REPAIRS) break;
+		await ctx.log(`  ${r.failures.length} task(s) failing, asking the AI to repair`);
+		msgs.push({ role: 'assistant', content: JSON.stringify(raw) }, { role: 'user', content: P.placementRepairUser(r.failures) });
+		raw = await chatJSON(msgs, { label: 'placement repair', jobId: ctx.jobId });
+		attempt++;
+	}
+	if (!bank) throw new Error('no valid placement test');
+	if (failing.size) {
+		await ctx.log(`  dropping ${failing.size} task(s) that still fail: ${[...failing].join(', ')}`);
+		bank.tasks = bank.tasks.filter((t) => !failing.has(t.id));
+	}
+	bank = shuffleAnswers(bank);
+	if (bank.quizzes.length < BANK_MIN_QUIZZES) {
+		const msg = `only ${bank.quizzes.length} quiz items (need ${BANK_MIN_QUIZZES})`;
+		await setBank({ status: 'failed', error: msg });
+		throw new Error(msg);
+	}
+
+	const items: Record<string, PlacementBank> = { [lang]: bank };
+	if (course.settings.translate) {
+		const to: P.LangCode = lang === 'en' ? 'ka' : 'en';
+		await ctx.log(`  translating to ${P.langName(to)}…`);
+		const glossary = await db.select().from(schema.glossary);
+		const prose = bankProseOf(bank);
+		const out = await chatJSON<Record<string, string>>(
+			[
+				{ role: 'system', content: P.translateSystem(lang, to, glossary) },
+				{ role: 'user', content: JSON.stringify(prose) }
+			],
+			{ label: 'translate placement', jobId: ctx.jobId }
+		);
+		const missing = Object.keys(prose).filter((k) => typeof out[k] !== 'string');
+		if (missing.length) await ctx.log(`  ${missing.length} strings left untranslated`);
+		items[to] = plainBank(withBankProse(bank, out));
+	}
+	await setBank({ status: 'ready', items, version: (prev?.version ?? 0) + 1, error: null });
+	await ctx.log(`Placement test ready ✓ ${bank.quizzes.length} quiz items, ${bank.tasks.length} task(s)`);
+	return { quizzes: bank.quizzes.length, tasks: bank.tasks.length };
 }

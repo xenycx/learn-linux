@@ -8,15 +8,22 @@
 	let { data } = $props();
 	const T = $derived(t(data.lang));
 	let guestDone = $state<Record<number, number>>({});
+	let guestPassed = $state<number[]>([]);
 	onMount(() => {
-		if (!data.user) guestDone = guest.completedByCourse();
+		if (!data.user) {
+			guestDone = guest.completedByCourse();
+			guestPassed = guest.passedIds();
+		}
 	});
 	const levelKey = (l: string) => (/adv/i.test(l) ? 'advanced' : /inter/i.test(l) ? 'intermediate' : 'beginner');
 	// Courses form one path (server sends them in path order).
 	const doneDays = (c: (typeof data.courses)[number]) => c.done ?? guestDone[c.id] ?? 0;
+	const allDays = (c: (typeof data.courses)[number]) => c.total > 0 && doneDays(c) >= c.total;
+	// Passed in the placement test: counts as done on the path.
+	const passed = (c: (typeof data.courses)[number]) => c.passed ?? guestPassed.includes(c.id);
 	const finished = (id: number) => {
 		const c = data.courses.find((x) => x.id === id);
-		return !!c && c.total > 0 && doneDays(c) >= c.total;
+		return !!c && (allDays(c) || passed(c));
 	};
 	const next = $derived(nextCourse(data.courses, finished));
 	const first = $derived(next ?? data.courses[0]);
@@ -31,7 +38,10 @@
 		<h1><span class="pr" aria-hidden="true">$</span> {T.tagline}</h1>
 		<p class="lead">{T.heroLead}</p>
 		{#if first}
-			<a class="btn accent big" href="/{data.lang}/c/{first.slug}">{next && doneDays(next) ? T.continue : T.start}: {pick(first.title, data.lang)} <Icon name="arrow-right" size={17} /></a>
+			<a class="btn accent big" href="/{data.lang}/c/{first.slug}">{next && (doneDays(next) || data.courses.some(passed)) ? T.continue : T.start}: {pick(first.title, data.lang)} <Icon name="arrow-right" size={17} /></a>
+		{/if}
+		{#if data.placement}
+			<a class="placement" href="/{data.lang}/placement"><span class="pr" aria-hidden="true">?</span> {T.placementCta} <Icon name="arrow-right" size={15} /></a>
 		{/if}
 	</div>
 	<div class="tty" aria-hidden="true">
@@ -66,7 +76,8 @@ Rocky Linux release 9
 								<span class="step mono">{T.step(i + 1)}</span>
 								{#if i === 0}<span class="pill ok">{T.startHere}</span>{/if}
 								{#if next?.id === c.id && i !== 0}<span class="pill accent">{T.nextForYou}</span>{/if}
-								{#if finished(c.id)}<span class="pill ok">✓ {T.completed}</span>{/if}
+								{#if allDays(c)}<span class="pill ok">✓ {T.completed}</span>
+								{:else if passed(c)}<span class="pill ok">✓ {T.passedByTest}</span>{/if}
 								<span class="pill">{T.level[levelKey(c.level)]}</span>
 								{#if c.ready < c.total}<span class="pill warn">{c.ready}/{c.total} · {T.comingSoon}</span>{/if}
 							</div>
@@ -89,6 +100,29 @@ Rocky Linux release 9
 </section>
 
 <style>
+	.placement {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		margin-top: 1.1rem;
+		font: 600 0.9rem/1.3 var(--mono);
+		color: var(--ink-2);
+		text-decoration: none;
+		border-bottom: 1px dashed var(--rule-2);
+		padding-bottom: 0.15rem;
+	}
+	.placement:hover {
+		color: var(--accent-ink);
+		border-bottom-color: var(--accent);
+	}
+	.placement .pr {
+		font-weight: 800;
+	}
+	.copy {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+	}
 	.step {
 		font-size: 0.72rem;
 		color: var(--accent);

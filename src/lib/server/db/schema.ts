@@ -234,3 +234,33 @@ export const dayVersions = pgTable(
 	},
 	(t) => [index('day_versions_day').on(t.dayId, t.version)]
 );
+
+// A course's placement test items, written once by the AI from what the
+// course teaches: quiz items and hands-on tasks, per language.
+export const placementBanks = pgTable('placement_banks', {
+	courseId: integer('course_id')
+		.primaryKey()
+		.references(() => courses.id, { onDelete: 'cascade' }),
+	version: integer('version').notNull().default(0),
+	status: text('status').$type<'queued' | 'writing' | 'ready' | 'failed'>().notNull().default('queued'),
+	// { en: PlacementBank, ka: PlacementBank }
+	items: jsonb('items').$type<Record<string, unknown>>().notNull().default({}),
+	error: text('error'),
+	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+	updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+});
+
+// Courses a learner passed without taking them (the placement test). They
+// count as done on the path, but give no day progress and no certificate.
+export type PassScore = { quiz: number; of: number; task: boolean | null };
+export const coursePasses = pgTable(
+	'course_passes',
+	{
+		userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+		courseId: integer('course_id').notNull().references(() => courses.id, { onDelete: 'cascade' }),
+		via: text('via').$type<'placement'>().notNull().default('placement'),
+		score: jsonb('score').$type<PassScore>(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [primaryKey({ columns: [t.userId, t.courseId] })]
+);

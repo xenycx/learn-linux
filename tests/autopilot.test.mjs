@@ -1,11 +1,11 @@
 // Unit tests for the autopilot decision logic. Run: npm test (node --test tests/)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decide, normalizeSettings, DEFAULTS, COST, MAX_SUGGESTS_PER_DAY } from '../src/lib/server/autopilot-core.ts';
+import { decide, normalizeSettings, needsBank, DEFAULTS, COST, MAX_SUGGESTS_PER_DAY, MAX_BANK_ATTEMPTS } from '../src/lib/server/autopilot-core.ts';
 
 const on = { ...DEFAULTS, enabled: true };
 const snap = (o = {}) => ({ settings: on, force: false, spent24h: 0, busyJobs: 0, suggests24h: 0, courses: [], ideas: [], ...o });
-const course = (o = {}) => ({ id: 1, titles: ['Shell basics'], status: 'approved', published: false, planAttempts: 0, autoPublished: false, days: [], ...o });
+const course = (o = {}) => ({ id: 1, titles: ['Shell basics'], status: 'approved', published: false, planAttempts: 0, autoPublished: false, days: [], bank: 'ready', bankAttempts: 0, ...o });
 const day = (id, status, o = {}) => ({ id, day: id, status, autoRetries: 0, ...o });
 const idea = (id, o = {}) => ({ id, title: `Idea ${id}`, goal: 'g', level: 'beginner', days: 7, prereqs: [], ...o });
 const kinds = (a) => a.map((x) => x.kind);
@@ -141,4 +141,52 @@ test('path: never creates a course before its prerequisite courses exist', () =>
 	const [b] = decide(snap({ courses, ideas }));
 	assert.equal(b.ideaId, 1);
 	assert.deepEqual(b.prereqIds, [5]);
+});
+
+// Placement test banks: low priority, after the course work of the tick.
+const live = (o = {}) => course({ published: true, autoPublished: true, days: [day(1, 'published'), day(2, 'published')], bank: 'none', ...o });
+const stocked = [idea(1), idea(2), idea(3), idea(4), idea(5)];
+
+test('placement: a published finished course without a bank gets one, after the rest', () => {
+	const a = decide(snap({ courses: [live()], ideas: stocked }));
+	assert.deepEqual(kinds(a), ['create', 'placement_bank']);
+	assert.equal(a[1].courseId, 1);
+	assert.equal(a[1].attempt, 1);
+	assert.deepEqual(kinds(decide(snap({ courses: [live()], settings: { ...on, maxCourses: 1 } }))), ['wait', 'placement_bank'], 'still written when no more courses are created');
+});
+
+test('placement: only when the queue is free', () => {
+	assert.deepEqual(kinds(decide(snap({ busyJobs: 1, courses: [live()], ideas: stocked }))), ['wait']);
+});
+
+test('placement: not for unpublished, unfinished, written or given-up courses', () => {
+	assert.equal(needsBank(live()), true);
+	assert.equal(needsBank(live({ published: false })), false);
+	assert.equal(needsBank(live({ days: [day(1, 'published'), day(2, 'planned')] })), false);
+	assert.equal(needsBank(live({ bank: 'ready' })), false);
+	assert.equal(needsBank(live({ bank: 'writing' })), false);
+	assert.equal(needsBank(live({ bank: 'failed', bankAttempts: 1 })), true);
+	assert.equal(needsBank(live({ bank: 'failed', bankAttempts: MAX_BANK_ATTEMPTS })), false);
+	// An unfinished course is continued first; its bank waits.
+	const a = decide(snap({ courses: [live({ id: 1 }), course({ id: 2, status: 'draft' })] }));
+	assert.deepEqual(kinds(a), ['plan']);
+});
+
+test('placement: one bank per tick, oldest course first', () => {
+	const a = decide(snap({ courses: [live({ id: 1 }), live({ id: 2 })], ideas: stocked }));
+	assert.deepEqual(a.filter((x) => x.kind === 'placement_bank').map((x) => x.courseId), [1]);
+});
+
+test('placement: within the budget', () => {
+	const s = { ...on, dailyBudgetUsd: 1 };
+	// The new course takes the budget first; the bank waits for a later tick.
+	assert.deepEqual(kinds(decide(snap({ settings: s, spent24h: 1 - COST.bank, courses: [live()], ideas: stocked }))), ['create']);
+	// Enough for the bank alone.
+	assert.deepEqual(kinds(decide(snap({ settings: { ...s, maxCourses: 1 }, spent24h: 1 - COST.bank, courses: [live()] }))), ['wait', 'placement_bank']);
+	// Not enough: waits on the budget.
+	const b = decide(snap({ settings: { ...s, maxCourses: 1 }, spent24h: 1 - COST.bank + 0.01, courses: [live()] }));
+	assert.deepEqual(kinds(b), ['wait']);
+	// The create and suggest of the same tick come first.
+	const c = decide(snap({ settings: s, spent24h: 1 - COST.plan - COST.suggest - 0.01, courses: [live()], ideas: [idea(1)] }));
+	assert.deepEqual(kinds(c), ['create', 'suggest']);
 });

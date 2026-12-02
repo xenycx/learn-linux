@@ -31,11 +31,12 @@ export const DEFAULTS: AutopilotSettings = {
 };
 
 /** Rough cost of each step in USD, used to check the budget before an enqueue. */
-export const COST = { plan: 0.02, day: 0.05, suggest: 0.02 };
+export const COST = { plan: 0.02, day: 0.05, suggest: 0.02, bank: 0.03 };
 export const MAX_PLAN_ATTEMPTS = 2;
 export const MAX_DAY_RETRIES = 1;
 export const MAX_SUGGESTS_PER_DAY = 8;
 export const MIN_IDEAS = 3;
+export const MAX_BANK_ATTEMPTS = 2;
 
 const num = (v: unknown, d: number, lo: number, hi: number) => {
 	const n = Number(v);
@@ -70,6 +71,8 @@ export type CourseSnap = {
 	planAttempts: number; // plan_course jobs the autopilot started
 	autoPublished: boolean; // the autopilot published it once already
 	days: DaySnap[];
+	bank: 'none' | 'queued' | 'writing' | 'ready' | 'failed'; // its placement test
+	bankAttempts: number; // placement_bank jobs the autopilot started
 };
 export type IdeaSnap = { id: number; title: string; goal: string; level: string; days: number; prereqs: string[] };
 export type Snapshot = {
@@ -89,6 +92,7 @@ export type Action =
 	| { kind: 'create'; ideaId: number; title: string; goal: string; level: string; days: number; prereqIds: number[] }
 	| { kind: 'dismiss_idea'; ideaId: number; title: string; reason: string }
 	| { kind: 'suggest' }
+	| { kind: 'placement_bank'; courseId: number; title: string; attempt: number }
 	| { kind: 'wait'; reason: string };
 
 export const normTitle = (s: string) =>
@@ -113,6 +117,13 @@ export function pendingDays(c: CourseSnap): DaySnap[] {
 export function isUnfinished(c: CourseSnap): boolean {
 	if (c.status === 'draft' || c.status === 'planning' || c.days.length === 0) return c.planAttempts < MAX_PLAN_ATTEMPTS;
 	return pendingDays(c).length > 0;
+}
+
+/** A published, finished course that has no placement test yet (and the autopilot has not given up on it). */
+export function needsBank(c: CourseSnap): boolean {
+	if (!c.published || isUnfinished(c) || !c.days.some((d) => d.status === 'published')) return false;
+	if (c.bank === 'ready' || c.bank === 'queued' || c.bank === 'writing') return false;
+	return c.bankAttempts < MAX_BANK_ATTEMPTS;
 }
 
 export function decide(s: Snapshot): Action[] {
@@ -156,44 +167,54 @@ export function decide(s: Snapshot): Action[] {
 	}
 
 	// 2. No active course: start a new one from an idea.
-	if (s.courses.length >= st.maxCourses) return [...out, { kind: 'wait', reason: `Reached ${st.maxCourses} courses, not creating more` }];
-	const byTitle = new Map<string, number>();
-	for (const c of s.courses) for (const t of c.titles) byTitle.set(normTitle(t), c.id);
-	const fresh: IdeaSnap[] = [];
-	for (const i of s.ideas) {
-		if (byTitle.has(normTitle(i.title))) out.push({ kind: 'dismiss_idea', ideaId: i.id, title: i.title, reason: 'a course with this title exists' });
-		else fresh.push(i);
-	}
-	const prereqIds = (i: IdeaSnap) => i.prereqs.map((t) => byTitle.get(normTitle(t)));
-	const ready = (i: IdeaSnap) => prereqIds(i).every((id) => id !== undefined);
-	// Build the catalog as a path: only ideas whose prerequisite courses all
-	// exist can start. An empty catalog starts with a beginner course that
-	// needs nothing. Then beginner before advanced, then oldest.
-	const startable = (i: IdeaSnap) =>
-		ready(i) && (s.courses.length > 0 || (i.prereqs.length === 0 && levelRank(i.level) === 0));
-	const ranked = fresh.filter(startable).sort((a, b) => levelRank(a.level) - levelRank(b.level) || a.prereqs.length - b.prereqs.length || a.id - b.id);
-	const pick = ranked[0];
-	if (pick) {
-		if (left < COST.plan) return [...out, budgetWait()];
-		out.push({
-			kind: 'create',
-			ideaId: pick.id,
-			title: pick.title,
-			goal: pick.goal,
-			level: pick.level,
-			days: Math.min(st.maxDays, Math.max(st.minDays, Math.round(pick.days) || st.minDays)),
-			prereqIds: [...new Set(prereqIds(pick).filter((id): id is number => id !== undefined))]
-		});
-		left -= COST.plan;
-	}
+	if (s.courses.length >= st.maxCourses) out.push({ kind: 'wait', reason: `Reached ${st.maxCourses} courses, not creating more` });
+	else {
+		const byTitle = new Map<string, number>();
+		for (const c of s.courses) for (const t of c.titles) byTitle.set(normTitle(t), c.id);
+		const fresh: IdeaSnap[] = [];
+		for (const i of s.ideas) {
+			if (byTitle.has(normTitle(i.title))) out.push({ kind: 'dismiss_idea', ideaId: i.id, title: i.title, reason: 'a course with this title exists' });
+			else fresh.push(i);
+		}
+		const prereqIds = (i: IdeaSnap) => i.prereqs.map((t) => byTitle.get(normTitle(t)));
+		const ready = (i: IdeaSnap) => prereqIds(i).every((id) => id !== undefined);
+		// Build the catalog as a path: only ideas whose prerequisite courses all
+		// exist can start. An empty catalog starts with a beginner course that
+		// needs nothing. Then beginner before advanced, then oldest.
+		const startable = (i: IdeaSnap) =>
+			ready(i) && (s.courses.length > 0 || (i.prereqs.length === 0 && levelRank(i.level) === 0));
+		const ranked = fresh.filter(startable).sort((a, b) => levelRank(a.level) - levelRank(b.level) || a.prereqs.length - b.prereqs.length || a.id - b.id);
+		const pick = ranked[0];
+		if (pick) {
+			if (left < COST.plan) return [...out, budgetWait()];
+			out.push({
+				kind: 'create',
+				ideaId: pick.id,
+				title: pick.title,
+				goal: pick.goal,
+				level: pick.level,
+				days: Math.min(st.maxDays, Math.max(st.minDays, Math.round(pick.days) || st.minDays)),
+				prereqIds: [...new Set(prereqIds(pick).filter((id): id is number => id !== undefined))]
+			});
+			left -= COST.plan;
+		}
 
-	// 3. Keep a few ideas in stock.
-	// Count only ideas that can start soon; blocked ones do not keep the path moving.
-	if (ranked.length - (pick ? 1 : 0) < MIN_IDEAS) {
-		if (s.suggests24h >= MAX_SUGGESTS_PER_DAY) {
-			if (!pick) out.push({ kind: 'wait', reason: `No course ideas left and ${MAX_SUGGESTS_PER_DAY} suggestion runs in 24 h, waiting` });
-		} else if (left >= COST.suggest) out.push({ kind: 'suggest' });
-		else if (!pick) out.push(budgetWait());
+		// 3. Keep a few ideas in stock.
+		// Count only ideas that can start soon; blocked ones do not keep the path moving.
+		if (ranked.length - (pick ? 1 : 0) < MIN_IDEAS) {
+			if (s.suggests24h >= MAX_SUGGESTS_PER_DAY) {
+				if (!pick) out.push({ kind: 'wait', reason: `No course ideas left and ${MAX_SUGGESTS_PER_DAY} suggestion runs in 24 h, waiting` });
+			} else if (left >= COST.suggest) out.push({ kind: 'suggest' });
+			else if (!pick) out.push(budgetWait());
+		}
+	}
+	// 4. Low priority: a placement test for one published course that has none.
+	// Free queue only (checked above), and only with budget left after the rest.
+	if (out.some((a) => a.kind === 'suggest')) left -= COST.suggest;
+	const bankFor = s.courses.find(needsBank);
+	if (bankFor) {
+		if (left >= COST.bank) out.push({ kind: 'placement_bank', courseId: bankFor.id, title: bankFor.titles[0] ?? `#${bankFor.id}`, attempt: bankFor.bankAttempts + 1 });
+		else if (!out.some((a) => a.kind === 'create' || a.kind === 'suggest' || a.kind === 'wait')) out.push(budgetWait());
 	}
 	if (!out.some((a) => a.kind !== 'publish' && a.kind !== 'dismiss_idea')) out.push({ kind: 'wait', reason: 'Nothing to do' });
 	return out;

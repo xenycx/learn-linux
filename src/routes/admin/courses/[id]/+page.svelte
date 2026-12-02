@@ -9,7 +9,7 @@
 	let { data, form } = $props();
 	const c = $derived(data.course);
 	const working = ['queued', 'generating', 'verifying', 'translating'];
-	const busy = $derived(data.jobs.some((j) => j.status === 'queued' || j.status === 'running') || data.days.some((d) => working.includes(d.status)) || c.status === 'planning');
+	const busy = $derived(data.bank?.status === 'queued' || data.bank?.status === 'writing' || data.jobs.some((j) => j.status === 'queued' || j.status === 'running') || data.days.some((d) => working.includes(d.status)) || c.status === 'planning');
 	onMount(() => {
 		const i = setInterval(() => busy && invalidateAll(), 3000);
 		return () => clearInterval(i);
@@ -20,6 +20,7 @@
 	const queued = $derived(data.jobs.filter((j) => j.status === 'queued').length);
 	const published = $derived(data.days.filter((d) => d.status === 'published').length);
 	const review = $derived(data.days.filter((d) => d.status === 'needs_review' || d.status === 'failed').length);
+	const bankBusy = $derived(data.bank?.status === 'queued' || data.bank?.status === 'writing');
 	const inFlight = $derived(data.days.filter((d) => working.includes(d.status)).length);
 	const lang: Record<string, string> = { en: 'English', ka: 'Georgian' };
 	const release: Record<string, string> = { all: 'all days at once', on_complete: 'after previous day', daily: 'one per day' };
@@ -168,6 +169,41 @@
 			<p>Press Re-plan to let the AI draft one from the goal below, or add days by hand with + Day.</p>
 		</div>
 	{/if}
+</section>
+
+<section aria-labelledby="pt-h">
+	<div class="sec">
+		<h2 id="pt-h">Placement test {#if data.bank?.version}<span class="count">v{data.bank.version}</span>{/if}</h2>
+		<div class="tools">
+			<form method="POST" action="?/placement" use:enhance={keep}>
+				<button class="{data.bank?.version ? 'ghost' : 'accent'} small" disabled={bankBusy || !published}><Icon name="spark" size={14} />{data.bank?.version ? 'Rewrite placement test' : 'Write placement test'}</button>
+			</form>
+		</div>
+	</div>
+	<div class="panel bank">
+		<div class="summary">
+			{#if !data.bank}
+				<Status status="planned" label="none" />
+				<span class="dim">No placement test yet. {published ? 'The autopilot writes one, or press the button.' : 'Publish a day first.'}</span>
+			{:else}
+				<Status status={data.bank.status === 'ready' ? 'published' : data.bank.status === 'writing' ? 'generating' : data.bank.status} label={data.bank.status} />
+				{#if data.bank.version}
+					<span class="mono dim">{data.bank.quizzes.length} questions · {data.bank.tasks.length} task{data.bank.tasks.length === 1 ? '' : 's'} · {data.bank.langs.join(' + ')}</span>
+				{/if}
+				<span class="mono dim">updated {data.bank.updatedAt.slice(0, 16).replace('T', ' ')}</span>
+			{/if}
+		</div>
+		{#if data.bank?.error}<p class="err">{data.bank.error}</p>{/if}
+		{#if data.bank?.version}
+			<details>
+				<summary>Show the items</summary>
+				<ol class="items">
+					{#each data.bank.quizzes as q (q.id)}<li><b>{q.question}</b> <span class="mono ok">{q.answer}</span></li>{/each}
+					{#each data.bank.tasks as t (t.id)}<li class="task"><span class="tag">task</span> {t.task}</li>{/each}
+				</ol>
+			</details>
+		{/if}
+	</div>
 </section>
 
 <section aria-labelledby="set-h">
@@ -430,6 +466,35 @@
 	}
 	.end {
 		margin-left: auto;
+	}
+
+	/* Placement test */
+	.bank {
+		display: grid;
+		gap: 0.6rem;
+	}
+	.bank .summary {
+		margin: 0;
+	}
+	.bank summary {
+		cursor: pointer;
+		font-size: 0.85rem;
+		color: var(--ink-2);
+	}
+	.items {
+		margin: 0.6rem 0 0;
+		padding-left: 1.4rem;
+		display: grid;
+		gap: 0.45rem;
+		font-size: 0.88rem;
+	}
+	.items .ok {
+		color: var(--ok);
+		font-size: 0.78rem;
+		margin-left: 0.4rem;
+	}
+	.items .task {
+		white-space: pre-wrap;
 	}
 
 	/* Settings */

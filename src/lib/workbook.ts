@@ -125,3 +125,47 @@ export function withProse(wb: Workbook, tr: Record<string, string>): Workbook {
 	}
 	return copy as unknown as Workbook;
 }
+
+// Placement test: per course, quiz items and hands-on tasks the AI wrote from
+// what the course teaches. Tasks follow the exercise contract (hints optional).
+export const PlacementQuiz = z.object({
+	id: z.string().regex(/^[a-z0-9-]+$/),
+	question: z.string(),
+	options: z.array(z.string()).min(2).max(6),
+	answer: z.number().int().nonnegative(),
+	explanation: z.string().default(''),
+	concepts: z.array(z.string()).default([])
+}).refine((q) => q.answer < q.options.length, { message: 'answer must be an index into options', path: ['answer'] });
+export type PlacementQuiz = z.infer<typeof PlacementQuiz>;
+
+export const PlacementTask = Exercise.extend({
+	type: z.literal('exercise').default('exercise'),
+	hints: z.array(z.string()).max(3).default([]),
+	concepts: z.array(ConceptId).default([])
+});
+export type PlacementTask = z.infer<typeof PlacementTask>;
+
+export const PlacementBank = z.object({
+	quizzes: z.array(PlacementQuiz).min(1),
+	tasks: z.array(PlacementTask).default([])
+});
+export type PlacementBank = z.infer<typeof PlacementBank>;
+
+/** Every prose string of a placement bank, keyed by path (for translation). Scripts are never included. */
+export function bankProseOf(b: PlacementBank): Record<string, string> {
+	const out: Record<string, string> = {};
+	b.quizzes.forEach((q, i) => {
+		out[`quizzes.${i}.question`] = q.question;
+		out[`quizzes.${i}.explanation`] = q.explanation;
+		q.options.forEach((o, j) => (out[`quizzes.${i}.options.${j}`] = o));
+	});
+	b.tasks.forEach((t, i) => {
+		out[`tasks.${i}.task`] = t.task;
+		t.hints.forEach((h, j) => (out[`tasks.${i}.hints.${j}`] = h));
+	});
+	return out;
+}
+
+/** A copy of the bank with prose replaced (same rules as withProse). */
+export const withBankProse = (b: PlacementBank, tr: Record<string, string>) =>
+	withProse(b as unknown as Workbook, tr) as unknown as PlacementBank;

@@ -58,7 +58,8 @@
 	const prevStep = $derived(steps[stepIdx - 1]);
 
 	const completedAt = (id: number) => data.days.find((d) => d.id === id)?.completedAt ?? (!signedIn && mounted ? (guest.day(id)?.status === 'completed' ? guest.day(id)!.at : null) : null);
-	const unlock = $derived(data.isAdmin ? 'open' : unlockState(data.course.release, data.days, data.index, completedAt));
+	const passed = $derived(data.passed ?? (mounted && guest.passed(data.course.id)));
+	const unlock = $derived(data.isAdmin ? 'open' : unlockState(passed ? 'all' : data.course.release, data.days, data.index, completedAt));
 	const locked = $derived(mounted && unlock !== 'open');
 	const prevDay = $derived(data.days[data.index - 1]);
 	const nextDay = $derived(data.days[data.index + 1]);

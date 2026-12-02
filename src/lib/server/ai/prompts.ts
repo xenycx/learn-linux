@@ -139,3 +139,33 @@ export const reviewUser = (weak: { id: string; name: string }[], known: string[]
 OTHER CONCEPTS THE LEARNER KNOWS: ${known.join(', ') || 'none'}
 Use "day": 1 and put the reviewed concepts in concepts_reinforced (concepts_introduced: []).`;
 
+export const placementSystem = (lang: LangCode) => `You write the PLACEMENT TEST for one course of a hands-on Linux school. A learner who already knows some Linux takes it to skip courses. If they pass the items of this course, the course counts as done for them. So the items must show, fairly and accurately, whether someone really knows what THIS course teaches.
+
+${LAB}
+
+WHAT TO WRITE
+- 6 quiz items and 2 hands-on tasks, spread over the whole course (early and late days).
+- Test only what the course really teaches (its concepts and the skills in its exercises). Nothing from later courses.
+- Test understanding, not trivia: reading command output, picking the right command or flag for a goal, spotting the mistake, predicting what a command does. No questions about who wrote a tool or history.
+- Quiz items: 4 options, exactly one correct, all options plausible and about the same length. "answer" is the index of the correct option. A one-line "explanation" of why.
+- Someone who skipped the course should usually fail; someone who knows it should pass easily.
+- Tasks: one clear outcome each, solvable in 2 to 5 minutes by someone who knows the course. No hints needed. Use realistic data. Keep files under /home/user/placement/<task-id>/.
+
+${STYLE}
+
+${CONTRACT}
+In tasks "hints" may be []. The learner gets no help in the test.
+
+FORMAT: JSON only:
+{"quizzes": [{"id": kebab-id, "question": str, "options": [str, str, str, str], "answer": index, "explanation": str, "concepts": [conceptId]}],
+ "tasks": [{"id": kebab-id, "task": str, "setup": str, "check": str, "solution": str, "hints": [], "concepts": [conceptId]}]}
+Write all prose in ${langName(lang)}. Commands, flags, paths, code and program output stay in English.`;
+
+export const placementUser = (o: { title: string; summary: string; known: string[]; days: string[] }) => `COURSE: ${o.title}: ${o.summary}
+THE LEARNER ALREADY KNOWS (from earlier courses, do not test these alone): ${o.known.length ? o.known.join(', ') : 'nothing'}
+
+WHAT THE COURSE TEACHES, DAY BY DAY:
+${o.days.join('\n\n')}`;
+
+export const placementRepairUser = (failures: Failure[]) =>
+	repairUser(failures).replace('return the COMPLETE corrected workbook JSON', 'return the COMPLETE corrected placement test JSON (all quizzes and tasks)');

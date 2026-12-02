@@ -4,7 +4,7 @@ import type { Lang } from '$lib/i18n';
 import { exercisesOf } from '$lib/workbook';
 import { and, eq, inArray, sql as dsql } from 'drizzle-orm';
 import { db, schema } from '$lib/server/db';
-import { publishedCourses } from '$lib/server/progress';
+import { publishedCourses, passesOf } from '$lib/server/progress';
 import { orderPath, unlockedBy } from '$lib/path';
 
 /** Courses linked to this one on the path: what to take before, and after. */
@@ -28,13 +28,15 @@ async function related(courseId: number, prereqIds: number[], userId: string | n
 				.where(and(eq(schema.progress.userId, userId), eq(schema.progress.status, 'completed'), inArray(schema.courseDays.courseId, ids)))
 				.groupBy(schema.courseDays.courseId)
 		: [];
+	const passes = userId ? await passesOf(userId) : new Map();
 	const view = (c: (typeof all)[number]) => ({
 		id: c.id,
 		slug: c.slug,
 		title: c.title,
 		level: c.brief.level,
 		total: totals.find((t) => t.courseId === c.id)?.n ?? 0,
-		done: userId ? (done.find((d) => d.courseId === c.id)?.n ?? 0) : null
+		done: userId ? (done.find((d) => d.courseId === c.id)?.n ?? 0) : null,
+		passed: userId ? passes.has(c.id) : null
 	});
 	return { before: before.map(view), after: after.map(view) };
 }
@@ -45,7 +47,9 @@ export const load = async ({ params, locals }) => {
 	const lang = params.lang as Lang;
 	const days = await daysOf(course.id);
 	const prog = locals.user ? await userProgress(locals.user.id, days.map((d) => d.id)) : null;
+	const passed = locals.user ? (await passesOf(locals.user.id)).has(course.id) : null;
 	return {
+		passed,
 		path: await related(course.id, course.prereqCourseIds, locals.user?.id ?? null),
 		course: { id: course.id, slug: course.slug, title: course.title, summary: course.summary, level: course.brief.level, release: course.settings.release, published: course.published },
 		days: days.map((d) => {

@@ -5,7 +5,7 @@ import { and, asc, eq, gt, sql as dsql } from 'drizzle-orm';
 import { db, schema, sql } from './db';
 import * as gen from './ai/generate';
 
-export type JobType = 'plan_course' | 'write_day' | 'translate_day' | 'generate_course' | 'suggest_courses' | 'write_review';
+export type JobType = 'plan_course' | 'write_day' | 'translate_day' | 'generate_course' | 'suggest_courses' | 'write_review' | 'placement_bank';
 
 export async function enqueue(type: JobType, payload: Record<string, unknown>, createdBy?: string) {
 	const [job] = await db.insert(schema.jobs).values({ type, payload, createdBy }).returning();
@@ -36,6 +36,8 @@ async function runJob(job: typeof schema.jobs.$inferSelect) {
 			return gen.suggestCourses(ctx);
 		case 'write_review':
 			return gen.writeReview(p.reviewId, ctx);
+		case 'placement_bank':
+			return gen.writePlacementBank(p.courseId, ctx);
 		case 'generate_course': {
 			// Days in order, each building on the memory of the ones before it.
 			const fromDay = p.fromDay ?? 1;
@@ -103,6 +105,11 @@ async function drain() {
 				if (p.dayId) await db.update(schema.courseDays).set({ status: 'failed' }).where(and(eq(schema.courseDays.id, p.dayId), dsql`status in ('generating','verifying','translating','queued')`));
 				if (job.type === 'generate_course')
 					await db.update(schema.courseDays).set({ status: 'failed' }).where(and(eq(schema.courseDays.courseId, p.courseId), dsql`status in ('generating','verifying','translating')`));
+				if (job.type === 'placement_bank')
+					await db
+						.update(schema.placementBanks)
+						.set({ status: 'failed', error: ((e as Error)?.message ?? String(e)).slice(0, 500), updatedAt: new Date() })
+						.where(and(eq(schema.placementBanks.courseId, p.courseId), dsql`status in ('queued','writing')`));
 				if (job.type === 'plan_course') await db.update(schema.courses).set({ status: 'draft' }).where(eq(schema.courses.id, p.courseId));
 			}
 		}
@@ -116,6 +123,7 @@ export async function startWorker() {
 	if (timer) return;
 	await sql`update jobs set status = 'queued' where status = 'running'`;
 	await sql`update course_days set status = 'failed' where status in ('generating','verifying','translating')`;
+	await sql`update placement_banks set status = 'queued' where status = 'writing'`;
 	timer = setInterval(() => void kick(), 5000);
 	void kick();
 }

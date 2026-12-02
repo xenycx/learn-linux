@@ -2,14 +2,22 @@ import { fail } from '@sveltejs/kit';
 import { db, schema } from '$lib/server/db';
 import { enqueue } from '$lib/server/jobs';
 import { canRequestReview, courseProgress, knownConcepts, reviewsOf, weakConcepts } from '$lib/server/learner';
+import { passesOf, placementAvailable, publishedCourses } from '$lib/server/progress';
 import type { Lang } from '$lib/i18n';
 
 export const load = async ({ locals }) => {
-	if (!locals.user) return { signedIn: false as const };
+	const placement = await placementAvailable();
+	// Titles of published courses, so guests can see the courses they passed.
+	const titles = (await publishedCourses()).map((c) => ({ id: c.id, slug: c.slug, title: c.title }));
+	if (!locals.user) return { signedIn: false as const, placement, titles };
 	const id = locals.user.id;
+	const passes = await passesOf(id);
 	return {
 		signedIn: true as const,
-		courses: (await courseProgress(id)).filter((c) => c.done > 0),
+		placement,
+		titles,
+		passed: [...passes.keys()],
+		courses: (await courseProgress(id)).filter((c) => c.done > 0 || passes.has(c.courseId)),
 		known: await knownConcepts(id),
 		weak: await weakConcepts(id),
 		reviews: await reviewsOf(id),
