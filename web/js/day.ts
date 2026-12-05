@@ -111,6 +111,7 @@ const bootText = $('#boot-text')!;
 const bootProg = $('#boot-progress')!;
 
 function openDock(open: boolean) {
+	if (open && grid.classList.contains('dock-off')) hideDock(false);
 	dock.classList.toggle('open', open);
 	const btn = $('#dock-toggle');
 	if (btn) btn.innerHTML = open ? chevron('down') : chevron('up');
@@ -119,9 +120,85 @@ function openDock(open: boolean) {
 const chevron = (d: 'up' | 'down') =>
 	`<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d === 'up' ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg>`;
 $('#dock-head')!.addEventListener('click', (e) => {
-	if ((e.target as HTMLElement).closest('#lab-reset')) return;
+	if ((e.target as HTMLElement).closest('#lab-reset, #dock-hide')) return;
 	if (matchMedia('(max-width: 1080px)').matches) openDock(!dock.classList.contains('open'));
 });
+// Desktop: drag the left edge to resize the lab, or hide it. Saved per browser.
+const grid = dock.parentElement!;
+const grip = $('#dock-grip')!;
+const showBtn = $<HTMLButtonElement>('#dock-show')!;
+const DOCK_MIN = 320;
+const LESSON_MIN = 420;
+const wide = () => !matchMedia('(max-width: 1080px)').matches;
+function setWidth(px: number | null, save = true) {
+	if (px == null) {
+		grid.style.removeProperty('--dock-w');
+		localStorage.removeItem('dockW');
+		return;
+	}
+	const w = Math.round(Math.max(DOCK_MIN, Math.min(px, innerWidth - LESSON_MIN)));
+	grid.style.setProperty('--dock-w', w + 'px');
+	if (save) localStorage.setItem('dockW', String(w));
+}
+function hideDock(off: boolean) {
+	grid.classList.toggle('dock-off', off);
+	showBtn.hidden = !off;
+	localStorage.setItem('dockOff', off ? '1' : '');
+	if (off) showBtn.focus({ preventScroll: true });
+	else requestAnimationFrame(() => {
+		fit?.();
+		focusTerm();
+	});
+}
+{
+	const w = Number(localStorage.getItem('dockW'));
+	if (w) setWidth(w, false);
+	if (localStorage.getItem('dockOff') === '1') {
+		grid.classList.add('dock-off');
+		showBtn.hidden = false;
+	}
+}
+grip.addEventListener('pointerdown', (e) => {
+	if (!wide() || e.button !== 0) return;
+	e.preventDefault();
+	grip.setPointerCapture(e.pointerId);
+	document.body.classList.add('dragging');
+	const move = (ev: PointerEvent) => {
+		const w = innerWidth - ev.clientX;
+		// Drag far enough right and the lab hides.
+		if (w < DOCK_MIN - 120) {
+			stop();
+			hideDock(true);
+			return;
+		}
+		setWidth(w);
+	};
+	const stop = () => {
+		document.body.classList.remove('dragging');
+		grip.removeEventListener('pointermove', move);
+		grip.removeEventListener('pointerup', stop);
+		grip.removeEventListener('pointercancel', stop);
+	};
+	grip.addEventListener('pointermove', move);
+	grip.addEventListener('pointerup', stop);
+	grip.addEventListener('pointercancel', stop);
+});
+grip.addEventListener('dblclick', () => setWidth(null));
+grip.addEventListener('keydown', (e) => {
+	const step = e.shiftKey ? 80 : 24;
+	if (e.key === 'ArrowLeft') setWidth(dock.offsetWidth + step);
+	else if (e.key === 'ArrowRight') setWidth(dock.offsetWidth - step);
+	else if (e.key === 'Home') setWidth(null);
+	else return;
+	e.preventDefault();
+});
+$('#dock-hide')!.addEventListener('click', () => hideDock(true));
+showBtn.addEventListener('click', () => hideDock(false));
+addEventListener('resize', () => {
+	const w = Number(localStorage.getItem('dockW'));
+	if (w && wide()) setWidth(w, false);
+});
+
 $('#lab-reset')!.addEventListener('click', () => {
 	if (confirm(T.resetConfirm)) void lab.reset();
 });

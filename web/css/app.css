@@ -530,7 +530,7 @@ kbd {
 /* ---------- day page ---------- */
 .day-grid {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(420px, 42%);
+	grid-template-columns: minmax(0, 1fr) var(--dock-w, minmax(420px, 42%));
 	min-height: calc(100dvh - var(--bar));
 }
 .lesson {
@@ -1090,6 +1090,84 @@ kbd {
 	background: var(--sunk);
 	border-left: 1px solid var(--rule);
 }
+/* drag the left edge to resize the lab */
+.dock-grip {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: -5px;
+	width: 10px;
+	z-index: 5;
+	cursor: col-resize;
+	touch-action: none;
+}
+.dock-grip::after {
+	content: '';
+	position: absolute;
+	top: 50%;
+	left: 3px;
+	width: 4px;
+	height: 44px;
+	margin-top: -22px;
+	border-radius: 2px;
+	background: var(--rule-2);
+	transition: background 0.15s, height 0.15s, margin 0.15s;
+}
+.dock-grip:hover::after,
+.dock-grip:focus-visible::after,
+.dragging .dock-grip::after {
+	height: 72px;
+	margin-top: -36px;
+	background: var(--accent);
+}
+.dock-grip:focus-visible {
+	outline: none;
+}
+.dragging {
+	cursor: col-resize;
+	user-select: none;
+}
+.dragging .term {
+	pointer-events: none;
+}
+/* hidden lab: the lesson takes the whole width, a tab brings it back */
+.day-grid.dock-off {
+	grid-template-columns: minmax(0, 1fr);
+}
+.dock-off .dock {
+	display: none;
+}
+.dock-show {
+	position: fixed;
+	right: 0;
+	top: 50%;
+	z-index: 30;
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.9rem 0.55rem;
+	writing-mode: vertical-rl;
+	transform: translateY(-50%);
+	font: 600 0.8rem/1 var(--mono);
+	color: var(--text);
+	background: var(--raised);
+	border: 1px solid var(--rule-2);
+	border-right: 0;
+	border-radius: 10px 0 0 10px;
+	cursor: pointer;
+	transition: background 0.15s, color 0.15s, padding 0.2s var(--ease);
+}
+.dock-show .icon {
+	color: var(--accent);
+	transform: rotate(90deg);
+}
+.dock-show:hover {
+	background: var(--raised-2);
+	padding-right: 0.8rem;
+}
+.dock-show[hidden] {
+	display: none;
+}
 .dock-head {
 	display: flex;
 	align-items: center;
@@ -1648,6 +1726,17 @@ footer.foot {
 	}
 	.dock-head .toggle {
 		display: inline-flex;
+	}
+	.dock-grip,
+	.dock-head .hide,
+	.dock-show {
+		display: none;
+	}
+	.day-grid.dock-off {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.dock-off .dock {
+		display: flex;
 	}
 	.dock-crew {
 		display: none;

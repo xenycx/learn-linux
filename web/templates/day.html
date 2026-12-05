@@ -156,11 +156,13 @@
 </article>
 
 <aside class="dock" id="dock" aria-label="{{.T "terminal"}}">
+  <div class="dock-grip" id="dock-grip" role="separator" aria-orientation="vertical" tabindex="0" title="{{.T "dockResize"}}" aria-label="{{.T "dockResize"}}"></div>
   <div class="dock-head" id="dock-head">
     <span class="dot busy" id="lab-dot"></span>
     <span class="who" id="lab-who">[<b>{{if .User}}{{.User.LabName}}{{else}}guest{{end}}</b>@rocky9 ~]$</span>
     <span class="state" id="lab-state">{{.T "labBooting"}}</span>
     <button type="button" class="btn small plain" id="lab-reset" title="{{.T "resetLab"}}">{{icon "retry" 15}}</button>
+    <button type="button" class="btn small plain hide" id="dock-hide" title="{{.T "hideLab"}}" aria-label="{{.T "hideLab"}}">{{icon "chevron-right" 16}}</button>
     <button type="button" class="btn small toggle" id="dock-toggle">{{icon "chevron-up" 16}}</button>
   </div>
   <div class="term" id="term">
@@ -173,6 +175,7 @@
   <div class="dock-crew" id="dock-crew"><span class="label">{{.T "crewUsed"}}</span><span class="label" id="crew-none">{{.T "crewNone"}}</span></div>
 </aside>
 </div>
+<button type="button" class="dock-show" id="dock-show" hidden>{{icon "terminal" 16}}<span>{{.T "terminal"}}</span></button>
 <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
 {{end}}
 
