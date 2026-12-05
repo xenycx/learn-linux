@@ -19,6 +19,25 @@ const abs = (u: string) => (u.startsWith('/') ? location.origin + u : u);
 
 // ---------- heatmap: arrow keys walk the days ----------
 for (const sc of $$('.heat-scroll')) sc.scrollLeft = sc.scrollWidth;
+// the year fills in once, week by week, the first time the map is seen
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
+	const io = new IntersectionObserver((es) => {
+		for (const e of es) {
+			if (!e.isIntersecting) continue;
+			io.unobserve(e.target);
+			for (const r of $$<SVGRectElement>('rect', e.target)) {
+				const x = Number(r.dataset.x), y = Number(r.dataset.y);
+				r.animate([{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'none' }], {
+					duration: 420,
+					delay: x * 14 + y * 18,
+					easing: 'cubic-bezier(.16,1,.3,1)',
+					fill: 'backwards'
+				});
+			}
+		}
+	}, { threshold: 0.3 });
+	for (const svg of $$('svg.heatmap')) io.observe(svg);
+}
 for (const svg of $$<SVGSVGElement>('svg.heatmap')) {
 	const cells = $$<SVGRectElement>('rect', svg);
 	const out = document.getElementById('heat-read');
@@ -163,4 +182,141 @@ for (const b of $$<HTMLButtonElement>('[data-report]')) {
 			toast(`<span>${b.dataset.thanks ?? ''}</span>`);
 		} catch {}
 	});
+}
+
+// ---------- settings: dirty marks, live preview, crew picker, section rail ----------
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const snap = (f: HTMLFormElement) => new URLSearchParams(new FormData(f) as unknown as Record<string, string>).toString();
+for (const f of $$<HTMLFormElement>('form[data-set]')) {
+	const start = snap(f);
+	const mark = () => f.toggleAttribute('data-dirty', snap(f) !== start);
+	f.addEventListener('input', mark);
+	f.addEventListener('change', mark);
+	f.addEventListener('submit', () => f.removeAttribute('data-dirty'));
+}
+
+const sized = (svg: string, n: number) => svg.replace(/width="\d+" height="\d+"/, `width="${n}" height="${n}"`);
+const pv = document.querySelector<HTMLElement>('[data-pv]');
+const pform = document.getElementById('profile') as HTMLFormElement | null;
+if (pv && pform) {
+	const form = pform;
+	const val = (n: string) => (document.querySelector<HTMLInputElement>(`[data-pv-in="${n}"]`)?.value ?? '').trim();
+	const show = (sel: string, text: string) => {
+		for (const el of $$(sel, pv)) {
+			el.textContent = text;
+			el.hidden = !text;
+		}
+	};
+	let lastFav: string | null = null;
+	const update = () => {
+		const handle = val('handle');
+		for (const el of $$('[data-pv-handle]', pv)) el.textContent = handle;
+		show('[data-pv-name]', val('name') || handle);
+		show('[data-pv-loc]', val('loc'));
+		show('[data-pv-bio]', val('bio'));
+
+		const goal = form.querySelector<HTMLInputElement>('input[name="goal"]:checked');
+		let goalText = '';
+		if (goal?.value === 'own') goalText = (form.querySelector<HTMLInputElement>('[name="goal_own"]')?.value ?? '').trim();
+		else if (goal?.value) goalText = goal.parentElement?.textContent?.trim() ?? '';
+		const g = pv.querySelector<HTMLElement>('[data-pv-goal]');
+		if (g) {
+			g.lastElementChild!.textContent = goalText;
+			g.hidden = !goalText;
+		}
+
+		const fav = form.querySelector<HTMLInputElement>('input[name="fav"]:checked');
+		const name = fav?.value ?? '';
+		const tile = fav?.closest<HTMLElement>('.cp-m');
+		const color = tile?.style.getPropertyValue('--rib') || '';
+		const faceSvg = tile?.querySelector('svg.face')?.outerHTML ?? '';
+		pv.style.setProperty('--rib', color || 'var(--nav)');
+		const ft = pv.querySelector<HTMLElement>('[data-pv-fav]');
+		if (ft) {
+			ft.hidden = !name;
+			ft.style.setProperty('--rib', color || 'var(--nav)');
+			const code = ft.querySelector('code');
+			if (code) code.textContent = name;
+		}
+		if (name !== lastFav) {
+			const first = lastFav === null;
+			lastFav = name;
+			const btn = form.querySelector<HTMLElement>('[data-fav-btn]');
+			if (btn && !first) {
+				btn.style.setProperty('--rib', color || 'var(--rule-2)');
+				btn.querySelector('[data-fav-face]')!.innerHTML = faceSvg ? sized(faceSvg, 40) : '';
+				const nm = btn.querySelector<HTMLElement>('[data-fav-name]')!;
+				if (name) {
+					nm.textContent = '';
+					const c = document.createElement('code');
+					c.textContent = name;
+					nm.append(c);
+				} else nm.textContent = form.querySelector('.cp-none span')?.textContent ?? '';
+				if (faceSvg) {
+					const ao = form.querySelector('[data-ao-face]');
+					if (ao) ao.innerHTML = sized(faceSvg, 48);
+					const pf = pv.querySelector('[data-pv-face]');
+					if (pf) pf.innerHTML = sized(faceSvg, 64);
+				}
+			}
+		}
+		const kind = form.querySelector<HTMLInputElement>('input[name="avatar"]:checked')?.value;
+		for (const a of $$('[data-pv-ava]', pv)) a.hidden = a.dataset.pvAva !== kind;
+	};
+	let bumpT = 0;
+	const bump = () => {
+		if (reducedMotion) return;
+		clearTimeout(bumpT);
+		pv.classList.remove('bump');
+		void pv.offsetWidth;
+		pv.classList.add('bump');
+		bumpT = window.setTimeout(() => pv.classList.remove('bump'), 500);
+	};
+	form.addEventListener('input', () => {
+		update();
+		bump();
+	});
+	form.addEventListener('change', update);
+	document.querySelector('[data-pv-in="handle"]')?.addEventListener('input', update);
+	update();
+
+	// close the crew picker after a pick, and give the new face a little hop
+	const pop = document.getElementById('fav-pop');
+	pop?.addEventListener('change', () => {
+		pop.hidePopover?.();
+		const btn = form.querySelector<HTMLElement>('[data-fav-btn]');
+		btn?.focus();
+		const face = btn?.querySelector<SVGElement>('[data-fav-face] svg');
+		if (face && !reducedMotion)
+			face.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+	});
+}
+
+// section rail: mark the section in view
+const rail = document.querySelector<HTMLElement>('[data-set-nav]');
+if (rail && 'IntersectionObserver' in window) {
+	const links = new Map($$<HTMLAnchorElement>('a', rail).map((a) => [a.hash.slice(1), a]));
+	const seen = new Map<string, boolean>();
+	const pick = () => {
+		const id = [...links.keys()].find((k) => seen.get(k));
+		if (!id) return;
+		for (const [k, a] of links) {
+			if (k === id) {
+				if (a.hasAttribute('aria-current')) continue;
+				a.setAttribute('aria-current', 'true');
+				if (rail.scrollWidth > rail.clientWidth) rail.scrollTo({ left: a.offsetLeft - rail.clientWidth / 2 + a.offsetWidth / 2, behavior: reducedMotion ? 'auto' : 'smooth' });
+			} else a.removeAttribute('aria-current');
+		}
+	};
+	const io = new IntersectionObserver(
+		(es) => {
+			for (const e of es) seen.set(e.target.id, e.isIntersecting);
+			pick();
+		},
+		{ rootMargin: '-25% 0px -60% 0px' }
+	);
+	for (const id of links.keys()) {
+		const el = document.getElementById(id);
+		if (el) io.observe(el);
+	}
 }

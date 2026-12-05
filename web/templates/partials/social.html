@@ -3,11 +3,11 @@
 {{define "prof-head"}}{{$v := .Data}}{{$p := .}}{{$u := $v.P}}
 <header class="login-card" style="--rib:{{if $u.Fav}}{{(crew $u.Fav).Color}}{{else}}var(--nav){{end}}">
   <div class="lc-term">
+    <p class="lc-cmd"><span aria-hidden="true">[<b>{{$u.Handle}}</b>@rocky9 ~]$ whoami<i class="caret"></i></span></p>
     <p class="lc-last num">{{.T "memberSince" (ym $u.Joined)}}</p>
-    <p class="lc-cmd">[<b>{{$u.Handle}}</b>@rocky9 ~]$ whoami</p>
   </div>
   <div class="lc-body">
-    <div class="lc-ava">{{ava $u.Person 88}}</div>
+    <div class="lc-ava">{{ava $u.Person 96}}</div>
     <div class="lc-who">
       <h1>{{dname $u.Person}}</h1>
       <p class="lc-meta"><span class="handle">@{{$u.Handle}}</span>{{with $u.Location}}<span>{{.}}</span>{{end}}{{if and $u.GitHub $u.Settings.GitHub}}<a href="https://github.com/{{$u.GitHub}}" rel="nofollow noopener" target="_blank">GitHub {{icon "external" 12}}</a>{{end}}</p>

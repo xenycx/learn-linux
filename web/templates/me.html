@@ -3,10 +3,10 @@
   {{template "me-tabs" .}}
   {{template "prof-head" .}}
 
-  {{if $v.Backfill}}<div class="note-banner">{{icon "spark" 18}} <span>{{.T "backfillBanner" $v.Backfill}}</span> <a class="btn small" href="/{{.Lang}}/badges?show=earned">{{.T "seeBadges"}}</a></div>{{end}}
-  {{if not $v.P.Settings.Profile}}<p class="private-note dim small">{{icon "eye" 14}} {{.T "privateNote"}} <a href="/{{.Lang}}/me/settings#privacy">{{.T "makePublic"}}</a></p>{{end}}
-
   {{template "stat-strip" .}}
+
+  {{if $v.Backfill}}<div class="note-banner">{{icon "spark" 18}} <span>{{.T "backfillBanner" $v.Backfill}}</span> <a class="btn small" href="/{{.Lang}}/badges?show=earned">{{.T "seeBadges"}}</a></div>{{end}}
+  {{if not $v.P.Settings.Profile}}<p class="private-note">{{icon "eye" 14}} {{.T "privateNote"}} <a href="/{{.Lang}}/me/settings#privacy">{{.T "makePublic"}}</a></p>{{end}}
   <div class="prof-grid">
     <div class="prof-main">
       {{template "streak-panel" .}}

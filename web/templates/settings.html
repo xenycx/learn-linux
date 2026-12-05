@@ -1,101 +1,197 @@
-{{define "main"}}{{$v := .Data}}{{$p := .}}{{$s := $v.S}}
+{{define "main"}}{{$v := .Data}}{{$p := .}}{{$s := $v.S}}{{$u := $v.P}}
 <div class="page-wide prof settings">
   {{template "me-tabs" .}}
-  <header class="page-h"><h1>{{.T "settings"}}</h1></header>
   {{with $v.Saved}}<p class="flash ok" role="status">{{icon "check" 16}} {{$p.T "saved"}}</p>{{end}}
-  {{with $v.Err}}<p class="flash err" role="alert">{{$p.T (printf "err.%s" .)}}</p>{{end}}
+  {{with $v.Err}}<p class="flash err" role="alert">{{icon "x" 16}} {{$p.T (printf "err.%s" .)}}</p>{{end}}
 
   <div class="set-grid">
-  <nav class="set-nav" aria-label="{{.T "settings"}}">
-    <a href="#profile">{{.T "setProfile"}}</a><a href="#handle">{{.T "setHandle"}}</a><a href="#privacy">{{.T "setPrivacy"}}</a>
-    <a href="#streak">{{.T "setStreak"}}</a><a href="#notify">{{.T "setNotify"}}</a><a href="#data">{{.T "setData"}}</a>
-  </nav>
+  <aside class="set-side">
+    <header class="set-title"><h1>{{.T "settings"}}</h1></header>
+
+    <section class="set-live" aria-labelledby="live-h" data-live>
+      <h2 id="live-h" class="set-live-h">{{.T "setLive"}}</h2>
+      <div class="pv" data-pv style="--rib:{{if $u.Fav}}{{(crew $u.Fav).Color}}{{else}}var(--nav){{end}}">
+        <p class="pv-term" aria-hidden="true">[<b data-pv-handle>{{$u.Handle}}</b>@rocky9 ~]$ whoami<i class="caret"></i></p>
+        <div class="pv-body">
+          <span class="pv-ava">
+            <span data-pv-ava="oauth" {{if eq $u.AvatarKind "crew"}}hidden{{end}}>{{if $u.Avatar}}<img class="ava" src="{{$u.Avatar}}" alt="" width="64" height="64" referrerpolicy="no-referrer">{{else}}<span class="ava crew">{{face "bash" 64}}</span>{{end}}</span>
+            <span data-pv-ava="crew" {{if ne $u.AvatarKind "crew"}}hidden{{end}}><span class="ava crew" data-pv-face>{{if $u.Fav}}{{face $u.Fav 64}}{{else}}{{face "bash" 64}}{{end}}</span></span>
+          </span>
+          <div class="pv-who">
+            <b class="pv-name" data-pv-name>{{dname $u.Person}}</b>
+            <span class="pv-meta"><span class="handle">@<span data-pv-handle>{{$u.Handle}}</span></span><span data-pv-loc {{if not $u.Location}}hidden{{end}}>{{$u.Location}}</span></span>
+          </div>
+          <p class="pv-bio" data-pv-bio {{if not $u.Bio}}hidden{{end}}>{{$u.Bio}}</p>
+          <div class="pv-tags">
+            <span class="goal-tag" data-pv-goal hidden>{{icon "flag" 13}} <span></span></span>
+            <span class="fav-tag" data-pv-fav {{if not $u.Fav}}hidden{{end}}>{{.T "favCommand"}}: <code>{{$u.Fav}}</code></span>
+          </div>
+        </div>
+      </div>
+      <p class="pv-foot">{{if $s.Profile}}<a href="/{{.Lang}}/u/{{$u.Handle}}?as=public">{{icon "eye" 14}} {{.T "previewPublic"}}</a>
+        {{else}}{{icon "eye" 14}} <a href="#privacy">{{.T "makePublic"}}</a>{{end}}</p>
+    </section>
+
+    <nav class="set-nav" aria-label="{{.T "setJump"}}" data-set-nav>
+      <a href="#profile">{{icon "user" 15}} {{.T "setProfile"}}</a>
+      <a href="#handle">{{icon "link" 15}} {{.T "setHandle"}}</a>
+      <a href="#privacy">{{icon "eye" 15}} {{.T "setPrivacy"}}</a>
+      <a href="#streak">{{icon "flag" 15}} {{.T "setStreak"}}</a>
+      <a href="#notify">{{icon "bell" 15}} {{.T "setNotify"}}</a>
+      <a href="#data">{{icon "download" 15}} {{.T "setData"}}</a>
+    </nav>
+  </aside>
+
   <div class="set-body">
 
-  <form id="profile" class="set-card" method="post">
+  <form id="profile" class="set-sec{{if eq $v.Saved "profile"}} just-saved{{end}}" method="post" data-set>
     <input type="hidden" name="section" value="profile">
-    <h2>{{.T "setProfile"}}</h2>
-    <label class="field"><span>{{.T "fName"}}</span><input name="name" value="{{$v.P.Name}}" maxlength="40" autocomplete="name"></label>
-    <label class="field"><span>{{.T "fBio"}} <small class="dim">{{.T "upTo" 160}}</small></span><textarea name="bio" maxlength="160" rows="2">{{$v.P.Bio}}</textarea></label>
-    <label class="field"><span>{{.T "fLocation"}}</span><input name="location" value="{{$v.P.Location}}" maxlength="40"></label>
-    <fieldset class="field"><legend>{{.T "fGoal"}}</legend>
-      <div class="radios">
-        <label><input type="radio" name="goal" value="" {{if eq $v.P.Goal ""}}checked{{end}}> {{.T "none"}}</label>
-        {{$own := true}}{{if eq $v.P.Goal ""}}{{$own = false}}{{end}}
-        {{range $v.Goals}}{{if eq $v.P.Goal .}}{{$own = false}}{{end}}<label><input type="radio" name="goal" value="{{.}}" {{if eq $v.P.Goal .}}checked{{end}}> {{$p.T (printf "goal.%s" .)}}</label>{{end}}
-        <label><input type="radio" name="goal" value="own" {{if $own}}checked{{end}}> {{.T "goalOwn"}}</label>
+    <header class="set-h"><h2>{{.T "setProfile"}}</h2></header>
+    <div class="set-rows">
+      <label class="row"><span class="row-l">{{.T "fName"}}</span>
+        <span class="row-c"><input class="inp" name="name" value="{{$u.Name}}" maxlength="40" autocomplete="name" data-pv-in="name"></span></label>
+      <label class="row"><span class="row-l">{{.T "fBio"}} <small>{{.T "upTo" 160}}</small></span>
+        <span class="row-c"><textarea class="inp" name="bio" maxlength="160" rows="3" data-pv-in="bio">{{$u.Bio}}</textarea></span></label>
+      <label class="row"><span class="row-l">{{.T "fLocation"}}</span>
+        <span class="row-c"><input class="inp" name="location" value="{{$u.Location}}" maxlength="40" data-pv-in="loc"></span></label>
+
+      <div class="row" role="radiogroup" aria-labelledby="goal-l"><span class="row-l" id="goal-l">{{.T "fGoal"}}</span>
+        <div class="row-c">
+          <div class="chipset">
+            <label class="pick"><input type="radio" name="goal" value="" {{if eq $u.Goal ""}}checked{{end}}><span>{{.T "none"}}</span></label>
+            {{$own := true}}{{if eq $u.Goal ""}}{{$own = false}}{{end}}
+            {{range $v.Goals}}{{if eq $u.Goal .}}{{$own = false}}{{end}}<label class="pick"><input type="radio" name="goal" value="{{.}}" {{if eq $u.Goal .}}checked{{end}}><span>{{$p.T (printf "goal.%s" .)}}</span></label>{{end}}
+            <label class="pick"><input type="radio" name="goal" value="own" {{if $own}}checked{{end}}><span>{{.T "goalOwn"}}</span></label>
+          </div>
+          <input class="inp goal-own" name="goal_own" value="{{if $own}}{{$u.Goal}}{{end}}" maxlength="40" placeholder="{{.T "goalOwnHint"}}" aria-label="{{.T "goalOwn"}}">
+        </div>
       </div>
-      <input name="goal_own" value="{{if $own}}{{$v.P.Goal}}{{end}}" maxlength="40" placeholder="{{.T "goalOwnHint"}}" aria-label="{{.T "goalOwn"}}">
-    </fieldset>
-    <label class="field"><span>{{.T "favCommand"}}</span>
-      <select name="fav"><option value="">{{.T "none"}}</option>{{range $v.Crew}}<option value="{{.Name}}" {{if eq $v.P.Fav .Name}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
-    <fieldset class="field"><legend>{{.T "fAvatar"}}</legend>
-      <div class="radios">
-        <label><input type="radio" name="avatar" value="oauth" {{if ne $v.P.AvatarKind "crew"}}checked{{end}}> {{.T "avaOauth"}}</label>
-        <label><input type="radio" name="avatar" value="crew" {{if eq $v.P.AvatarKind "crew"}}checked{{end}}> {{.T "avaCrew"}}</label>
-      </div></fieldset>
-    <button class="btn go">{{.T "save"}}</button>
-  </form>
 
-  <form id="handle" class="set-card" method="post">
-    <input type="hidden" name="section" value="handle">
-    <h2>{{.T "setHandle"}}</h2>
-    <p class="dim small">{{.T "handleHelp"}}</p>
-    <label class="field handle-field"><span class="pre">learn.xenyc.ge/u/</span><input name="handle" value="{{$v.P.Handle}}" pattern="[a-z][a-z0-9_\-]{2,23}" maxlength="24" required {{if not $v.HandleOK}}disabled{{end}} autocapitalize="off" spellcheck="false"></label>
-    {{if $v.HandleOK}}<button class="btn">{{.T "change"}}</button>{{else}}<p class="dim small">{{.T "handleNext" $v.NextName}}</p>{{end}}
-  </form>
+      <div class="row" role="radiogroup" aria-labelledby="fav-l"><span class="row-l" id="fav-l">{{.T "favCommand"}}</span>
+        <div class="row-c">
+          <button type="button" class="fav-pick" popovertarget="fav-pop" data-fav-btn style="--rib:{{if $u.Fav}}{{(crew $u.Fav).Color}}{{else}}var(--rule-2){{end}}">
+            <span class="fp-face" data-fav-face>{{if $u.Fav}}{{face $u.Fav 40}}{{end}}</span>
+            <span class="fp-name" data-fav-name>{{if $u.Fav}}<code>{{$u.Fav}}</code>{{else}}{{.T "none"}}{{end}}</span>
+            <span class="fp-act">{{.T "pickCrew"}} {{icon "arrow-right" 14}}</span>
+          </button>
+          <div popover id="fav-pop" class="crew-pick" aria-label="{{.T "pickCrew"}}">
+            <div class="cp-head"><b>{{.T "pickCrew"}}</b><button type="button" class="tx" popovertarget="fav-pop" popovertargetaction="hide" aria-label="×">{{icon "x" 16}}</button></div>
+            <div class="cp-body">
+              <label class="cp-none pick"><input type="radio" name="fav" value="" {{if eq $u.Fav ""}}checked{{end}}><span>{{.T "none"}}</span></label>
+              {{$fam := ""}}{{range $v.Crew}}{{if ne .Family $fam}}{{if $fam}}</div>{{end}}{{$fam = .Family}}
+              <p class="cp-fam" style="--rib:{{.Color}}">{{$p.T (printf "fam.%s" .Family)}}</p><div class="cp-grid">{{end}}
+                <label class="cp-m" style="--rib:{{.Color}}" title="{{.Bio $p.Lang}}"><input type="radio" name="fav" value="{{.Name}}" {{if eq $u.Fav .Name}}checked{{end}}>{{face .Name 40}}<code>{{.Name}}</code></label>{{end}}
+              {{if $fam}}</div>{{end}}
+            </div>
+          </div>
+        </div>
+      </div>
 
-  <form id="privacy" class="set-card" method="post">
-    <input type="hidden" name="section" value="privacy">
-    <h2>{{.T "setPrivacy"}}</h2>
-    <label class="switch big"><input type="checkbox" name="profile" {{if $s.Profile}}checked{{end}}><span><b>{{.T "pubProfile"}}</b><small class="dim">{{.T "pubProfileHelp"}}</small></span></label>
-    <table class="levels">
-      <thead><tr><th></th>{{range $v.Levels}}<th>{{$p.T (printf "lvl.%s" (lvl .))}}</th>{{end}}</tr></thead>
-      <tbody>
-      {{range $v.Parts}}{{$part := .}}<tr><th scope="row">{{$p.T (printf "part.%s" .Key)}}</th>
-        {{range $v.Levels}}<td><input type="radio" name="{{$part.Key}}" value="{{.}}" {{if eq $part.Level .}}checked{{end}} aria-label="{{$p.T (printf "part.%s" $part.Key)}}: {{$p.T (printf "lvl.%s" (lvl .))}}"></td>{{end}}</tr>{{end}}
-      </tbody>
-    </table>
-    <label class="switch"><input type="checkbox" name="follows" {{if $s.Follows}}checked{{end}}><span>{{.T "allowFollows"}}</span></label>
-    <label class="switch"><input type="checkbox" name="kudos" {{if $s.Kudos}}checked{{end}}><span>{{.T "allowKudos"}}</span></label>
-    <label class="switch"><input type="checkbox" name="boards" {{if $s.Boards}}checked{{end}}><span>{{.T "joinBoards"}}</span></label>
-    {{if $v.P.GitHub}}<label class="switch"><input type="checkbox" name="github" {{if $s.GitHub}}checked{{end}}><span>{{.T "showGitHub"}}</span></label>{{end}}
-    <div class="row-btns"><button class="btn go">{{.T "save"}}</button>{{if $s.Profile}}<a class="btn plain" href="/{{.Lang}}/u/{{$v.P.Handle}}?as=public">{{icon "eye" 15}} {{.T "previewPublic"}}</a>{{end}}</div>
-  </form>
-
-  <form id="streak" class="set-card" method="post">
-    <input type="hidden" name="section" value="streak">
-    <h2>{{.T "setStreak"}}</h2>
-    <div class="radios">
-      <label><input type="radio" name="goal_kind" value="daily" {{if ne $v.Streak.GoalKind "weekly"}}checked{{end}}> {{.T "goalDaily"}}</label>
-      <label><input type="radio" name="goal_kind" value="weekly" {{if eq $v.Streak.GoalKind "weekly"}}checked{{end}}> {{.T "goalWeekly"}}</label>
+      <div class="row" role="radiogroup" aria-labelledby="ava-l"><span class="row-l" id="ava-l">{{.T "fAvatar"}}</span>
+        <div class="row-c ava-opts">
+          <label class="ava-opt"><input type="radio" name="avatar" value="oauth" {{if ne $u.AvatarKind "crew"}}checked{{end}}>
+            <span class="ao-pic">{{if $u.Avatar}}<img class="ava" src="{{$u.Avatar}}" alt="" width="48" height="48" referrerpolicy="no-referrer">{{else}}<span class="ava crew">{{face "bash" 48}}</span>{{end}}</span>
+            <span>{{.T "avaOauth"}}</span></label>
+          <label class="ava-opt"><input type="radio" name="avatar" value="crew" {{if eq $u.AvatarKind "crew"}}checked{{end}}>
+            <span class="ao-pic"><span class="ava crew" data-ao-face>{{if $u.Fav}}{{face $u.Fav 48}}{{else}}{{face "bash" 48}}{{end}}</span></span>
+            <span>{{.T "avaCrew"}}</span></label>
+        </div>
+      </div>
     </div>
-    <label class="field"><span>{{.T "weeklyTarget"}}</span>
-      <select name="weekly_target">{{range list "3" "4" "5" "6" "7"}}<option {{if eq . (printf "%d" $v.Streak.WeeklyTarget)}}selected{{end}}>{{.}}</option>{{end}}</select></label>
-    <label class="field"><span>{{.T "timeZone"}}</span>
-      <select name="tz">{{range $v.TZs}}<option {{if eq . $v.P.TZ}}selected{{end}}>{{.}}</option>{{end}}</select></label>
-    <p class="dim small">{{.T "tzHelp"}}</p>
-    <button class="btn go">{{.T "save"}}</button>
+    <footer class="set-foot">
+      <span class="sf-note sf-saved">{{icon "check" 15}} {{.T "saved"}}</span>
+      <span class="sf-note sf-dirty"><i></i> {{.T "unsaved"}}</span>
+      <button class="btn go">{{.T "save"}}</button>
+    </footer>
   </form>
 
-  <form id="notify" class="set-card" method="post">
+  <form id="handle" class="set-sec{{if eq $v.Saved "handle"}} just-saved{{end}}" method="post" data-set>
+    <input type="hidden" name="section" value="handle">
+    <header class="set-h"><h2>{{.T "setHandle"}}</h2><p>{{.T "handleHelp"}}</p></header>
+    <div class="set-rows">
+      <div class="row row-full">
+        <label class="affix{{if not $v.HandleOK}} off{{end}}"><span class="affix-pre">learn.xenyc.ge/u/</span><input name="handle" value="{{$u.Handle}}" pattern="[a-z][a-z0-9_\-]{2,23}" maxlength="24" required {{if not $v.HandleOK}}disabled{{end}} autocapitalize="off" spellcheck="false" aria-label="{{.T "setHandle"}}" data-pv-in="handle"></label>
+      </div>
+    </div>
+    <footer class="set-foot">
+      <span class="sf-note sf-saved">{{icon "check" 15}} {{.T "saved"}}</span>
+      {{if $v.HandleOK}}<span class="sf-note sf-dirty"><i></i> {{.T "unsaved"}}</span><button class="btn">{{.T "change"}}</button>
+      {{else}}<span class="sf-wait">{{icon "clock" 15}} {{.T "handleNext" $v.NextName}}</span>{{end}}
+    </footer>
+  </form>
+
+  <form id="privacy" class="set-sec{{if eq $v.Saved "privacy"}} just-saved{{end}}" method="post" data-set>
+    <input type="hidden" name="section" value="privacy">
+    <header class="set-h"><h2>{{.T "setPrivacy"}}</h2></header>
+    <div class="set-rows">
+      <label class="row tog-row tog-big"><span class="row-l"><b>{{.T "pubProfile"}}</b><small>{{.T "pubProfileHelp"}}</small></span>
+        <span class="row-c"><input type="checkbox" class="tog" name="profile" {{if $s.Profile}}checked{{end}}></span></label>
+      <div class="lv-rows">
+        {{range $v.Parts}}{{$part := .}}<div class="row lv-row" role="radiogroup" aria-labelledby="lv-{{.Key}}"><span class="row-l" id="lv-{{.Key}}">{{$p.T (printf "part.%s" .Key)}}</span>
+          <span class="row-c"><span class="seg">{{range $v.Levels}}<label class="lv-{{.}}"><input type="radio" name="{{$part.Key}}" value="{{.}}" {{if eq $part.Level .}}checked{{end}}><span>{{$p.T (printf "lvl.%s" (lvl .))}}</span></label>{{end}}</span></span></div>{{end}}
+      </div>
+      <label class="row tog-row"><span class="row-l">{{.T "allowFollows"}}</span><span class="row-c"><input type="checkbox" class="tog" name="follows" {{if $s.Follows}}checked{{end}}></span></label>
+      <label class="row tog-row"><span class="row-l">{{.T "allowKudos"}}</span><span class="row-c"><input type="checkbox" class="tog" name="kudos" {{if $s.Kudos}}checked{{end}}></span></label>
+      <label class="row tog-row"><span class="row-l">{{.T "joinBoards"}}</span><span class="row-c"><input type="checkbox" class="tog" name="boards" {{if $s.Boards}}checked{{end}}></span></label>
+      {{if $u.GitHub}}<label class="row tog-row"><span class="row-l">{{.T "showGitHub"}}</span><span class="row-c"><input type="checkbox" class="tog" name="github" {{if $s.GitHub}}checked{{end}}></span></label>{{end}}
+    </div>
+    <footer class="set-foot">
+      {{if $s.Profile}}<a class="btn plain small" href="/{{.Lang}}/u/{{$u.Handle}}?as=public">{{icon "eye" 15}} {{.T "previewPublic"}}</a>{{end}}
+      <span class="sf-note sf-saved">{{icon "check" 15}} {{.T "saved"}}</span>
+      <span class="sf-note sf-dirty"><i></i> {{.T "unsaved"}}</span>
+      <button class="btn go">{{.T "save"}}</button>
+    </footer>
+  </form>
+
+  <form id="streak" class="set-sec{{if eq $v.Saved "streak"}} just-saved{{end}}" method="post" data-set>
+    <input type="hidden" name="section" value="streak">
+    <header class="set-h"><h2>{{.T "setStreak"}}</h2></header>
+    <div class="set-rows">
+      <div class="row row-full" role="radiogroup" aria-label="{{.T "setStreak"}}">
+        <div class="goal-cards">
+          <label class="gk"><input type="radio" name="goal_kind" value="daily" {{if ne $v.Streak.GoalKind "weekly"}}checked{{end}}>
+            <span class="gk-tape" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b>{{.T "goalDaily"}}</b></label>
+          <label class="gk"><input type="radio" name="goal_kind" value="weekly" {{if eq $v.Streak.GoalKind "weekly"}}checked{{end}}>
+            <span class="gk-tape weekly" aria-hidden="true"><i></i><i class="x"></i><i></i><i></i><i class="x"></i><i></i><i class="x"></i></span><b>{{.T "goalWeekly"}}</b></label>
+        </div>
+      </div>
+      <label class="row wk-row"><span class="row-l">{{.T "weeklyTarget"}}</span>
+        <span class="row-c"><select class="inp short" name="weekly_target">{{range list "3" "4" "5" "6" "7"}}<option {{if eq . (printf "%d" $v.Streak.WeeklyTarget)}}selected{{end}}>{{.}}</option>{{end}}</select></span></label>
+      <label class="row"><span class="row-l">{{.T "timeZone"}}<small>{{.T "tzHelp"}}</small></span>
+        <span class="row-c"><select class="inp" name="tz">{{range $v.TZs}}<option {{if eq . $u.TZ}}selected{{end}}>{{.}}</option>{{end}}</select></span></label>
+    </div>
+    <footer class="set-foot">
+      <span class="sf-note sf-saved">{{icon "check" 15}} {{.T "saved"}}</span>
+      <span class="sf-note sf-dirty"><i></i> {{.T "unsaved"}}</span>
+      <button class="btn go">{{.T "save"}}</button>
+    </footer>
+  </form>
+
+  <form id="notify" class="set-sec{{if eq $v.Saved "notify"}} just-saved{{end}}" method="post" data-set>
     <input type="hidden" name="section" value="notify">
-    <h2>{{.T "setNotify"}}</h2>
-    <p class="dim small">{{.T "notifyHelp"}}</p>
-    {{range $v.Kinds}}<label class="switch"><input type="checkbox" name="n_{{.}}" {{if not (index $s.Mute .)}}checked{{end}}><span>{{$p.T (printf "nk.%s" .)}}</span></label>{{end}}
-    <button class="btn go">{{.T "save"}}</button>
+    <header class="set-h"><h2>{{.T "setNotify"}}</h2><p>{{.T "notifyHelp"}}</p></header>
+    <div class="set-rows">
+      {{range $v.Kinds}}<label class="row tog-row"><span class="row-l">{{$p.T (printf "nk.%s" .)}}</span><span class="row-c"><input type="checkbox" class="tog" name="n_{{.}}" {{if not (index $s.Mute .)}}checked{{end}}></span></label>{{end}}
+    </div>
+    <footer class="set-foot">
+      <span class="sf-note sf-saved">{{icon "check" 15}} {{.T "saved"}}</span>
+      <span class="sf-note sf-dirty"><i></i> {{.T "unsaved"}}</span>
+      <button class="btn go">{{.T "save"}}</button>
+    </footer>
   </form>
 
-  <section id="data" class="set-card">
-    <h2>{{.T "setData"}}</h2>
-    <p class="dim small">{{.T "exportHelp"}}</p>
-    <a class="btn" href="/{{.Lang}}/me/export" download>{{icon "download" 15}} {{.T "export"}}</a>
+  <section id="data" class="set-sec">
+    <header class="set-h"><h2>{{.T "setData"}}</h2></header>
+    <div class="set-rows">
+      <div class="row"><span class="row-l">{{.T "exportHelp"}}</span>
+        <span class="row-c"><a class="btn" href="/{{.Lang}}/me/export" download>{{icon "download" 15}} {{.T "export"}}</a></span></div>
+    </div>
     <details class="danger">
-      <summary>{{.T "deleteAccount"}}</summary>
+      <summary>{{icon "x" 15}} {{.T "deleteAccount"}}</summary>
       <form method="post">
         <input type="hidden" name="section" value="delete">
         <p>{{.T "deleteHelp"}}</p>
-        <label class="field"><span>{{.T "deleteType" $v.P.Handle}}</span><input name="confirm" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+        <label class="field"><span>{{.T "deleteType" $u.Handle}}</span><input class="inp" name="confirm" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
         <button class="btn danger">{{.T "deleteForever"}}</button>
       </form>
     </details>
@@ -104,3 +200,4 @@
   </div>
 </div>
 {{end}}
+{{define "scripts"}}<script type="module" src="{{call .Assets "profile.js"}}"></script>{{end}}
