@@ -1,6 +1,5 @@
 {{define "main"}}{{$v := .Data}}{{$p := .}}{{$lang := .Lang}}{{$d := $v.Me}}
-<div class="page-wide prof">
-  {{template "me-tabs" .}}
+<div class="me-shell">{{template "me-side" .}}<div class="page-wide prof">
   {{template "prof-head" .}}
 
   {{template "stat-strip" .}}
@@ -62,7 +61,7 @@
     </aside>
   </div>
   {{template "crew-wall" .}}
-</div>
+</div></div>
 {{end}}
 {{define "scripts"}}<script type="module" src="{{call .Assets "profile.js"}}"></script>
 {{if .Data.Me}}{{range .Data.Me.Reviews}}{{if or (eq .Status "queued") (eq .Status "generating")}}<script>setTimeout(() => location.reload(), 8000)</script>{{break}}{{end}}{{end}}{{end}}{{end}}

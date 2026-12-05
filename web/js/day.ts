@@ -5,6 +5,7 @@ import { lab } from './lab';
 import { mountTerminal } from './terminal';
 import { guest, met, saveAttempt, saveCrew, saveDay, saveQuiz } from './progress';
 import { celebrate } from './celebrate';
+import { ask } from './ui';
 
 type Ex = { key: string; setupKey: string; setup: string; check: string; hints: number; concepts: string[]; passed: boolean; used: number };
 type Data = {
@@ -201,7 +202,7 @@ addEventListener('resize', () => {
 });
 
 $('#lab-reset')!.addEventListener('click', () => {
-	if (confirm(T.resetConfirm)) void lab.reset();
+	void ask({ title: T.resetConfirm, danger: true }).then((ok) => ok && lab.reset());
 });
 
 function paintState() {

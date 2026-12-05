@@ -184,6 +184,20 @@ npm run dev                   # the built-in browser uses .claude/launch.json "l
 - **Admin:** `/admin/users`, `/admin/reports`, `/admin/certs`, `/admin/social`, and a badge editor on each course page.
 - **Strings:** `internal/i18n/i18n_test.go` fails on a key missing in one language or on a long dash.
 
+## Coins and shop (Go only, migration `0008_coins`)
+- **Earning:** every row written to `activity` pays coins in the same transaction (`social.insertActivity` calls `earn`). Amounts are in `social.CoinsFor`: exercise 3 to 8, quiz 2 + score, day 10, course 40, badge 10, streak milestone up to 50. The ledger ref `a:<activity id>` stops double pay.
+- **Tables:** `wallets` (balance, earned, spent, worn `frame` and `term`), `coin_ledger` (every change), `owned_items` (bought looks).
+- **Backfill:** `social.CoinBackfillOnce` pays old activity once (settings key `coin_backfill`), even with `JOBS=0`.
+- **Shop (`/{lang}/shop`, `internal/social/shop.go`):** streak freeze 40 (hold up to 3; earned freezes still cap at 2), streak rescue 40 per missed day (dead streak, up to 5 days), streak repair 100 (broken today), terminal themes 80 (`body[data-term]`, read by `terminal.ts`), profile frames 50 (ring on `ava`).
+- **Admin:** give or take coins on `/admin/users/{id}`.
+
+## Shared UI pieces (Go templates)
+- **Top bar:** coin chip with a popover (`/api/coins`), bell, and an account menu popover. Only one bar popover is open at a time.
+- **Confirm dialog:** `ask()` in `web/js/ui.ts`. Forms and buttons with `data-confirm` (plus `data-confirm-body`, `data-confirm-yes`, `data-danger`) ask first. Never use `window.confirm`.
+- **Sidebars:** account pages use `me-side` (partial in `partials/social.html`), admin uses `.aside` in `admin/_layout.html`. Both fold to an icon rail; the state is `html[data-side-me|admin="min"]`, set before paint.
+- **Fold panels:** admin `.panel[data-fold="key"]` gets a fold button; state is kept per key.
+- **Day page:** the "Day N of M" crumb opens the course outline popover.
+
 ## Not done yet / ideas
 - **Done in Go (2026-12-05):** Reject buttons for ideas and unwritten courses (the reason goes into the suggest prompt), and the live job card in `/admin` (progress, `[###---]` bar, latest log lines, every 2 s).
 - Learner-side loading (lab boot stages) could get the same live card treatment.

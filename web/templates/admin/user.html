@@ -6,11 +6,11 @@
     {{if $u.Settings.Profile}}<a class="btn small" href="/en/u/{{$u.Handle}}">Public profile</a>{{end}}
     <button class="btn small icon-only" popovertarget="m-user" aria-label="Actions">{{template "dots"}}</button>
     <div popover id="m-user" class="menu">
-      {{if $u.Banned}}<form method="post" action="{{$base}}/unban"><button>Lift social ban</button></form>{{else}}<form method="post" action="{{$base}}/ban"><button>Social ban <small>hides them from others</small></button></form>{{end}}
+      {{if $u.Banned}}<form method="post" action="{{$base}}/unban"><button>Lift social ban</button></form>{{else}}<form method="post" action="{{$base}}/ban" data-confirm="Social ban this learner?" data-confirm-body="They disappear from feeds, boards and people lists." data-confirm-yes="Ban" data-danger><button>Social ban <small>hides them from others</small></button></form>{{end}}
       <form method="post" action="{{$base}}/hide-bio"><button>Clear bio and location</button></form>
       <form method="post" action="{{$base}}/reset-name"><button>Reset name to handle</button></form>
       <form method="post" action="{{$base}}/hide-profile"><button>Make profile private</button></form>
-      <form method="post" action="{{$base}}/reset-streak"><button>Reset streak</button></form>
+      <form method="post" action="{{$base}}/reset-streak" data-confirm="Reset this learner's streak to 0?" data-confirm-yes="Reset streak" data-danger><button>Reset streak</button></form>
       <form method="post" action="{{$base}}/clear-flags"><button>Clear open flags</button></form>
     </div>
   </div></div>
@@ -21,7 +21,16 @@
   <div><dt>Days</dt><dd>{{$d.Stats.Days}}</dd></div>
   <div><dt>Courses</dt><dd>{{$d.Stats.Courses}}</dd></div>
   <div><dt>Crew met</dt><dd>{{len $d.Stats.Met}}</dd></div>
+  <div><dt>Coins</dt><dd>{{$d.Wallet.Balance}} <small>earned {{$d.Wallet.Earned}} · spent {{$d.Wallet.Spent}}</small></dd></div>
 </dl>
+<section class="panel" data-fold="u-coins"><div class="phead"><h2>{{icon "coin" 18}} Coins</h2>
+  <form method="post" action="{{$base}}/coins" class="inline grant" data-confirm="Change this learner's coins?" data-confirm-body="A gift shows in their coin history. A negative number takes coins away." data-confirm-yes="Save">
+    <label class="sr" for="grant-n">Coins to add</label>
+    <input id="grant-n" name="n" type="number" step="1" min="-100000" max="100000" placeholder="+50" required>
+    <button class="btn small go">Give coins</button>
+  </form></div>
+  <p class="dim small">Wearing: terminal <span class="mono">{{if $d.Wallet.Term}}{{$d.Wallet.Term}}{{else}}default{{end}}</span>, frame <span class="mono">{{if $d.Wallet.Frame}}{{$d.Wallet.Frame}}{{else}}none{{end}}</span>.</p>
+</section>
 <section class="panel"><div class="phead"><h2>Flags <span class="count">{{len $d.Flags}}</span></h2></div>
   {{if $d.Flags}}<div class="twrap"><table class="atable"><thead><tr><th>Kind</th><th>Course / day</th><th>Data</th><th>Status</th><th>When</th></tr></thead><tbody>
   {{range $d.Flags}}<tr><td class="mono">{{.Kind}}</td><td class="mono">{{.CourseID}} / {{.DayID}}</td><td class="mono small">{{json .Data}}</td><td>{{template "status" .Status}}</td><td class="mono dim">{{when .At}}</td></tr>{{end}}

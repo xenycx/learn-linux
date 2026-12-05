@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0e0e12">
 <title>{{.Title}}</title>
+<script>try{if(localStorage.getItem("ll-side-admin")==="1")document.documentElement.dataset.sideAdmin="min"}catch(e){}</script>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="{{call .Assets "app.css"}}">
 <link rel="stylesheet" href="{{call .Assets "admin.css"}}">
@@ -15,16 +16,33 @@
   <a class="brand" href="/admin">{{face "sudo" 30}}<span>Learn Linux <b class="tag">admin</b></span></a>
   {{block "crumbs" .}}{{end}}
   <span class="spacer"></span>
-  <nav class="anav" aria-label="Admin">
-    <a href="/admin">Courses</a><a href="/admin/users">Learners</a><a href="/admin/reports">Reports</a><a href="/admin/certs">Certificates</a><a href="/admin/social">Social</a>
-  </nav>
-  <a class="btn small" href="/en">Learner view</a>
+  <a class="btn small plain" href="/en">{{icon "external" 14}} Learner view</a>
   {{with .User}}<span class="who">{{if .Avatar}}<img src="{{.Avatar}}" alt="" referrerpolicy="no-referrer">{{else}}{{icon "user" 20}}{{end}}<span>{{.LabName}}</span></span>{{end}}
 </header>
+<div class="admin-shell">
+{{with .ANav}}{{$p := .Path}}
+<aside class="aside" aria-label="Admin">
+  <nav class="as-nav">
+    <p class="as-h">Content</p>
+    <a href="/admin" {{if or (eq $p "/admin") (hasPrefix $p "/admin/courses") (hasPrefix $p "/admin/days")}}aria-current="page"{{end}}>{{icon "book" 18}}<span>Courses</span>{{if .Review}}<b class="as-n bad" title="Days to review">{{.Review}}</b>{{end}}</a>
+    <a href="/admin#ideas-h">{{icon "bulb" 18}}<span>Ideas</span></a>
+    <a href="/admin#jobs-h" {{if hasPrefix $p "/admin/jobs"}}aria-current="page"{{end}}>{{icon "terminal" 18}}<span>Jobs</span>{{if .Queued}}<b class="as-n busy" title="Queued or running">{{.Queued}}</b>{{end}}</a>
+  </nav>
+  <nav class="as-nav">
+    <p class="as-h">Learners</p>
+    <a href="/admin/users" {{if hasPrefix $p "/admin/users"}}aria-current="page"{{end}}>{{icon "users" 18}}<span>Learners</span></a>
+    <a href="/admin/reports" {{if hasPrefix $p "/admin/reports"}}aria-current="page"{{end}}>{{icon "flag" 18}}<span>Reports</span>{{if .Reports}}<b class="as-n bad" title="Open reports">{{.Reports}}</b>{{end}}</a>
+    <a href="/admin/certs" {{if hasPrefix $p "/admin/certs"}}aria-current="page"{{end}}>{{icon "shield" 18}}<span>Certificates</span>{{if .Certs}}<b class="as-n busy" title="Waiting for you">{{.Certs}}</b>{{end}}</a>
+    <a href="/admin/social" {{if hasPrefix $p "/admin/social"}}aria-current="page"{{end}}>{{icon "activity" 18}}<span>Social</span>{{if .Flags}}<b class="as-n" title="Open flags">{{.Flags}}</b>{{end}}</a>
+  </nav>
+  <button type="button" class="as-fold" data-side-toggle="admin" aria-label="Fold menu" title="Fold menu">{{icon "chevrons-left" 16}}<span>Fold menu</span></button>
+</aside>
+{{end}}
 <main id="main" class="adm">
   <div id="live" class="livecard" hidden aria-live="polite"></div>
   {{template "main" .}}
 </main>
+</div>
 <script type="module" src="{{call .Assets "admin.js"}}"></script>
 {{block "scripts" .}}{{end}}
 </body>

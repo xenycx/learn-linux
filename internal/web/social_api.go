@@ -75,6 +75,7 @@ type resultView struct {
 	Streak    *social.View      `json:"streak,omitempty"`
 	Awards    []awardView       `json:"awards,omitempty"`
 	Cert      string            `json:"cert,omitempty"`
+	Coins     int               `json:"coins,omitempty"`
 	Summary   *daySummary       `json:"summary,omitempty"`
 	Strings   map[string]string `json:"t,omitempty"`
 }
@@ -156,11 +157,14 @@ func (s *Server) writeResult(w http.ResponseWriter, r *http.Request, lang string
 	}
 	v := resultView{OK: true, Summary: sum}
 	if res != nil {
-		v.Points, v.Kept, v.Milestone, v.Froze, v.Repaired, v.Streak, v.Cert = res.Points, res.Kept, res.Milestone, res.Froze, res.Repaired, res.Streak, res.Cert
+		v.Points, v.Kept, v.Milestone, v.Froze, v.Repaired, v.Streak, v.Cert, v.Coins = res.Points, res.Kept, res.Milestone, res.Froze, res.Repaired, res.Streak, res.Cert, res.Coins
 		v.Awards = s.awardViews(r.Context(), lang, res.Awards)
 	}
-	if v.Kept || len(v.Awards) > 0 || v.Cert != "" || sum != nil {
+	if v.Kept || len(v.Awards) > 0 || v.Cert != "" || sum != nil || v.Coins > 0 {
 		v.Strings = map[string]string{}
+		if v.Coins > 0 {
+			v.Strings["coins"] = i18n.T(lang, "coinsEarned", v.Coins)
+		}
 		if v.Streak != nil {
 			v.Strings["streakKept"] = i18n.T(lang, "streakKept", v.Streak.Current)
 		}
@@ -697,6 +701,8 @@ func (s *Server) barOf(ctx context.Context, userID string) *barInfo {
 	b.Streak, b.Done, b.Freezes = v.Current, v.DoneToday, v.Freezes
 	b.RiskToday = v.Current > 0 && !v.DoneToday && now.In(social.Loc(tz)).Hour() >= 18
 	b.Unread = social.Unread(ctx, s.DB, userID)
+	wl := social.LoadWallet(ctx, s.DB, userID)
+	b.Coins, b.Term = wl.Balance, wl.Term
 	return b
 }
 

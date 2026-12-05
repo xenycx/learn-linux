@@ -2,8 +2,16 @@
   {{if $d.Review}}<a href="/{{.Lang}}/me">{{.T "profile"}}</a><span class="sep">/</span><span>{{.T "reviewWorkbook"}}</span>
   {{else}}<a class="course-crumb" href="/{{.Lang}}/c/{{$d.Course.Slug}}">{{$d.CourseTitle}}</a>
   <span class="sep">/</span>
-  <span class="num">{{.T "dayOf" $d.Day.Day (len $d.Nav)}}</span>{{end}}
-</nav>{{end}}
+  <button type="button" class="crumb-btn num" popovertarget="outline-pop" aria-label="{{.T "courseOutline"}}">{{.T "dayOf" $d.Day.Day (len $d.Nav)}} {{icon "chevron-down" 14}}</button>{{end}}
+</nav>
+{{if not $d.Review}}<div popover id="outline-pop" class="bar-pop outline-pop">
+  <div class="op-head"><b>{{$d.CourseTitle}}</b><a href="/{{.Lang}}/c/{{$d.Course.Slug}}">{{.T "courseOutlineAll"}}</a></div>
+  <ol class="op-list">
+    {{range $d.Nav}}<li>{{if eq .Unlock "published"}}<a href="{{.Href}}" class="{{if eq .N $d.Day.Day}}here{{end}}{{if .Done}} done{{end}}" {{if eq .N $d.Day.Day}}aria-current="page"{{end}}>
+      <span class="op-n num">{{if .Done}}{{icon "check" 13}}{{else}}{{.N}}{{end}}</span><span>{{.Title}}</span></a>
+    {{else}}<span class="op-soon"><span class="op-n num">{{.N}}</span><span>{{.Title}}</span><small>{{$.T "soon"}}</small></span>{{end}}</li>{{end}}
+  </ol>
+</div>{{end}}{{end}}
 
 {{define "main"}}{{$d := .Data}}{{$lang := .Lang}}{{$p := .}}
 <div class="day-grid">

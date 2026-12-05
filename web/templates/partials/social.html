@@ -68,11 +68,12 @@
     {{range $i, $d := $k.Last14}}<i class="{{if $d}}on{{end}}{{if eq $i 13}} today{{end}}"></i>{{end}}
   </div>
   <div class="sp-side">
-    <span class="ice" title="{{.T "freezesTitle"}}">{{range seq 2}}<i class="{{if lt . $k.Freezes}}have{{end}}"></i>{{end}} <span>{{.T "freezes" $k.Freezes}}</span></span>
+    <span class="ice" title="{{.T "freezesTitle"}}">{{range seq 3}}<i class="{{if lt . $k.Freezes}}have{{end}}"></i>{{end}} <span>{{.T "freezes" $k.Freezes}}</span></span>
     <span class="dim small">{{if $k.DoneToday}}{{.T "streakDoneToday"}}{{else if $k.Current}}{{.T "streakKeep" $k.Current}}{{else}}{{.T "streakStart"}}{{end}}</span>
     {{if eq $k.GoalKind "weekly"}}<span class="dim small">{{.T "weekProgress" $k.ThisWeek $k.WeeklyTarget}}</span>{{end}}
   </div>
-  {{if $k.RepairOpen}}<div class="repair">{{icon "retry" 16}} <span>{{.T "repairOffer" $k.RepairLen}}</span></div>{{end}}
+  {{if $k.RepairOpen}}<div class="repair">{{icon "retry" 16}} <span>{{.T "repairOffer" $k.RepairLen}}</span>{{if $v.Own}} <a href="/{{.Lang}}/shop">{{.T "repairBuy"}}</a>{{end}}</div>{{end}}
+  {{if and $v.Own (lt $k.Freezes 3)}}<a class="sp-shop" href="/{{.Lang}}/shop">{{icon "snow" 14}} {{.T "freezeGet"}} {{icon "arrow-right" 14}}</a>{{end}}
 </section>
 {{end}}
 
@@ -203,12 +204,22 @@
 </li>
 {{end}}
 
-{{define "me-tabs"}}{{$t := .Path}}
-<nav class="me-tabs" aria-label="{{.T "profile"}}">
-  <a href="/{{.Lang}}/me" {{if eq $t "/me"}}aria-current="page"{{end}}>{{.T "tabOverview"}}</a>
-  <a href="/{{.Lang}}/me/activity" {{if eq $t "/me/activity"}}aria-current="page"{{end}}>{{.T "tabActivity"}}</a>
-  <a href="/{{.Lang}}/badges" {{if eq $t "/badges"}}aria-current="page"{{end}}>{{.T "badgesTitle"}}</a>
-  <a href="/{{.Lang}}/feed" {{if eq $t "/feed"}}aria-current="page"{{end}}>{{.T "feedTitle"}}</a>
-  <a href="/{{.Lang}}/me/settings" {{if eq $t "/me/settings"}}aria-current="page"{{end}}>{{.T "settings"}}</a>
-</nav>
+{{define "me-side"}}{{$t := .Path}}{{$l := .Lang}}
+<aside class="me-side" aria-label="{{.T "profile"}}">
+  <nav class="ms-nav">
+    <a href="/{{$l}}/me" {{if eq $t "/me"}}aria-current="page"{{end}}>{{icon "home" 18}}<span>{{.T "tabOverview"}}</span></a>
+    <a href="/{{$l}}/me/activity" {{if eq $t "/me/activity"}}aria-current="page"{{end}}>{{icon "activity" 18}}<span>{{.T "tabActivity"}}</span></a>
+    <a href="/{{$l}}/badges" {{if eq $t "/badges"}}aria-current="page"{{end}}>{{icon "spark" 18}}<span>{{.T "badgesTitle"}}</span></a>
+    <a href="/{{$l}}/feed" {{if eq $t "/feed"}}aria-current="page"{{end}}>{{icon "list" 18}}<span>{{.T "feedTitle"}}</span></a>
+    <a href="/{{$l}}/notifications" {{if eq $t "/notifications"}}aria-current="page"{{end}}>{{icon "bell" 18}}<span>{{.T "notesTitle"}}</span>{{with .Bar}}{{if .Unread}}<b class="ms-n num">{{.Unread}}</b>{{end}}{{end}}</a>
+    <a href="/{{$l}}/shop" {{if eq $t "/shop"}}aria-current="page"{{end}}>{{icon "bag" 18}}<span>{{.T "shopTitle"}}</span>{{with .Bar}}<b class="ms-n coin num">{{.Coins}}</b>{{end}}</a>
+    <a href="/{{$l}}/me/settings" {{if eq $t "/me/settings"}}aria-current="page"{{end}}>{{icon "gear" 18}}<span>{{.T "settings"}}</span></a>
+  </nav>
+  <nav class="ms-nav ms-more" aria-label="{{.T "community"}}">
+    <p class="ms-h">{{.T "community"}}</p>
+    <a href="/{{$l}}/people" {{if eq $t "/people"}}aria-current="page"{{end}}>{{icon "users" 18}}<span>{{.T "peopleTitle"}}</span></a>
+    <a href="/{{$l}}/boards" {{if eq $t "/boards"}}aria-current="page"{{end}}>{{icon "trophy" 18}}<span>{{.T "boardsTitle"}}</span></a>
+  </nav>
+  <button type="button" class="ms-fold" data-side-toggle="me" aria-label="{{.T "sideFold"}}" title="{{.T "sideFold"}}">{{icon "chevrons-left" 16}}<span>{{.T "sideFold"}}</span></button>
+</aside>
 {{end}}

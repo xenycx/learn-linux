@@ -1,6 +1,5 @@
 {{define "main"}}{{$v := .Data}}{{$p := .}}
-<div class="page-wide prof">
-  {{template "me-tabs" .}}
+<div class="me-shell">{{template "me-side" .}}<div class="page-wide prof">
   <header class="sec-head page-h"><h1>{{.T "tabActivity"}}</h1>
     <nav class="chips" aria-label="{{.T "filter"}}">
       <a href="/{{.Lang}}/me/activity" {{if eq $v.GoalName ""}}aria-current="true"{{end}}>{{.T "fAll"}}</a>
@@ -11,5 +10,5 @@
   </header>
   {{template "feed-list" (dict "P" $p "Days" $v.Feed "Who" false)}}
   {{if $v.MoreFeed}}<p class="more"><a class="btn small plain" href="/{{.Lang}}/me/activity?before={{$v.MoreFeed}}{{with $v.GoalName}}&kind={{.}}{{end}}">{{.T "older"}} {{icon "arrow-right" 14}}</a></p>{{end}}
-</div>
+</div></div>
 {{end}}

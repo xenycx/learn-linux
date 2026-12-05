@@ -115,6 +115,7 @@ func (s *Server) adminUser(w http.ResponseWriter, r *http.Request) {
 		rows.Close()
 	}
 	d["Badges"] = badges
+	d["Wallet"] = social.LoadWallet(ctx, s.DB, p.ID)
 	rows, _ := social.Rows(ctx, s.DB, social.Query{Users: []string{p.ID}, Kinds: append(social.ShownKinds, social.ExerciseFailed), Limit: 120})
 	d["Feed"] = s.feedDays(ctx, "en", rows, map[string]social.Person{p.ID: p.Person}, "", social.TodayOf(p.TZ))
 	s.render(w, r, 200, "admin/user", Page{Lang: "en", Title: displayName(p.Person) + " · admin", Data: d})
@@ -144,6 +145,18 @@ func (s *Server) adminUserAction(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, r, err)
 			return
 		}
+	case "coins":
+		n, err := strconv.Atoi(strings.TrimSpace(r.FormValue("n")))
+		if err != nil || n == 0 || n < -100000 || n > 100000 {
+			http.Redirect(w, r, "/admin/users/"+id, http.StatusSeeOther)
+			return
+		}
+		if err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error { return social.Grant(ctx, tx, id, n) }); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		http.Redirect(w, r, "/admin/users/"+id+"?done=coins", http.StatusSeeOther)
+		return
 	case "reset-streak":
 		q, args = `update streaks set current = 0, last_day = null, broken_len = 0, broken_day = null where user_id = $1`, []any{id}
 	case "clear-flags":

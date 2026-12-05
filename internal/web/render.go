@@ -33,8 +33,15 @@ type Page struct {
 	Assets  func(string) string
 	Fonts   []string
 	DevMode bool
-	Bar     *barInfo // streak chip and bell, signed in only
-	Meta    *ogMeta  // share preview tags
+	Bar     *barInfo  // streak chip and bell, signed in only
+	Meta    *ogMeta   // share preview tags
+	ANav    *adminNav // admin sidebar counts, admin pages only
+}
+
+// adminNav is what the admin sidebar counts.
+type adminNav struct {
+	Path                                  string
+	Reports, Certs, Flags, Review, Queued int
 }
 
 type barInfo struct {
@@ -44,6 +51,9 @@ type barInfo struct {
 	Handle    string
 	Freezes   int
 	RiskToday bool // evening, streak alive, nothing done today
+	Coins     int
+	Term      string // lab terminal theme ("" is the default)
+	Admin     bool
 }
 
 type ogMeta struct {
@@ -85,7 +95,8 @@ func funcs() template.FuncMap {
 			}
 			return a * 100 / b
 		},
-		"lower": strings.ToLower,
+		"lower":     strings.ToLower,
+		"hasPrefix": strings.HasPrefix,
 		"money": func(f float64) string {
 			if f >= 10 {
 				return fmt.Sprintf("$%.2f", f)
@@ -131,18 +142,18 @@ func funcs() template.FuncMap {
 			}
 			return m
 		},
-		"ava":    avatar,
-		"dname":  displayName,
-		"sdate":  shortDate,
-		"ymd":    func(t time.Time) string { return t.Format("2006-01-02") },
-		"ym":     func(t time.Time) string { return t.Format("2006-01") },
-		"pickm":  pickMap,
-		"cellx":  func(x int) int { return x*14 + 30 },
-		"celly":  func(y int) int { return y*14 + 18 },
-		"heatw":  func(w int) int { return w*14 + 34 },
-		"hour":   func(h int) string { return fmt.Sprintf("%02d:00", h) },
-		"lvl":    func(l any) string { return fmt.Sprint(l) },
-		"mul":    func(a, b int) int { return a * b },
+		"ava":   avatar,
+		"dname": displayName,
+		"sdate": shortDate,
+		"ymd":   func(t time.Time) string { return t.Format("2006-01-02") },
+		"ym":    func(t time.Time) string { return t.Format("2006-01") },
+		"pickm": pickMap,
+		"cellx": func(x int) int { return x*14 + 30 },
+		"celly": func(y int) int { return y*14 + 18 },
+		"heatw": func(w int) int { return w*14 + 34 },
+		"hour":  func(h int) string { return fmt.Sprintf("%02d:00", h) },
+		"lvl":   func(l any) string { return fmt.Sprint(l) },
+		"mul":   func(a, b int) int { return a * b },
 		"mem": func(name, lang string, unmet bool) map[string]any {
 			return map[string]any{"Name": name, "Lang": lang, "Unmet": unmet}
 		},
@@ -200,6 +211,9 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 	p.User = UserOf(r)
 	if p.User != nil {
 		p.Bar = s.barOf(r.Context(), p.User.ID)
+		if p.Bar != nil {
+			p.Bar.Admin = p.User.IsAdmin()
+		}
 	}
 	p.Assets = s.Assets.URL
 	p.Fonts = s.Assets.Fonts()
@@ -215,6 +229,13 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 	root := "base"
 	if strings.HasPrefix(name, "admin/") {
 		root = "abase"
+		n := &adminNav{Path: r.URL.Path}
+		_ = s.DB.QueryRow(r.Context(), `select (select count(*)::int from reports where status = 'open'),
+			(select count(*)::int from certificates where status = 'pending'),
+			(select count(*)::int from flags where status = 'open'),
+			(select count(*)::int from course_days where status in ('needs_review','failed')),
+			(select count(*)::int from jobs where status in ('queued','running'))`).Scan(&n.Reports, &n.Certs, &n.Flags, &n.Review, &n.Queued)
+		p.ANav = n
 	}
 	if err := t.ExecuteTemplate(&buf, root, p); err != nil {
 		log.Printf("render %s: %v", name, err)

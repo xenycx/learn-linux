@@ -10,9 +10,12 @@ export type Result = {
 	streak?: { Current: number; DoneToday: boolean; Freezes: number };
 	awards?: Award[];
 	cert?: string;
+	coins?: number;
 	summary?: { exercises: number; passed: number; firstTry: number; hints: number; week: number };
 	t?: Record<string, string>;
 };
+
+import { coinsNow, setCoins } from './ui';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const lang = document.documentElement.lang || 'ka';
@@ -70,6 +73,10 @@ export function celebrate(r: Result | null | undefined) {
 			chip.classList.remove('risk');
 			if (r.kept && !reduced) chip.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 420 });
 		}
+	}
+	if (r.coins) {
+		setCoins(coinsNow() + r.coins, r.coins);
+		if (r.coins >= 10 && t.coins) toast(`<span class="tk coin-ico" aria-hidden="true"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 9.5l3 2.5-3 2.5M13 15h3"/></svg></span><span>${esc(t.coins)}</span>`, { kind: 'coin', ms: 3600 });
 	}
 	if (r.kept && t.streakKept) toast(`<span class="streak-mark">&gt;&gt;</span> <span>${esc(t.milestone ?? t.streakKept)}</span>`, { kind: 'streak', ms: t.milestone ? 6000 : 3200 });
 	if (r.repaired && t.repaired) toast(`<span class="streak-mark">^Q</span> <span>${esc(t.repaired)}</span>`, { kind: 'streak' });

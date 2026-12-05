@@ -236,9 +236,6 @@
 .aform label small, .dlg label small { display: inline; font-size: 11px; color: var(--faint); margin-left: 6px; }
 
 /* social admin */
-.anav { display: flex; gap: 0.2rem; margin-right: 0.6rem; }
-.anav a { padding: 0.3rem 0.6rem; border-radius: 6px; color: var(--quiet); text-decoration: none; font-size: 0.88rem; }
-.anav a:hover { background: var(--raised); color: var(--text); }
 .asearch { display: flex; gap: 0.5rem; }
 .asearch input { padding: 0.4rem 0.6rem; border: 1px solid var(--rule-2); border-radius: 6px; background: var(--sunk); color: var(--text); font: inherit; min-width: 240px; }
 .alist { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; }
@@ -246,4 +243,92 @@
 .badge-form label { display: grid; gap: 0.3rem; font-size: 0.85rem; color: var(--quiet); }
 .spend.big { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .spend dd small { font-size: 0.7em; color: var(--faint); }
-@media (max-width: 900px) { .anav { display: none; } }
+
+
+/* ---------- admin shell: sidebar that folds to a rail ---------- */
+.admin-shell { --side: 216px; display: grid; grid-template-columns: var(--side) minmax(0, 1fr); transition: grid-template-columns 0.35s var(--ease); }
+:root[data-side-admin='min'] .admin-shell { --side: 64px; }
+.admin-shell > .adm { width: 100%; }
+.aside {
+	position: sticky;
+	top: var(--bar);
+	align-self: start;
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	height: calc(100dvh - var(--bar));
+	padding: 20px 10px 12px;
+	border-right: 1px solid var(--rule);
+	background: var(--ground);
+	overflow: hidden auto;
+	scrollbar-width: none;
+}
+.as-nav { display: grid; gap: 2px; }
+.as-h { margin: 0 0 4px; padding: 0 10px; font-size: 12px; font-weight: 600; color: var(--faint); white-space: nowrap; }
+.as-nav a, .as-fold {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 11px;
+	min-height: 38px;
+	padding: 0 10px;
+	border: 0;
+	border-radius: 7px;
+	background: none;
+	color: var(--quiet);
+	font: inherit;
+	font-size: 14px;
+	text-decoration: none;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background 0.15s, color 0.15s;
+}
+.as-nav a > span, .as-fold > span { overflow: hidden; text-overflow: ellipsis; }
+.as-nav .icon, .as-fold .icon { flex: none; }
+.as-nav a:hover, .as-fold:hover { background: var(--raised); color: var(--text); }
+.as-nav a[aria-current] { background: var(--raised-2); color: var(--text); }
+.as-nav a[aria-current] .icon { color: var(--accent); }
+.as-nav a[aria-current]::before { content: ''; position: absolute; left: -10px; top: 9px; bottom: 9px; width: 2px; border-radius: 2px; background: var(--accent); }
+.as-n { margin-left: auto; min-width: 22px; padding: 3px 6px; border-radius: 999px; background: var(--raised-2); color: var(--quiet); font: 700 11px/1 var(--mono); text-align: center; }
+.as-n.bad { background: color-mix(in oklab, var(--bad) 18%, transparent); color: var(--bad); }
+.as-n.busy { background: color-mix(in oklab, var(--accent) 16%, transparent); color: var(--accent); }
+.as-fold { margin-top: auto; color: var(--faint); font-size: 13px; }
+.as-fold .icon { transition: rotate 0.35s var(--ease); }
+:root[data-side-admin='min'] .as-fold .icon { rotate: 180deg; }
+:root[data-side-admin='min'] .as-nav a > span, :root[data-side-admin='min'] .as-fold > span, :root[data-side-admin='min'] .as-h { display: none; }
+:root[data-side-admin='min'] .as-nav a, :root[data-side-admin='min'] .as-fold { justify-content: center; padding: 0; }
+:root[data-side-admin='min'] .as-n { position: absolute; top: 1px; right: 1px; min-width: 0; padding: 2px 4px; font-size: 10px; }
+:root[data-side-admin='min'] .as-nav a[aria-current]::before { left: -10px; }
+@media (max-width: 900px) {
+	.admin-shell { display: block; }
+	.aside { position: sticky; z-index: 20; flex-direction: row; gap: 0; height: auto; padding: 0 12px; border-right: 0; border-bottom: 1px solid var(--rule); overflow-x: auto; }
+	.as-nav { display: flex; }
+	.as-h, .as-fold { display: none; }
+	.as-nav a { border-radius: 0; min-height: 44px; }
+	.as-nav a[aria-current]::before { left: 8px; right: 8px; top: auto; bottom: 0; width: auto; height: 2px; }
+	:root[data-side-admin='min'] .as-nav a > span { display: inline; }
+	:root[data-side-admin='min'] .as-nav a { padding: 0 10px; }
+}
+
+/* ---------- foldable panels ---------- */
+.fold-btn {
+	display: inline-grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	margin-left: -4px;
+	padding: 0;
+	border: 0;
+	border-radius: 5px;
+	background: none;
+	color: var(--faint);
+	cursor: pointer;
+}
+.fold-btn:hover { background: var(--raised-2); color: var(--text); }
+.fold-btn .icon { transition: rotate 0.25s var(--ease); }
+.panel.folded .fold-btn .icon { rotate: -90deg; }
+.panel.folded { gap: 0; padding-block: 12px; }
+.panel.folded > :not(:first-child) { display: none; }
+.panel.folded > .phead > :not(h2) { display: none; }
+form.grant input { width: 110px; font: 600 14px/1 var(--mono); }
+@media (prefers-reduced-motion: reduce) { .admin-shell, .as-fold .icon, .fold-btn .icon { transition: none; } }

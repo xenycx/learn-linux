@@ -1,5 +1,5 @@
 {{define "main"}}{{$v := .Data}}{{$p := .}}
-<div class="page-wide prof">
+{{if .User}}<div class="me-shell">{{template "me-side" .}}{{end}}<div class="page-wide prof">
   <header class="sec-head page-h"><h1>{{.T "boardsTitle"}}</h1>
     <nav class="chips" aria-label="{{.T "boardsTitle"}}">
       <a href="?tab=week" {{if eq $v.Tab "week"}}aria-current="true"{{end}}>{{.T "boardWeek"}}</a>
@@ -21,5 +21,5 @@
     </ol>
     {{with $v.Mine}}{{if gt .Rank 50}}<p class="board-me num">{{$p.T "yourRank" .Rank .Points}}</p>{{end}}{{end}}
   {{end}}
-</div>
+</div>{{if .User}}</div>{{end}}
 {{end}}

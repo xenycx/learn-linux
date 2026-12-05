@@ -1,6 +1,5 @@
 {{define "main"}}{{$v := .Data}}{{$p := .}}
-<div class="page-wide prof">
-  {{template "me-tabs" .}}
+<div class="me-shell">{{template "me-side" .}}<div class="page-wide prof">
   <div class="prof-grid">
     <div class="prof-main">
       <header class="page-h"><h1>{{.T "feedTitle"}}</h1></header>
@@ -15,6 +14,6 @@
       <section class="side-links"><a href="/{{.Lang}}/people">{{icon "users" 16}} {{.T "peopleTitle"}}</a><a href="/{{.Lang}}/boards">{{icon "trophy" 16}} {{.T "boardsTitle"}}</a></section>
     </aside>
   </div>
-</div>
+</div></div>
 {{end}}
 {{define "scripts"}}<script type="module" src="{{call .Assets "profile.js"}}"></script>{{end}}

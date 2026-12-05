@@ -58,6 +58,8 @@ func main() {
 		deps := ai.Deps{DB: pool, AI: ai.NewClient(pool, cfg), Lab: labc}
 		ai.Register(h.Jobs, deps)
 		h.AI = &deps
+		// Coins for work logged before coins existed (once, safe to repeat).
+		go social.CoinBackfillOnce(ctx, pool)
 		if os.Getenv("JOBS") != "0" {
 			go h.Jobs.Run(ctx)
 			go func() {

@@ -21,6 +21,7 @@ type Person struct {
 	Avatar     string
 	AvatarKind string // oauth or crew
 	Fav        string // favourite command
+	Frame      string // a bought profile frame item id, or ""
 }
 
 // Profile is the full profile row.
@@ -39,11 +40,12 @@ type Profile struct {
 	Settings Settings
 }
 
-const personCols = `u.id, coalesce(u.handle, ''), u.name, coalesce(u.avatar, ''), u.avatar_kind, coalesce(u.fav_command, '')`
+const personCols = `u.id, coalesce(u.handle, ''), u.name, coalesce(u.avatar, ''), u.avatar_kind, coalesce(u.fav_command, ''),
+	coalesce((select w.frame from wallets w where w.user_id = u.id), '')`
 
 func scanPerson(r interface{ Scan(...any) error }) (Person, error) {
 	var p Person
-	err := r.Scan(&p.ID, &p.Handle, &p.Name, &p.Avatar, &p.AvatarKind, &p.Fav)
+	err := r.Scan(&p.ID, &p.Handle, &p.Name, &p.Avatar, &p.AvatarKind, &p.Fav, &p.Frame)
 	return p, err
 }
 
@@ -66,7 +68,7 @@ func loadProfile(ctx context.Context, q db.Q, where string, arg any) (*Profile, 
 	var gh bool
 	err := q.QueryRow(ctx, `select `+personCols+`, u.email, coalesce(u.username, ''), coalesce(u.bio, ''), coalesce(u.location, ''), coalesce(u.goal, ''),
 		u.tz, u.created_at, u.handle_changed_at, u.social_banned, exists(select 1 from oauth_accounts o where o.user_id = u.id and o.provider = 'github')
-		from users u where `+where, arg).Scan(&p.ID, &p.Handle, &p.Name, &p.Avatar, &p.AvatarKind, &p.Fav, &p.Email, &p.Username, &p.Bio, &p.Location, &p.Goal,
+		from users u where `+where, arg).Scan(&p.ID, &p.Handle, &p.Name, &p.Avatar, &p.AvatarKind, &p.Fav, &p.Frame, &p.Email, &p.Username, &p.Bio, &p.Location, &p.Goal,
 		&p.TZ, &p.Joined, &p.HandleAt, &p.Banned, &gh)
 	if err != nil {
 		return nil, err

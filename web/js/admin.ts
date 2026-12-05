@@ -1,6 +1,12 @@
 // Admin: live job card (polls every 2 s while something runs), and
 // buttons that show their own pending state after a click.
 
+import { wireConfirms, wireFolds, wireSidebars } from './ui';
+
+wireConfirms();
+wireSidebars();
+wireFolds();
+
 type Progress = { step: string; current: number; total: number; label: string; at: number };
 type Live = {
 	job: { id: number; type: string; courseId?: number; dayId?: number; progress: Progress | null; log: string[]; since: number } | null;

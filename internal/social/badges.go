@@ -415,7 +415,7 @@ func Evaluate(ctx context.Context, q db.Q, userID string, ev Event, eventID int6
 		}
 		// The feed shows silver and up, and every single badge.
 		pub := !silent && PublicFlag(set, banned) && (!b.Tiered() || t >= 2)
-		eid, err := insertActivity(ctx, q, userID, Event{Kind: BadgeEarned, At: at, Ref: b.ID, Data: map[string]any{"tier": t}}, DayOf(at, Loc(tz)), pub)
+		eid, _, err := insertActivity(ctx, q, userID, Event{Kind: BadgeEarned, At: at, Ref: b.ID, Data: map[string]any{"tier": t}}, DayOf(at, Loc(tz)), pub)
 		if err != nil {
 			return nil, err
 		}
@@ -453,7 +453,7 @@ func checkPerfectDay(ctx context.Context, q db.Q, userID string, dayID int, at t
 	if clean >= f.Exercises && (full > 0 || !f.HasQuiz) {
 		var tz string
 		_ = q.QueryRow(ctx, `select tz from users where id = $1`, userID).Scan(&tz)
-		_, err = insertActivity(ctx, q, userID, Event{Kind: "perfect_day", At: at, DayID: dayID, CourseID: f.CourseID}, DayOf(at, Loc(tz)), false)
+		_, _, err = insertActivity(ctx, q, userID, Event{Kind: "perfect_day", At: at, DayID: dayID, CourseID: f.CourseID}, DayOf(at, Loc(tz)), false)
 	}
 	return err
 }

@@ -1,5 +1,5 @@
 {{define "main"}}{{$v := .Data}}{{$p := .}}
-<div class="page-wide prof">
+{{if .User}}<div class="me-shell">{{template "me-side" .}}{{end}}<div class="page-wide prof">
   <header class="page-h"><h1>{{.T "peopleTitle"}}</h1></header>
   <form class="search" role="search" method="get">
     <label class="sr" for="pq">{{.T "searchPeople"}}</label>
@@ -16,6 +16,6 @@
     {{if not (or $v.OnPath $v.People)}}<p class="dim">{{.T "noPeopleYet"}}</p>{{end}}
   {{end}}
   <p class="dim small">{{.T "peopleNote"}}</p>
-</div>
+</div>{{if .User}}</div>{{end}}
 {{end}}
 {{define "scripts"}}<script type="module" src="{{call .Assets "profile.js"}}"></script>{{end}}

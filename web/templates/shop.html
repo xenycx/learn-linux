@@ -1,0 +1,129 @@
+{{define "main"}}{{$v := .Data}}{{$p := .}}{{$l := .Lang}}{{$w := $v.Wallet}}
+{{if $v.SignedIn}}<div class="me-shell">{{template "me-side" .}}{{end}}
+<div class="page-wide prof shop" data-shop data-lang="{{$l}}" data-balance="{{$w.Balance}}"
+  data-t-ask="{{.T "shopAsk"}}" data-t-left="{{.T "shopLeft"}}" data-t-buy="{{.T "shopBuyYes"}}" data-t-poor="{{.T "shopErrPoor"}}">
+  <header class="shop-head">
+    <div>
+      <h1>{{.T "shopTitle"}}</h1>
+      <p class="lead">{{.T "shopLead"}}</p>
+    </div>
+    {{if $v.SignedIn}}
+    <div class="purse" aria-label="{{.T "coinsLabel" $w.Balance}}">
+      <span class="purse-coin" aria-hidden="true">{{icon "coin" 34}}</span>
+      <b class="num" data-coins>{{$w.Balance}}</b>
+      <span class="purse-meta">{{if $v.Today}}<span class="up num">+{{$v.Today}} {{.T "coinToday"}}</span>{{end}}<span class="dim num">{{.T "coinEarnedAll" $w.Earned}}</span></span>
+    </div>
+    {{else}}
+    <a class="btn go" href="/{{$l}}/login?next=/{{$l}}/shop">{{.T "shopSignIn"}}</a>
+    {{end}}
+  </header>
+
+  <div class="shop-grid">
+  <div class="shop-main">
+    <section aria-labelledby="sh-streak">
+      <div class="sec-head"><h2 id="sh-streak">{{icon "snow" 20}} {{.T "shopStreak"}}</h2>
+        {{if $v.SignedIn}}<span class="dim small num">{{.T "streakNow" $v.Streak.Current}}</span>{{end}}</div>
+
+      {{with $v.Offer}}{{if .RescueDays}}
+      <article class="offer hot">
+        <div class="offer-ico">{{icon "alert" 22}}</div>
+        <div class="offer-txt">
+          <h3>{{$p.T "rescueTitle" .RescueLen}}</h3>
+          <p>{{$p.T "rescueText" .RescueDays}}</p>
+        </div>
+        <button type="button" class="btn go" data-buy="rescue" data-price="{{.RescuePrice}}" data-name="{{$p.T "item.rescue"}}">{{icon "coin" 15}} <span class="num">{{.RescuePrice}}</span></button>
+      </article>
+      {{end}}{{if .RepairOpen}}
+      <article class="offer hot">
+        <div class="offer-ico">{{icon "retry" 22}}</div>
+        <div class="offer-txt">
+          <h3>{{$p.T "repairTitle" .RepairLen}}</h3>
+          <p>{{$p.T "repairText"}}</p>
+        </div>
+        <button type="button" class="btn go" data-buy="repair" data-price="{{$v.PriceRepair}}" data-name="{{$p.T "item.repair"}}">{{icon "coin" 15}} <span class="num">{{$v.PriceRepair}}</span></button>
+      </article>
+      {{end}}{{end}}
+
+      {{with $v.Freeze}}
+      <article class="offer">
+        <div class="offer-ico freeze">{{icon "snow" 22}}</div>
+        <div class="offer-txt">
+          <h3>{{.Name}}</h3>
+          <p>{{.Text}}</p>
+          {{if $v.SignedIn}}<p class="freeze-slots" aria-label="{{$p.T "freezesHave" $v.Offer.Freezes}}">{{range $i := seq $v.FreezeCap}}<span class="slot{{if lt $i $v.Offer.Freezes}} on{{end}}">{{icon "snow" 14}}</span>{{end}}
+            <span class="dim small">{{$p.T "freezesHave" $v.Offer.Freezes}}</span></p>{{end}}
+        </div>
+        {{if not $v.SignedIn}}<span class="price num">{{icon "coin" 15}} {{.Price}}</span>
+        {{else if ge $v.Offer.Freezes $v.FreezeCap}}<span class="btn" aria-disabled="true">{{$p.T "freezesFull"}}</span>
+        {{else}}<button type="button" class="btn" data-buy="freeze" data-price="{{.Price}}" data-name="{{.Name}}">{{icon "coin" 15}} <span class="num">{{.Price}}</span></button>{{end}}
+      </article>
+      {{end}}
+    </section>
+
+    <section aria-labelledby="sh-term">
+      <div class="sec-head"><h2 id="sh-term">{{icon "terminal" 20}} {{.T "shopTerm"}}</h2></div>
+      <p class="dim small sec-lead">{{.T "item.term.d"}}</p>
+      <div class="looks terms">
+        <article class="look term-look{{if eq $w.Term ""}} on{{end}}" data-term-look="">
+          <div class="mini-term t-default" aria-hidden="true"><p><b>[{{if $v.Handle}}{{$v.Handle}}{{else}}you{{end}}@rocky9 ~]$</b> ls</p><p><i>notes</i>  todo.txt</p><p><b>[{{if $v.Handle}}{{$v.Handle}}{{else}}you{{end}}@rocky9 ~]$</b> <u></u></p></div>
+          <div class="look-foot"><span>{{.T "item.term-default"}}</span>
+            {{if $v.SignedIn}}{{if eq $w.Term ""}}<span class="wearing">{{icon "check" 14}} {{.T "shopWearing"}}</span>{{else}}<button type="button" class="btn small" data-wear="term-">{{.T "shopWear"}}</button>{{end}}{{else}}<span class="dim small">{{.T "shopFree"}}</span>{{end}}</div>
+        </article>
+        {{range $v.Terms}}
+        <article class="look term-look{{if .On}} on{{end}}">
+          <div class="mini-term t-{{slice .ID 5}}" aria-hidden="true"><p><b>[{{if $v.Handle}}{{$v.Handle}}{{else}}you{{end}}@rocky9 ~]$</b> ls</p><p><i>notes</i>  todo.txt</p><p><b>[{{if $v.Handle}}{{$v.Handle}}{{else}}you{{end}}@rocky9 ~]$</b> <u></u></p></div>
+          <div class="look-foot"><span>{{.Name}}</span>{{template "look-btn" (dict "P" $p "I" . "V" $v)}}</div>
+        </article>
+        {{end}}
+      </div>
+    </section>
+
+    <section aria-labelledby="sh-frame">
+      <div class="sec-head"><h2 id="sh-frame">{{icon "ring" 20}} {{.T "shopFrame"}}</h2></div>
+      <p class="dim small sec-lead">{{.T "item.frame.d"}}</p>
+      <div class="looks frames">
+        <article class="look frame-look{{if eq $w.Frame ""}} on{{end}}">
+          <div class="frame-pv">{{template "shop-ava" $v}}</div>
+          <div class="look-foot"><span>{{.T "item.frame-none"}}</span>
+            {{if $v.SignedIn}}{{if eq $w.Frame ""}}<span class="wearing">{{icon "check" 14}}</span>{{else}}<button type="button" class="btn small" data-wear="frame-">{{.T "shopWear"}}</button>{{end}}{{end}}</div>
+        </article>
+        {{range $v.Frames}}
+        <article class="look frame-look{{if .On}} on{{end}}" style="--frame:{{.Color}}">
+          <div class="frame-pv framed">{{template "shop-ava" $v}}</div>
+          <div class="look-foot"><span>{{.Name}}</span>{{template "look-btn" (dict "P" $p "I" . "V" $v)}}</div>
+        </article>
+        {{end}}
+      </div>
+    </section>
+  </div>
+
+  <aside class="shop-side">
+    <section class="earn" aria-labelledby="sh-earn">
+      <h2 id="sh-earn">{{.T "shopEarn"}}</h2>
+      <dl>{{range $v.Earn}}<div><dt>{{.Label}}</dt><dd class="num">{{icon "coin" 13}} {{.Coins}}</dd></div>{{end}}</dl>
+    </section>
+    {{if $v.SignedIn}}
+    <details class="fold" {{if $v.Ledger}}open{{end}}>
+      <summary><h2>{{.T "coinHistory"}}</h2>{{icon "chevron-down" 16}}</summary>
+      <ul class="ledger">
+        {{range $v.Ledger}}<li><b class="num {{if gt .Delta 0}}up{{else}}down{{end}}">{{if gt .Delta 0}}+{{end}}{{.Delta}}</b><span>{{.Label}}</span><time class="dim num">{{sdate $l .At}}</time></li>
+        {{else}}<li class="dim small">{{.T "coinNone"}}</li>{{end}}
+      </ul>
+    </details>
+    {{end}}
+  </aside>
+  </div>
+</div>
+{{if $v.SignedIn}}</div>{{end}}
+{{end}}
+
+{{define "look-btn"}}{{$p := .P}}{{$i := .I}}
+{{if not .V.SignedIn}}<span class="price num">{{icon "coin" 14}} {{$i.Price}}</span>
+{{else if $i.On}}<span class="wearing">{{icon "check" 14}} {{$p.T "shopWearing"}}</span>
+{{else if $i.Owned}}<button type="button" class="btn small" data-wear="{{$i.ID}}">{{$p.T "shopWear"}}</button>
+{{else}}<button type="button" class="btn small" data-buy="{{$i.ID}}" data-price="{{$i.Price}}" data-name="{{$i.Name}}">{{icon "coin" 14}} <span class="num">{{$i.Price}}</span></button>{{end}}
+{{end}}
+
+{{define "shop-ava"}}{{if .Avatar}}<img class="ava" src="{{.Avatar}}" alt="" width="56" height="56" referrerpolicy="no-referrer">{{else}}<span class="ava crew" style="width:56px;height:56px">{{face "bash" 56}}</span>{{end}}{{end}}
+
+{{define "scripts"}}<script type="module" src="{{call .Assets "shop.js"}}"></script>{{end}}

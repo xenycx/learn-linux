@@ -158,14 +158,19 @@ func goalName(lang, g string) string {
 // avatar is a person's picture: their OAuth image, or their favourite
 // command's face.
 func avatar(p social.Person, size int) template.HTML {
+	// A bought frame is a ring in a family colour.
+	cls, ring := "ava", ""
+	if c := social.FrameColor(p.Frame); c != "" {
+		cls, ring = "ava framed", ";--frame:"+c
+	}
 	if p.AvatarKind == "crew" && p.Fav != "" || p.Avatar == "" {
 		name := p.Fav
 		if name == "" {
 			name = "bash"
 		}
-		return template.HTML(fmt.Sprintf(`<span class="ava crew" style="width:%dpx;height:%dpx">%s</span>`, size, size, crew.Face(name, size)))
+		return template.HTML(fmt.Sprintf(`<span class="%s crew" style="width:%dpx;height:%dpx%s">%s</span>`, cls, size, size, ring, crew.Face(name, size)))
 	}
-	return template.HTML(fmt.Sprintf(`<img class="ava" src="%s" alt="" width="%d" height="%d" referrerpolicy="no-referrer" loading="lazy">`, template.HTMLEscapeString(p.Avatar), size, size))
+	return template.HTML(fmt.Sprintf(`<img class="%s" src="%s" alt="" width="%d" height="%d" style="%s" referrerpolicy="no-referrer" loading="lazy">`, cls, template.HTMLEscapeString(p.Avatar), size, size, strings.TrimPrefix(ring, ";")))
 }
 
 func displayName(p social.Person) string {

@@ -15,7 +15,7 @@
     <button class="btn small icon-only" popovertarget="m-course" aria-label="Course actions">{{template "dots"}}</button>
     <div popover id="m-course" class="menu">
       {{if $d.Days}}<form method="post" action="{{$base}}/generateNext"><button data-pending="Starting...">Write next day</button></form>{{end}}
-      <form method="post" action="{{$base}}/replan" onsubmit="return confirm('Plan this course again? Unwritten days are replaced.')"><button>Plan again</button></form>
+      <form method="post" action="{{$base}}/replan" data-confirm="Plan this course again?" data-confirm-body="Unwritten days are replaced. This spends AI money." data-confirm-yes="Plan again"><button>Plan again</button></form>
       <form method="post" action="{{$base}}/recheck"><button>Re-check days <small>no AI cost</small></button></form>
       <form method="post" action="{{$base}}/placement"><button data-pending="Starting...">{{if $d.Bank}}Write placement test again{{else}}Write placement test{{end}}</button></form>
       <form method="post" action="{{$base}}/addDay"><button>Add a day</button></form>
@@ -28,7 +28,7 @@
 </div>
 {{template "flash" $d.Flash}}
 
-<section class="panel" aria-labelledby="days-h">
+<section class="panel" aria-labelledby="days-h" data-fold="c-days">
   <div class="phead">
     <h2 id="days-h">Days <span class="count">{{len $d.Days}}</span></h2>
     {{if eq $c.Status "planned"}}<form method="post" action="{{$base}}/approve"><button class="btn small go" data-pending="Starting...">{{icon "check" 14}} Approve and write all</button></form>{{end}}
@@ -58,7 +58,7 @@
             <hr>
             {{if gt $i 0}}<form method="post" action="{{$base}}/move"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="dir" value="-1"><button>Move up</button></form>{{end}}
             {{if lt (add $i 1) (len $d.Days)}}<form method="post" action="{{$base}}/move"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="dir" value="1"><button>Move down</button></form>{{end}}
-            <form method="post" action="{{$base}}/deleteDay" onsubmit="return confirm('Delete day {{.Day}}?')"><input type="hidden" name="id" value="{{.ID}}"><button class="danger">Delete day</button></form>
+            <form method="post" action="{{$base}}/deleteDay" data-confirm="Delete day {{.Day}}?" data-confirm-body="This cannot be undone." data-confirm-yes="Delete day" data-danger><input type="hidden" name="id" value="{{.ID}}"><button class="danger">Delete day</button></form>
           </div>
         </div>
       </div>
@@ -92,7 +92,7 @@
   </ol>
 </section>
 
-<section class="panel" aria-labelledby="pl-h">
+<section class="panel" aria-labelledby="pl-h" data-fold="c-pl">
   <div class="phead"><h2 id="pl-h">Placement test</h2>
   {{with $d.Bank}}<button class="btn small" data-open="d-bank">View {{len .Quizzes}} questions, {{len .Tasks}} tasks</button>{{end}}</div>
   {{with $d.Bank}}
@@ -106,7 +106,7 @@
   {{else}}<p class="dim small">None yet. The autopilot writes one when the course has published days (about $0.01 to $0.03), or use the menu above.</p>{{end}}
 </section>
 
-<section class="panel" aria-labelledby="badge-h">
+<section class="panel" aria-labelledby="badge-h" data-fold="c-badge">
   <div class="phead"><h2 id="badge-h">Course badge</h2></div>
   <p class="dim small">Learners get it when they finish the course. The AI writes it with the plan; edit it here.</p>
   <form method="post" action="{{$base}}/badge" class="badge-form">
@@ -119,7 +119,7 @@
   </form>
 </section>
 
-<section class="panel" aria-labelledby="jobs-h">
+<section class="panel" aria-labelledby="jobs-h" data-fold="c-jobs">
   <h2 id="jobs-h">Jobs for this course</h2>
   {{template "jobs" $d.Jobs}}
 </section>

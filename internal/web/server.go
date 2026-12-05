@@ -84,6 +84,7 @@ func (s *Server) routes() {
 	s.adminDayRoutes()
 	s.socialRoutes()
 	s.adminSocialRoutes()
+	s.shopRoutes()
 }
 
 func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {

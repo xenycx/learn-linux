@@ -61,7 +61,8 @@ type Result struct {
 	Repaired  bool    `json:"repaired,omitempty"`
 	Streak    *View   `json:"streak,omitempty"`
 	Awards    []Award `json:"awards,omitempty"`
-	Cert      string  `json:"cert,omitempty"` // a new certificate id
+	Cert      string  `json:"cert,omitempty"`  // a new certificate id
+	Coins     int     `json:"coins,omitempty"` // coins earned by this event
 }
 
 // Merge adds what another Record call returned.
@@ -81,6 +82,7 @@ func (r *Result) Merge(o *Result) {
 	if o.Cert != "" {
 		r.Cert = o.Cert
 	}
+	r.Coins += o.Coins
 }
 
 // Points: only for the heatmap colour and the weekly boards.
@@ -184,11 +186,11 @@ func record(ctx context.Context, q db.Q, userID string, ev Event, badges bool) (
 	today := DayOf(ev.At, loc)
 	set := LoadSettings(ctx, q, userID)
 	res := &Result{Points: Points(ev)}
-	id, err := insertActivity(ctx, q, userID, ev, today, PublicFlag(set, banned))
+	id, coins, err := insertActivity(ctx, q, userID, ev, today, PublicFlag(set, banned))
 	if err != nil {
 		return nil, err
 	}
-	res.EventID = id
+	res.EventID, res.Coins = id, coins
 	if err := rollup(ctx, q, userID, ev, today, res.Points); err != nil {
 		return nil, err
 	}
@@ -203,17 +205,23 @@ func record(ctx context.Context, q db.Q, userID string, ev Event, badges bool) (
 			return nil, err
 		}
 		res.Awards = append(res.Awards, aw...)
+		res.Coins += CoinsBadge * len(aw)
 	}
 	return res, nil
 }
 
-func insertActivity(ctx context.Context, q db.Q, userID string, ev Event, day Date, public bool) (int64, error) {
+// insertActivity logs an event and pays its coins (see coins.go).
+func insertActivity(ctx context.Context, q db.Q, userID string, ev Event, day Date, public bool) (int64, int, error) {
 	data, _ := json.Marshal(ev.Data)
 	var id int64
 	err := q.QueryRow(ctx, `insert into activity (user_id, kind, at, day_local, course_id, day_id, ref, data, public)
 		values ($1, $2, $3, $4, nullif($5, 0), nullif($6, 0), nullif($7, ''), $8, $9) returning id`,
 		userID, ev.Kind, ev.At, day, ev.CourseID, ev.DayID, ev.Ref, data, public).Scan(&id)
-	return id, err
+	if err != nil {
+		return 0, 0, err
+	}
+	coins, err := earn(ctx, q, userID, id, ev.Kind, ev.Data)
+	return id, coins, err
 }
 
 func rollup(ctx context.Context, q db.Q, userID string, ev Event, day Date, points int) error {
@@ -284,19 +292,21 @@ func bumpStreak(ctx context.Context, q db.Q, userID string, ev Event, today Date
 	res.Streak = &v
 	pub := PublicFlag(set, banned)
 	if o.Froze > 0 {
-		if _, err := insertActivity(ctx, q, userID, Event{Kind: StreakFrozen, At: ev.At, Data: map[string]any{"days": o.Froze}}, today, false); err != nil {
+		if _, _, err := insertActivity(ctx, q, userID, Event{Kind: StreakFrozen, At: ev.At, Data: map[string]any{"days": o.Froze}}, today, false); err != nil {
 			return err
 		}
 	}
 	if o.Repaired {
-		if _, err := insertActivity(ctx, q, userID, Event{Kind: StreakRepaired, At: ev.At, Data: map[string]any{"length": ns.Current}}, today, false); err != nil {
+		if _, _, err := insertActivity(ctx, q, userID, Event{Kind: StreakRepaired, At: ev.At, Data: map[string]any{"length": ns.Current}}, today, false); err != nil {
 			return err
 		}
 	}
 	if o.Milestone > 0 {
-		if _, err := insertActivity(ctx, q, userID, Event{Kind: StreakMilestone, At: ev.At, Ref: itoa(o.Milestone), Data: map[string]any{"length": o.Milestone}}, today, pub); err != nil {
+		_, c, err := insertActivity(ctx, q, userID, Event{Kind: StreakMilestone, At: ev.At, Ref: itoa(o.Milestone), Data: map[string]any{"length": o.Milestone}}, today, pub)
+		if err != nil {
 			return err
 		}
+		res.Coins += c
 	}
 	return nil
 }

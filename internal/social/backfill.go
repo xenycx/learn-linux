@@ -149,7 +149,7 @@ func BackfillUser(ctx context.Context, tx pgx.Tx, userID string) error {
 		}
 		ev.Data["backfill"] = true
 		day := DayOf(ev.At, loc)
-		if _, err := insertActivity(ctx, q, userID, ev, day, PublicFlag(set, false) && ev.Kind != ExercisePassed); err != nil {
+		if _, _, err := insertActivity(ctx, q, userID, ev, day, PublicFlag(set, false) && ev.Kind != ExercisePassed); err != nil {
 			return err
 		}
 		if err := rollup(ctx, q, userID, ev, day, Points(ev)); err != nil {

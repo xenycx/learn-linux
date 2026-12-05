@@ -1,6 +1,5 @@
 {{define "main"}}{{$v := .Data}}{{$p := .}}{{$s := $v.S}}{{$u := $v.P}}
-<div class="page-wide prof settings">
-  {{template "me-tabs" .}}
+<div class="me-shell">{{template "me-side" .}}<div class="page-wide prof settings">
   {{with $v.Saved}}<p class="flash ok" role="status">{{icon "check" 16}} {{$p.T "saved"}}</p>{{end}}
   {{with $v.Err}}<p class="flash err" role="alert">{{icon "x" 16}} {{$p.T (printf "err.%s" .)}}</p>{{end}}
 
@@ -198,6 +197,6 @@
   </section>
   </div>
   </div>
-</div>
+</div></div>
 {{end}}
 {{define "scripts"}}<script type="module" src="{{call .Assets "profile.js"}}"></script>{{end}}

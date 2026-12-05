@@ -1,6 +1,5 @@
 {{define "main"}}{{$v := .Data}}{{$p := .}}
-<div class="page-wide prof">
-  {{if .User}}{{template "me-tabs" .}}{{end}}
+{{if .User}}<div class="me-shell">{{template "me-side" .}}{{end}}<div class="page-wide prof">
   <header class="sec-head page-h"><h1>{{.T "badgesTitle"}}{{if $v.SignedIn}} <span class="num dim small">{{.T "badgeCount" $v.Earned $v.Total}}</span>{{end}}</h1>
     <nav class="chips" aria-label="{{.T "filter"}}">
       <a href="?" {{if eq $v.Filter ""}}aria-current="true"{{end}}>{{.T "fAll"}}</a>
@@ -22,5 +21,5 @@
     </ul>
   </section>
   {{else}}<p class="dim">{{.T "noBadgesFilter"}}</p>{{end}}
-</div>
+</div>{{if .User}}</div>{{end}}
 {{end}}

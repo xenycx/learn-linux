@@ -1,3 +1,4 @@
+import { ask } from './ui';
 // Lesson editor: both languages side by side. `a` is the main language and
 // holds the scripts; `b` is the translation with the same structure.
 // Text fields write straight into the state; structure changes re-draw.
@@ -315,7 +316,7 @@ if (root && cfgEl) {
 					message = { kind: 'bad', text: 'A day needs at least 3 sections.' };
 					break;
 				}
-				if (confirm('Delete this section in both languages?')) both((wb) => wb.sections.splice(n, 1));
+				if (await ask({ title: 'Delete this section?', body: 'It goes from both languages.', yes: 'Delete', danger: true })) both((wb) => wb.sections.splice(n, 1));
 				break;
 			case 'move': {
 				const j = n + Number(y);
@@ -355,13 +356,13 @@ if (root && cfgEl) {
 				break;
 			}
 			case 'challenge-del':
-				if (confirm('Remove the challenge in both languages?')) both((wb) => delete wb.challenge);
+				if (await ask({ title: 'Remove the challenge?', body: 'It goes from both languages.', yes: 'Remove', danger: true })) both((wb) => delete wb.challenge);
 				break;
 			case 'check':
 				await check(x);
 				return;
 			case 'discard':
-				if (!confirm('Throw away your changes?')) return;
+				if (!(await ask({ title: 'Throw away your changes?', body: 'The last saved version comes back.', yes: 'Throw away', danger: true }))) return;
 				[a, b] = JSON.parse(saved);
 				break;
 			case 'save': {

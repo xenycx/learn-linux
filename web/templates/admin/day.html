@@ -29,7 +29,7 @@
   <thead><tr><th>Version</th><th>Replaced by</th><th>When, UTC</th><th></th></tr></thead>
   <tbody>{{range $d.Versions}}
     <tr><td class="mono">v{{.Version}}</td><td>{{.By}}</td><td class="mono dim">{{when .CreatedAt}}</td>
-    <td><form method="post" action="/admin/days/{{$day.ID}}/restore" onsubmit="return confirm('Restore v{{.Version}}? The current version is kept in history.')">
+    <td><form method="post" action="/admin/days/{{$day.ID}}/restore" data-confirm="Restore v{{.Version}}?" data-confirm-body="The current version is kept in history." data-confirm-yes="Restore">
       <input type="hidden" name="versionId" value="{{.ID}}"><button class="btn small" {{if $d.Busy}}disabled{{end}}>Restore</button></form></td></tr>
   {{end}}</tbody>
 </table></div>

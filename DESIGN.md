@@ -294,6 +294,16 @@ Collectible packaging: face on the left (46px), name plate in the ribbon colour,
 ### Terminal dock (signature)
 Sunk column, sticky full height. Head (44px, mono): status dot (faint, amber blinking while busy, green ringed when ready, red on error), the prompt `[name@rocky9 ~]$` with the name in amber, state text, reset. Body: xterm. While booting, a parade of up to four of today's faces bobs in turn with a mono progress line. Foot: the crew strip, faces of commands used this session (click scrolls to the card).
 
+### Coins and shop
+- **Coin chip:** pill in the bar, amber coin icon, mono count. Opens a popover with the balance, today's gain and the last changes. When coins come in, a small amber "+n" floats up from the chip (colour pulse only under reduced motion).
+- **Shop:** purse card (amber tint 6%), offer rows (icon tile, text, price button), look cards (preview on sunk, foot with name and Use or price). A worn look has a green border. Hot offers (rescue, repair) use the amber tint.
+- **Frames:** a bought family colour ring around the avatar (`0 0 0 2px ground, 0 0 0 4.5px ribbon`). The ring is the only place a ribbon frames a person.
+
+### Sidebars, popovers, dialogs
+- **Sidebars:** account and admin pages have a sticky left sidebar (228px and 216px) that folds to an icon rail. The current item gets raised-2, an amber icon and a 2px amber bar on the left. Under 900px it becomes a sticky horizontal tab strip with the bar at the bottom.
+- **Bar popovers:** raised, rule-2 border, 12px radius, fixed under the bar, fade and 6px drop in. One open at a time.
+- **Confirm dialog:** raised, 14px radius, condensed heavy title, quiet body, plain Cancel and go Yes. Destructive asks paint the go button red.
+
 ### Met toast
 A pill at bottom center with the new member's face and "met **name**" in its ribbon colour, ribbon border. Slides up 20px and fades in, stays 2.6s.
 
