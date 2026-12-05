@@ -64,6 +64,7 @@ type adminCourseData struct {
 	Busy    bool
 	Flash   string
 	Release string
+	Written bool // some day has a workbook
 }
 
 func (s *Server) adminCourse(w http.ResponseWriter, r *http.Request) {
@@ -122,6 +123,7 @@ func (s *Server) adminCourse(w http.ResponseWriter, r *http.Request) {
 		for l := range wb {
 			a.Langs = append(a.Langs, l)
 		}
+		d.Written = d.Written || len(wb) > 0
 		var v struct {
 			Recheck  bool       `json:"recheck"`
 			Failures []failLine `json:"failures"`
@@ -434,6 +436,53 @@ func (s *Server) adminCourseAction(w http.ResponseWriter, r *http.Request) {
 	case "cancelJobs":
 		_, _ = s.DB.Exec(ctx, `update jobs set status = 'cancelled' where status in ('queued','running') and (payload->>'courseId')::int = $1`, id)
 		exec("Jobs stopped", `update placement_banks set status = 'failed', error = 'stopped by the admin' where course_id = $1 and status = 'queued'`, id)
+	case "reject":
+		// Only for a course with nothing written yet: stop its jobs, delete it,
+		// and remember its idea as rejected so the AI never offers it again.
+		var written int
+		_ = s.DB.QueryRow(ctx, `select count(*)::int from course_days where course_id = $1 and workbook is not null and workbook <> '{}'::jsonb`, id).Scan(&written)
+		if written > 0 {
+			formErr(w, "This course already has written days. Hide or delete it instead.")
+			return
+		}
+		why := strings.TrimSpace(f.Get("reason"))
+		if len(why) > 300 {
+			why = why[:300]
+		}
+		tx, err := s.DB.Begin(ctx)
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		defer tx.Rollback(ctx)
+		_, _ = tx.Exec(ctx, `update jobs set status = 'cancelled' where status in ('queued','running')
+			and ((payload->>'courseId')::int = $1 or (payload->>'dayId')::int in (select id from course_days where course_id = $1))`, id)
+		title := c.Title.Pick("en")
+		var ideaID int
+		_ = tx.QueryRow(ctx, `select coalesce(idea_id, 0) from courses where id = $1`, id).Scan(&ideaID)
+		if ideaID == 0 { // older courses: find the idea by its title
+			_ = tx.QueryRow(ctx, `select id from course_ideas where lower(title) = lower($1) order by id desc limit 1`, title).Scan(&ideaID)
+		}
+		if ideaID > 0 {
+			_, err = tx.Exec(ctx, `update course_ideas set used = true, rejected = true, reject_reason = nullif($2, '') where id = $1`, ideaID, why)
+		} else {
+			_, err = tx.Exec(ctx, `insert into course_ideas (title, goal, level, days, used, rejected, reject_reason) values ($1, $2, $3, $4, true, true, nullif($5, ''))`,
+				title, c.Brief.Goal, c.Brief.Level, max(c.Brief.Days, 1), why)
+		}
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		if _, err := tx.Exec(ctx, `delete from courses where id = $1`, id); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		if err := tx.Commit(ctx); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		ForgetCrews()
+		back(w, r, "/admin", "Course rejected. The AI will not suggest anything like it.")
 	case "delete":
 		if _, err := s.DB.Exec(ctx, `delete from courses where id = $1`, id); err != nil {
 			s.fail(w, r, err)

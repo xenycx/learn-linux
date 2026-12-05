@@ -49,6 +49,7 @@ export const courses = pgTable('courses', {
 	status: text('status').$type<'draft' | 'planning' | 'planned' | 'approved'>().notNull().default('draft'),
 	published: boolean('published').notNull().default(false),
 	position: integer('position').notNull().default(0),
+	ideaId: integer('idea_id'), // the course idea it was made from, if any
 	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 });
 
@@ -191,6 +192,8 @@ export const courseIdeas = pgTable('course_ideas', {
 	rationale: text('rationale').notNull().default(''),
 	prereqs: jsonb('prereqs').$type<string[]>().notNull().default([]), // titles of prerequisite courses
 	used: boolean('used').notNull().default(false),
+	rejected: boolean('rejected').notNull().default(false), // the admin said no; never suggest anything like it
+	rejectReason: text('reject_reason'),
 	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 });
 

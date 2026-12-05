@@ -89,11 +89,11 @@ func CreateCourse(ctx context.Context, pool *pgxpool.Pool, n NewCourse) (int, er
 		return 0, err
 	}
 	var id int
-	err = pool.QueryRow(ctx, `insert into courses (slug, title, brief, primary_lang, prereq_course_ids, settings)
-		values ($1, $2::jsonb, $3::jsonb, $4, $5::jsonb, $6::jsonb) returning id`,
+	err = pool.QueryRow(ctx, `insert into courses (slug, title, brief, primary_lang, prereq_course_ids, settings, idea_id)
+		values ($1, $2::jsonb, $3::jsonb, $4, $5::jsonb, $6::jsonb, nullif($7, 0)) returning id`,
 		slug, js(map[string]string{n.PrimaryLang: n.Title}),
 		js(brief{Goal: n.Goal, Level: n.Level, Days: n.Days, Notes: n.Notes}),
-		n.PrimaryLang, js(n.Prereqs), js(courseSettings{Release: n.Release, Translate: n.Translate})).Scan(&id)
+		n.PrimaryLang, js(n.Prereqs), js(courseSettings{Release: n.Release, Translate: n.Translate}), n.IdeaID).Scan(&id)
 	if err != nil {
 		return 0, err
 	}

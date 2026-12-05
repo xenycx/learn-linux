@@ -17,14 +17,19 @@
 <section class="panel pilot off"><p class="dim">{{icon "spark" 14}} The autopilot is not connected in this server yet.</p></section>
 {{end}}
 
+<section class="panel" aria-labelledby="courses-h">
+  <div class="phead">
+    <h2 id="courses-h">All courses</h2>
+    <div class="row-actions">
+      {{if $d.Courses}}<span class="dim small">{{if $d.Rechecks}}Re-checking days in the lab...{{else if $d.Stale}}{{$d.Stale}} {{plural $d.Stale "day uses" "days use"}} older lab rules.{{else if $d.Flagged}}{{$d.Flagged}} {{plural $d.Flagged "day waits" "days wait"}} for a rewrite.{{else}}Every day passes the lab rules.{{end}}</span>{{end}}
+      <button class="btn small go" data-open="d-new">{{icon "spark" 14}} New course</button>
+      {{if $d.Courses}}<button class="btn small icon-only" popovertarget="m-courses" aria-label="More actions">{{template "dots"}}</button>
+      <div popover id="m-courses" class="menu">
+        <form method="post" action="/admin/recheck"><button {{if $d.Rechecks}}disabled{{end}}>Re-check all days <small>no AI cost</small></button></form>
+      </div>{{end}}
+    </div>
+  </div>
 {{if $d.Courses}}
-<div class="recheck">
-  <p>{{icon "check" 14}}
-  {{if $d.Rechecks}}Re-checking days in the lab...
-  {{else if $d.Stale}}{{$d.Stale}} published days were checked with older lab rules.
-  {{else}}Every published day passes the current lab rules{{if $d.Flagged}}, except {{$d.Flagged}} waiting for a rewrite{{end}}.{{end}}</p>
-  <form method="post" action="/admin/recheck"><button class="btn small" {{if $d.Rechecks}}disabled{{end}} title="Runs every published day in the lab again. No AI cost." data-pending="Queued...">Re-check all days</button></form>
-</div>
 <ul class="clist">
 {{range $d.Courses}}
   <li class="{{if .Published}}is-live{{end}}">
@@ -41,20 +46,79 @@
     </div>
     <span class="mono cprog" title="{{.Stats.Published}} of {{.Stats.Total}} days published">{{bar .Stats.Published .Stats.Total 10}} {{.Stats.Published}}/{{.Stats.Total}}</span>
     <span class="vis{{if .Published}} on{{end}}">{{if .Published}}{{icon "check" 14}} Live{{else}}Hidden{{end}}</span>
+    <button class="btn small icon-only" popovertarget="m-c{{.ID}}" aria-label="Actions for {{.Name}}">{{template "dots"}}</button>
+    <div popover id="m-c{{.ID}}" class="menu">
+      <a href="/admin/courses/{{.ID}}">Open in admin</a>
+      {{if .Published}}<a href="/en/c/{{.Slug}}" target="_blank" rel="noopener">Learner view {{icon "external" 12}}</a>{{end}}
+      <form method="post" action="/admin/courses/{{.ID}}/publish"><input type="hidden" name="on" value="{{if .Published}}0{{else}}1{{end}}"><button>{{if .Published}}Hide from learners{{else}}Publish{{end}}</button></form>
+      <form method="post" action="/admin/courses/{{.ID}}/recheck"><button>Re-check days <small>no AI cost</small></button></form>
+      {{if not .Stats.Written}}<hr><button class="danger" data-open="d-rc{{.ID}}">Reject course...</button>{{end}}
+    </div>
+    {{if not .Stats.Written}}{{template "reject-course" .}}{{end}}
   </li>
 {{end}}
 </ul>
 {{else}}
-<div class="aempty">{{icon "terminal" 20}}<b>No courses yet.</b><p>Create one below, or turn on the autopilot.</p></div>
+<div class="aempty">{{icon "terminal" 20}}<b>No courses yet.</b><p>Create one, or turn on the autopilot.</p></div>
+{{end}}
+</section>
+
+<section class="panel" aria-labelledby="ideas-h">
+  <div class="phead"><h2 id="ideas-h">{{icon "bulb" 18}} Course ideas {{with $d.Ideas}}<span class="count">{{len .}}</span>{{end}}</h2>
+  <div class="row-actions">
+    {{with $d.Rejected}}<button class="btn small" data-open="d-rejected">Rejected <span class="mono dim">{{len .}}</span></button>{{end}}
+    <form method="post" action="/admin/suggest"><button class="btn small" {{if $d.Suggests}}disabled{{end}} data-pending="Asking the AI...">{{icon "spark" 14}} {{if $d.Suggests}}Thinking...{{else}}Suggest courses{{end}}</button></form>
+  </div></div>
+  {{if $d.Ideas}}
+  <ul class="ideas">
+  {{range $d.Ideas}}
+    <li>
+      <div class="it">
+        <b>{{.Title}}</b> <span class="mono dim">{{.Level}} · {{.Days}} days</span>
+        <p>{{.Goal}}</p>
+        {{with .Prereqs}}<p class="dim small">After: {{join . ", "}}</p>{{end}}
+      </div>
+      <button class="btn small icon-only" popovertarget="m-i{{.ID}}" aria-label="Actions for {{.Title}}">{{template "dots"}}</button>
+      <div popover id="m-i{{.ID}}" class="menu">
+        <a href="/admin?idea={{.ID}}">Make a course from it...</a>
+        <hr><button class="danger" data-open="d-ri{{.ID}}">Reject...</button>
+      </div>
+      <dialog id="d-ri{{.ID}}" class="dlg" aria-labelledby="d-ri{{.ID}}-h">
+        <form method="post" action="/admin/rejectIdea" class="aform">
+          <header><h2 id="d-ri{{.ID}}-h">Reject "{{.Title}}"?</h2>{{template "x"}}</header>
+          <input type="hidden" name="id" value="{{.ID}}">
+          <p class="dim small">The AI will not suggest this again, or anything like it.</p>
+          <label>Why? <small>optional, the AI reads it</small><textarea name="reason" rows="3" maxlength="300" placeholder="Too close to Shell basics"></textarea></label>
+          <footer><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go danger-go">Reject idea</button></footer>
+        </form>
+      </dialog>
+    </li>
+  {{end}}
+  </ul>
+  {{else}}<div class="aempty">{{icon "bulb" 20}}<b>No ideas in stock.</b><p>Ask the AI for ideas that continue the path.</p></div>{{end}}
+</section>
+
+<section class="panel" aria-labelledby="jobs-h">
+  <h2 id="jobs-h">Recent jobs <span class="count">{{len $d.Jobs}}</span></h2>
+  {{template "jobs" $d.Jobs}}
+</section>
+
+{{with $d.Rejected}}
+<dialog id="d-rejected" class="dlg wide" aria-labelledby="d-rejected-h">
+  <header><h2 id="d-rejected-h">Rejected ideas</h2>{{template "x"}}</header>
+  <p class="dim small">The AI sees these, with your reasons, and does not suggest anything like them.</p>
+  <ul class="ideas">{{range .}}
+    <li><div class="it"><b>{{.Title}}</b> <span class="mono dim">{{.Level}}</span>{{with .Rationale}}<p>Why: {{.}}</p>{{end}}</div>
+    <form method="post" action="/admin/unrejectIdea"><input type="hidden" name="id" value="{{.ID}}"><button class="btn small">Undo</button></form></li>
+  {{end}}</ul>
+</dialog>
 {{end}}
 
-<div class="two">
-<section class="panel" id="new" aria-labelledby="new-h">
-  <h2 id="new-h">{{icon "spark" 18}} New course</h2>
+<dialog id="d-new" class="dlg wide" aria-labelledby="new-h"{{if $d.FormIdea}} data-autoopen{{end}}>
   {{$i := $d.FormIdea}}
-  {{if $i}}<p class="dim">From idea #{{$i.ID}}. <a href="/admin#new">Clear</a></p>{{end}}
   <form method="post" action="/admin/create" class="aform">
-    {{if $i}}<input type="hidden" name="ideaId" value="{{$i.ID}}">{{end}}
+    <header><h2 id="new-h">{{icon "spark" 18}} New course</h2>{{template "x"}}</header>
+    {{if $i}}<p class="dim small">From idea #{{$i.ID}}.</p><input type="hidden" name="ideaId" value="{{$i.ID}}">{{end}}
     <label>Title <input name="title" required minlength="3" maxlength="120" placeholder="awk: from zero to one-liners" value="{{if $i}}{{$i.Title}}{{end}}"></label>
     <label>Goal <textarea name="goal" rows="2" required minlength="5" maxlength="600" placeholder="Read and filter log files with awk without looking things up">{{if $i}}{{$i.Goal}}{{end}}</textarea></label>
     <div class="grid3">
@@ -64,45 +128,27 @@
         <option {{if eq $lv "advanced"}}selected{{end}}>advanced</option></select></label>
       <label>Days <input name="days" type="number" min="1" max="60" value="{{if $i}}{{$i.Days}}{{else}}7{{end}}"></label>
       <label>Written in <select name="primaryLang"><option value="en">English</option><option value="ka">Georgian</option></select></label>
-    </div>
-    <div class="grid3">
       <label>Release <select name="release"><option value="all">All days at once</option><option value="on_complete">After finishing previous</option><option value="daily">One per day</option></select></label>
       <label class="check"><input type="checkbox" name="translate" checked> Translate to the other language</label>
     </div>
     {{if $d.Courses}}<fieldset><legend>Needs these courses first</legend>
-      {{range $d.Courses}}<label class="check"><input type="checkbox" name="prereqs" value="{{.ID}}"> {{.Name}}</label>{{end}}
+      {{range $d.Courses}}<label class="check"><input type="checkbox" name="prereqs" value="{{.ID}}"{{if $i}}{{if has $i.Prereqs .Name}} checked{{end}}{{end}}> {{.Name}}</label>{{end}}
     </fieldset>{{end}}
     <label>Notes for the AI <textarea name="notes" rows="3" placeholder="Focus on log analysis. Use realistic web server logs.">{{if $i}}{{$i.Rationale}}{{end}}</textarea></label>
-    <button class="btn go" data-pending="Creating...">{{icon "spark" 16}} Create and plan</button>
-    <p class="dim small">Planning costs about $0.02.</p>
+    <footer><span class="dim small">Planning costs about $0.02.</span><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go" data-pending="Creating...">Create and plan</button></footer>
   </form>
-</section>
+</dialog>
+{{end}}
 
-<section class="panel" aria-labelledby="ideas-h">
-  <div class="phead"><h2 id="ideas-h">{{icon "bulb" 18}} Course ideas {{with $d.Ideas}}<span class="count">{{len .}}</span>{{end}}</h2>
-  <form method="post" action="/admin/suggest"><button class="btn small" {{if $d.Suggests}}disabled{{end}} data-pending="Asking the AI...">{{icon "spark" 14}} {{if $d.Suggests}}Thinking...{{else}}Suggest courses{{end}}</button></form></div>
-  {{if $d.Ideas}}
-  <ul class="ideas">
-  {{range $d.Ideas}}
-    <li>
-      <b>{{.Title}}</b> <span class="mono dim">{{.Level}} · {{.Days}} days</span>
-      <p>{{.Goal}}</p>
-      {{with .Prereqs}}<p class="dim small">After: {{join . ", "}}</p>{{end}}
-      <div class="row-actions">
-        <a class="btn small" href="/admin?idea={{.ID}}#new">{{icon "arrow-left" 14}} Use</a>
-        <form method="post" action="/admin/dismissIdea"><input type="hidden" name="id" value="{{.ID}}"><button class="btn small">{{icon "x" 14}} Dismiss</button></form>
-      </div>
-    </li>
-  {{end}}
-  </ul>
-  {{else}}<div class="aempty">{{icon "bulb" 20}}<b>No ideas in stock.</b><p>Ask the AI for ideas that continue the path.</p></div>{{end}}
-</section>
-</div>
-
-<section class="panel" aria-labelledby="jobs-h">
-  <h2 id="jobs-h">Recent jobs <span class="count">{{len $d.Jobs}}</span></h2>
-  {{template "jobs" $d.Jobs}}
-</section>
+{{define "reject-course"}}
+<dialog id="d-rc{{.ID}}" class="dlg" aria-labelledby="d-rc{{.ID}}-h">
+  <form method="post" action="/admin/courses/{{.ID}}/reject" class="aform">
+    <header><h2 id="d-rc{{.ID}}-h">Reject "{{.Title.Pick "en"}}"?</h2>{{template "x"}}</header>
+    <p class="dim small">Its jobs stop, the course is deleted, and its idea is marked rejected. The AI will not suggest anything like it again.</p>
+    <label>Why? <small>optional, the AI reads it</small><textarea name="reason" rows="3" maxlength="300"></textarea></label>
+    <footer><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go danger-go">Reject course</button></footer>
+  </form>
+</dialog>
 {{end}}
 
 {{define "pilot"}}
@@ -111,7 +157,11 @@
     <h2 id="ap-h">{{icon "route" 18}} Autopilot <span class="st {{if .Enabled}}st-published{{else}}st-planned{{end}}">{{if .Enabled}}on{{else}}off{{end}}</span></h2>
     <div class="row-actions">
       {{if not .ForcedByEnv}}<form method="post" action="/admin/autopilotToggle"><input type="hidden" name="on" value="{{if .Enabled}}0{{else}}1{{end}}"><button class="btn small{{if not .Enabled}} go{{end}}">{{if .Enabled}}Turn off{{else}}Turn on{{end}}</button></form>{{end}}
-      <form method="post" action="/admin/autopilotRunNow"><button class="btn small" data-pending="Running...">{{icon "play" 14}} Run a step now</button></form>
+      <button class="btn small icon-only" popovertarget="m-pilot" aria-label="Autopilot actions">{{template "dots"}}</button>
+      <div popover id="m-pilot" class="menu">
+        <button data-open="d-pilot">Settings...</button>
+        <form method="post" action="/admin/autopilotRunNow"><button data-pending="Running...">Run a step now <small>may spend AI money</small></button></form>
+      </div>
     </div>
   </div>
   <dl class="facts mono">
@@ -122,8 +172,10 @@
     <div><dt>Ideas</dt><dd>{{.Counts.Ideas}}</dd></div>
   </dl>
   {{if .ForcedByEnv}}<p class="dim small">On because AUTOPILOT=1 is set on the server.</p>{{end}}
-  <details class="apset"><summary>Settings</summary>
-  <form method="post" action="/admin/autopilotSave" class="aform grid3">
+  <dialog id="d-pilot" class="dlg wide" aria-labelledby="d-pilot-h">
+  <form method="post" action="/admin/autopilotSave" class="aform">
+    <header><h2 id="d-pilot-h">Autopilot settings</h2>{{template "x"}}</header>
+    <div class="grid3">
     <label class="check"><input type="checkbox" name="enabled" {{if .Settings.Enabled}}checked{{end}}> On</label>
     <label>Daily budget, USD <input name="dailyBudgetUsd" type="number" step="0.01" min="0" max="1000" value="{{.Settings.DailyBudgetUsd}}"></label>
     <label>Every N minutes <input name="tickMinutes" type="number" min="1" max="1440" value="{{.Settings.TickMinutes}}"></label>
@@ -137,8 +189,9 @@
       <option value="daily" {{if eq .Settings.Release "daily"}}selected{{end}}>One per day</option></select></label>
     <label class="check"><input type="checkbox" name="translate" {{if .Settings.Translate}}checked{{end}}> Translate</label>
     <label class="check"><input type="checkbox" name="autoPublish" {{if .Settings.AutoPublish}}checked{{end}}> Publish on its own</label>
-    <button class="btn small go">Save</button>
-  </form></details>
+    </div>
+    <footer><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go">Save</button></footer>
+  </form></dialog>
   {{if .Log}}<ol class="alog mono">
   {{range .Log}}<li><time>{{when .At}}</time> <b class="k k-{{lower .Kind}}">{{.Kind}}</b> <span>{{.Message}}{{if gt .Count 1}} <i>x{{.Count}}</i>{{end}}</span>{{with .CourseID}} <a href="/admin/courses/{{.}}">#{{.}}</a>{{end}}</li>{{end}}
   </ol>{{end}}

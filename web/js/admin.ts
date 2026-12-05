@@ -90,3 +90,57 @@ document.addEventListener('submit', (e) => {
 	if (b.dataset.pending) b.textContent = b.dataset.pending;
 	setTimeout(() => (b.disabled = true));
 });
+
+// ---- Popup menus (popover) and dialogs ----
+
+// Place an open menu under the button that opened it, flipped to fit.
+document.addEventListener(
+	'toggle',
+	(e) => {
+		const m = e.target as HTMLElement;
+		if (!m.classList?.contains('menu') || (e as ToggleEvent).newState !== 'open') return;
+		const b = document.querySelector<HTMLElement>(`[popovertarget="${m.id}"]`);
+		if (!b) return;
+		const r = b.getBoundingClientRect();
+		const w = m.offsetWidth;
+		const h = m.offsetHeight;
+		let left = r.right - w;
+		if (left < 8) left = Math.min(r.left, innerWidth - w - 8);
+		let top = r.bottom + 6;
+		if (top + h > innerHeight - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+		m.style.left = `${Math.max(8, left)}px`;
+		m.style.top = `${top}px`;
+		(m.querySelector('a, button:not(:disabled)') as HTMLElement | null)?.focus();
+	},
+	true
+);
+// Menus are fixed to the viewport: close them on scroll.
+addEventListener('scroll', () => document.querySelectorAll<HTMLElement>('.menu:popover-open').forEach((m) => m.hidePopover()), { passive: true });
+
+document.addEventListener('click', (e) => {
+	const t = e.target as HTMLElement;
+	const open = t.closest<HTMLElement>('[data-open]');
+	if (open) {
+		document.querySelectorAll<HTMLElement>('.menu:popover-open').forEach((m) => m.hidePopover());
+		const d = document.getElementById(open.dataset.open!) as HTMLDialogElement | null;
+		d?.showModal();
+		(d?.querySelector('textarea, input:not([type=hidden]), select') as HTMLElement | null)?.focus();
+		return;
+	}
+	if (t.closest('[data-close]')) {
+		(t.closest('dialog') as HTMLDialogElement | null)?.close();
+		return;
+	}
+	// A click on the dark area around a dialog closes it.
+	if (t instanceof HTMLDialogElement && t.open) {
+		const r = t.getBoundingClientRect();
+		if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) t.close();
+	}
+});
+
+// ?idea=N opens the new course dialog with that idea filled in.
+const auto = document.querySelector<HTMLDialogElement>('dialog[data-autoopen]');
+if (auto) {
+	auto.showModal();
+	history.replaceState(null, '', location.pathname);
+}

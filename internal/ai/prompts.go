@@ -261,11 +261,18 @@ Reply with JSON only:
 }
 
 // SuggestUser is the user message of the suggest call.
-func SuggestUser(pathText, ideas string) string {
+// rejected lists ideas the admin turned down, as "title (reason)"; "" for none.
+func SuggestUser(pathText, ideas, rejected string) string {
+	no := ""
+	if rejected != "" {
+		no = `
+
+REJECTED by the admin. Do not suggest these again, and nothing like them (same topic, same angle, or the same reason applies): ` + rejected
+	}
 	return `CURRENT PATH (learning order):
 ` + pathText + `
 
-ALREADY SUGGESTED, waiting to be built (do not repeat; you may depend on them only if listed in CURRENT PATH): ` + ideas + `
+ALREADY SUGGESTED, waiting to be built (do not repeat; you may depend on them only if listed in CURRENT PATH): ` + ideas + no + `
 
 Propose 6 new courses that continue this path, simplest first.`
 }

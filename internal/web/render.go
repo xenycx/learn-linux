@@ -80,8 +80,24 @@ func funcs() template.FuncMap {
 		"when":    func(t time.Time) string { return t.UTC().Format("01-02 15:04") },
 		"join":    strings.Join,
 		"release": releaseLabel,
-		"deref":   func(b *bool) bool { return b != nil && *b },
-		"pad2":    func(n int) string { return fmt.Sprintf("%02d", n) },
+		"has": func(list []string, v string) bool {
+			for _, x := range list {
+				if strings.EqualFold(strings.TrimSpace(x), v) {
+					return true
+				}
+			}
+			return false
+		},
+		"plural": func(n int, one, many string) string {
+			if n == 1 {
+				return one
+			}
+			return many
+		},
+		"list":  func(v ...string) []string { return v },
+		"human": func(s string) string { return strings.ReplaceAll(s, "_", " ") },
+		"deref": func(b *bool) bool { return b != nil && *b },
+		"pad2":  func(n int) string { return fmt.Sprintf("%02d", n) },
 		"bar": func(a, b, w int) string {
 			if b <= 0 {
 				return "[" + strings.Repeat("-", w) + "]"

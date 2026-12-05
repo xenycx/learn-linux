@@ -650,7 +650,7 @@ func (d Deps) SuggestCourses(ctx context.Context, r Run) (map[string]any, error)
 		pathText = strings.Join(lines, "\n")
 	}
 	// Used ideas too (created or dismissed), so the AI does not offer them again.
-	rows, err = d.DB.Query(ctx, `select title from course_ideas order by id desc limit 300`)
+	rows, err = d.DB.Query(ctx, `select title from course_ideas where not rejected order by id desc limit 300`)
 	if err != nil {
 		return nil, err
 	}
@@ -658,14 +658,33 @@ func (d Deps) SuggestCourses(ctx context.Context, r Run) (map[string]any, error)
 	if err != nil {
 		return nil, err
 	}
-	ideaText := strings.Join(ideas, "; ")
+	// Rejected ideas, with the admin's reason: never offer anything like them.
+	rows, err = d.DB.Query(ctx, `select title, coalesce(reject_reason, '') from course_ideas where rejected order by id desc limit 100`)
+	if err != nil {
+		return nil, err
+	}
+	var rejected []string
+	for rows.Next() {
+		var t, why string
+		if err := rows.Scan(&t, &why); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		ideas = append(ideas, t)
+		if why = strings.TrimSpace(why); why != "" {
+			t += " (" + why + ")"
+		}
+		rejected = append(rejected, t)
+	}
+	rows.Close()
+	ideaText := strings.Join(ideas[:len(ideas)-len(rejected)], "; ")
 	if ideaText == "" {
 		ideaText = "none"
 	}
 	var res struct {
 		Ideas []map[string]any `json:"ideas"`
 	}
-	if err := d.AI.chatInto(ctx, []Msg{{"system", SuggestSystem()}, {"user", SuggestUser(pathText, ideaText)}},
+	if err := d.AI.chatInto(ctx, []Msg{{"system", SuggestSystem()}, {"user", SuggestUser(pathText, ideaText, strings.Join(rejected, "; "))}},
 		Opts{Label: "suggest courses", JobID: r.JobID, MaxTokens: 8000}, &res); err != nil {
 		return nil, err
 	}

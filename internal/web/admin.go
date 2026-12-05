@@ -158,7 +158,7 @@ func scanCourseRow(r pgx.Row) (*learn.Course, error) {
 
 // ---------- dashboard ----------
 
-type courseStats struct{ Total, Published, Review, Busy, Flagged, Stale int }
+type courseStats struct{ Total, Published, Review, Busy, Flagged, Stale, Written int }
 
 type adminCourseRow struct {
 	learn.Course
@@ -196,6 +196,7 @@ type adminHomeData struct {
 	Busy     bool
 	Flash    string
 	FormIdea *idea
+	Rejected []idea
 }
 
 func releaseLabel(r string) string {
@@ -233,7 +234,8 @@ func (s *Server) adminHome(w http.ResponseWriter, r *http.Request) {
 		count(*) filter (where status in ('needs_review','failed'))::int,
 		count(*) filter (where status in ('queued','generating','verifying','translating'))::int,
 		count(*) filter (where status = 'published' and coalesce((verification->>'recheck')::boolean, false))::int,
-		count(*) filter (where status = 'published' and workbook is not null and verified_with < $1)::int
+		count(*) filter (where status = 'published' and workbook is not null and verified_with < $1)::int,
+		count(*) filter (where workbook is not null and workbook <> '{}'::jsonb)::int
 		from course_days group by course_id`, lab.VerifyVersion)
 	if err != nil {
 		s.fail(w, r, err)
@@ -242,7 +244,7 @@ func (s *Server) adminHome(w http.ResponseWriter, r *http.Request) {
 	for srows.Next() {
 		var id int
 		var st courseStats
-		if err := srows.Scan(&id, &st.Total, &st.Published, &st.Review, &st.Busy, &st.Flagged, &st.Stale); err != nil {
+		if err := srows.Scan(&id, &st.Total, &st.Published, &st.Review, &st.Busy, &st.Flagged, &st.Stale, &st.Written); err != nil {
 			srows.Close()
 			s.fail(w, r, err)
 			return
@@ -262,6 +264,20 @@ func (s *Server) adminHome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.Ideas, err = pgx.CollectRows(irows, func(r pgx.CollectableRow) (idea, error) {
+		var i idea
+		err := r.Scan(&i.ID, &i.Title, &i.Goal, &i.Level, &i.Days, &i.Rationale, &i.Prereqs)
+		return i, err
+	})
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	rrows, err := s.DB.Query(ctx, `select id, title, goal, level, days, coalesce(reject_reason, ''), prereqs from course_ideas where rejected order by id desc limit 30`)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	d.Rejected, err = pgx.CollectRows(rrows, func(r pgx.CollectableRow) (idea, error) {
 		var i idea
 		err := r.Scan(&i.ID, &i.Title, &i.Goal, &i.Level, &i.Days, &i.Rationale, &i.Prereqs)
 		return i, err
@@ -378,14 +394,15 @@ func (s *Server) adminHomeAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var id int
-		err = s.DB.QueryRow(ctx, `insert into courses (slug, title, brief, primary_lang, prereq_course_ids, settings) values ($1, $2, $3, $4, $5, $6) returning id`,
+		ideaID, _ := strconv.Atoi(f.Get("ideaId"))
+		err = s.DB.QueryRow(ctx, `insert into courses (slug, title, brief, primary_lang, prereq_course_ids, settings, idea_id) values ($1, $2, $3, $4, $5, $6, nullif($7, 0)) returning id`,
 			slug, map[string]string{lang: title}, learn.Brief{Goal: goal, Level: level, Days: days, Notes: strings.TrimSpace(f.Get("notes"))},
-			lang, prereqs, learn.CourseSettings{Release: release, Translate: f.Get("translate") == "on"}).Scan(&id)
+			lang, prereqs, learn.CourseSettings{Release: release, Translate: f.Get("translate") == "on"}, ideaID).Scan(&id)
 		if err != nil {
 			s.fail(w, r, err)
 			return
 		}
-		if ideaID, _ := strconv.Atoi(f.Get("ideaId")); ideaID > 0 {
+		if ideaID > 0 {
 			_, _ = s.DB.Exec(ctx, `update course_ideas set used = true where id = $1`, ideaID)
 		}
 		if _, err := s.Jobs.Enqueue(ctx, jobs.PlanCourse, map[string]any{"courseId": id}, uid); err != nil {
@@ -398,10 +415,22 @@ func (s *Server) adminHomeAction(w http.ResponseWriter, r *http.Request) {
 		s.enqueueBack(w, r, jobs.RecheckDays, map[string]any{"force": true}, "/admin", "Re-check queued")
 	case "suggest":
 		s.enqueueBack(w, r, jobs.SuggestCourses, map[string]any{}, "/admin", "Asking the AI for ideas")
-	case "dismissIdea":
+	case "rejectIdea":
 		id, _ := strconv.Atoi(f.Get("id"))
-		_, _ = s.DB.Exec(ctx, `update course_ideas set used = true where id = $1`, id)
-		back(w, r, "/admin", "Idea dismissed")
+		why := strings.TrimSpace(f.Get("reason"))
+		if len(why) > 300 {
+			why = why[:300]
+		}
+		_, err := s.DB.Exec(ctx, `update course_ideas set used = true, rejected = true, reject_reason = nullif($2, '') where id = $1`, id, why)
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		back(w, r, "/admin", "Idea rejected. The AI will not suggest anything like it.")
+	case "unrejectIdea":
+		id, _ := strconv.Atoi(f.Get("id"))
+		_, _ = s.DB.Exec(ctx, `update course_ideas set used = false, rejected = false, reject_reason = null where id = $1 and rejected`, id)
+		back(w, r, "/admin", "Idea is back in the list")
 	case "autopilotSave", "autopilotToggle", "autopilotRunNow":
 		if s.Pilot == nil {
 			formErr(w, "The autopilot is not running in this server")
