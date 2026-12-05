@@ -92,17 +92,24 @@ class Lab extends EventTarget {
 		for (const s of this.sinks) s(b);
 	}
 
+	/** Starts a login shell; resolves once it prints its first output (the prompt). */
 	private async openShell() {
 		if (!this.vm) return;
 		const pty = await this.vm.spawn('bash', ['-l'], { cols: this.size.cols, rows: this.size.rows, cwd: '/home/user' });
 		this.pty = pty;
 		const reader = pty.output.getReader();
+		let spoke: () => void = () => {};
+		const first = new Promise<void>((res) => (spoke = res));
 		(async () => {
 			for (;;) {
 				const { value, done } = await reader.read();
 				if (done) break;
-				if (value) this.emit(value);
+				if (value) {
+					this.emit(value);
+					spoke();
+				}
 			}
+			spoke();
 		})();
 		pty.ended.then(() => {
 			if (this.vm && this.pty === pty) {
@@ -110,6 +117,8 @@ class Lab extends EventTarget {
 				void this.openShell();
 			}
 		});
+		// Keep the boot screen until the prompt is there, at most 20 s.
+		await Promise.race([first, new Promise((r) => setTimeout(r, 20000))]);
 	}
 
 	private banner() {

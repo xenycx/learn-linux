@@ -451,12 +451,33 @@ func (s *Server) day(w http.ResponseWriter, r *http.Request, lang string) {
 		"lang": lang, "dayId": day.ID, "courseId": c.ID, "signedIn": uid != "", "base": base, "step": step,
 		"release": release, "prevDayIds": prevIDs, "completed": d.Completed, "concept": d.Concept,
 		"exercises": cex, "examples": cexample, "answers": answers, "prefix": strconv.Itoa(day.ID),
-		"user": map[string]any{"username": name, "displayName": display, "greeting": []string{i18n.T(lang, "labHello", display, name), i18n.T(lang, "labHelloSub")}},
+		"user": map[string]any{"username": name, "displayName": display, "greeting": []string{i18n.T("en", "labHello", display, name), i18n.T("en", "labHelloSub")}},
 		"crew": crewClient(d.Crew, lang),
+		"met":  s.metNames(r.Context(), uid),
 		"t":    clientStrings(lang),
 	}
 	title := wb.Title + " · " + d.CourseTitle
 	s.render(w, r, 200, "day", Page{Lang: lang, Title: title, Path: strings.TrimPrefix(base, "/"+lang) + stepSuffix(step), Class: "day", Data: d})
+}
+
+// metNames is the crew a signed-in learner has met on any device.
+func (s *Server) metNames(ctx context.Context, uid string) []string {
+	out := []string{}
+	if uid == "" {
+		return out
+	}
+	rows, err := s.DB.Query(ctx, `select crew from crew_met where user_id = $1`, uid)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var n string
+		if rows.Scan(&n) == nil {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 func stepSuffix(step string) string {

@@ -109,7 +109,7 @@ func (s *Server) placement(w http.ResponseWriter, r *http.Request, lang string) 
 	}
 	d := placementData{Blocks: len(blocks), Client: map[string]any{
 		"lang": lang, "signedIn": UserOf(r) != nil, "blocks": blocks, "courses": courses, "t": t,
-		"user": map[string]any{"username": name, "displayName": display, "greeting": []string{i18n.T(lang, "labHello", display, name), i18n.T(lang, "labHelloSub")}},
+		"user": map[string]any{"username": name, "displayName": display, "greeting": []string{i18n.T("en", "labHello", display, name), i18n.T("en", "labHelloSub")}},
 	}}
 	s.render(w, r, 200, "placement", Page{Lang: lang, Title: i18n.T(lang, "placementTitle"), Path: "/placement", Class: "placement", Data: d})
 }

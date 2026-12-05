@@ -15,6 +15,7 @@ type Data = {
 	review?: boolean;
 	courseId: number;
 	signedIn: boolean;
+	met?: string[];
 	base: string;
 	step: Step;
 	release: string;
@@ -230,6 +231,7 @@ const lineup = new Map($$<HTMLElement>('.lineup .member').map((m) => [m.dataset.
 const faceSVG = new Map([...lineup].map(([n, m]) => [n, $('svg.face', m)!.outerHTML]));
 const dockCrew = $('#dock-crew')!;
 const usedNow = new Set<string>();
+met.seed(D.met);
 for (const [name, m] of lineup) if (met.has(name)) m.classList.replace('unmet', 'lit');
 
 const toast = $('#toast')!;

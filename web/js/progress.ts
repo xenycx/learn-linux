@@ -127,6 +127,14 @@ export const met = {
 	has(name: string) {
 		return name in this.all();
 	},
+	/** Adds names the server already knows (met on another device). */
+	seed(names: string[] | undefined) {
+		if (!names?.length) return;
+		const m = this.all();
+		let changed = false;
+		for (const n of names) if (!(n in m)) ((m[n] = Date.now()), (changed = true));
+		if (changed) localStorage.setItem(CREW, JSON.stringify(m));
+	},
 	/** Returns true the first time. */
 	add(name: string) {
 		const m = this.all();
