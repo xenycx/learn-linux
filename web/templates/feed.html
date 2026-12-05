@@ -4,7 +4,8 @@
   <div class="prof-grid">
     <div class="prof-main">
       <header class="page-h"><h1>{{.T "feedTitle"}}</h1></header>
-      {{if not $v.Following}}<div class="guest-card"><p>{{.T "feedNoFollows"}}</p><a class="btn small go" href="/{{.Lang}}/people">{{icon "search" 15}} {{.T "findPeople"}}</a></div>
+      {{if not $v.Following}}<div class="empty-term"><div class="et-bar">[<b>{{with .User}}{{.LabName}}{{end}}</b>@rocky9 ~]$ tail -f ~/feed</div>
+        <div class="et-body"><pre>tail: ~/feed: no one to follow yet</pre><p>{{.T "feedNoFollows"}}</p><a class="btn small go" href="/{{.Lang}}/people">{{icon "search" 15}} {{.T "findPeople"}}</a></div></div>
       {{else}}{{template "feed-list" (dict "P" $p "Days" $v.Feed "Who" true)}}
         {{if $v.More}}<p class="more"><a class="btn small plain" href="?before={{$v.More}}">{{.T "older"}} {{icon "arrow-right" 14}}</a></p>{{end}}{{end}}
     </div>
