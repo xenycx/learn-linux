@@ -4,11 +4,9 @@
 // Paths: every ~/... path in a task must exist after setup or after the solution.
 // Together: as in the learner's lab, all setups run first (page order), then
 // each solution; every check must still pass (no setup may undo another's files).
-import { existsSync } from 'node:fs';
-import { env } from '$env/dynamic/private';
 import { exercisesOf, type Workbook } from '$lib/workbook';
 import type { Failure } from './prompts';
-import { personalizeScript } from '$lib/vm/personalize';
+import { run, stop, withLab, type VM } from './labvm';
 
 /**
  * Version of the verifier rules. Bump it when the checks get stricter: the
@@ -17,30 +15,6 @@ import { personalizeScript } from '$lib/vm/personalize';
  * 1: task paths must exist; all setups run together in page order.
  */
 export const VERIFY_VERSION = 1;
-
-type Res = { exitCode: number | null; stdout: string; stderr: string };
-type VM = { exec: (f: string, a: string[], o: Record<string, unknown>) => Promise<Res> };
-
-export function imagePath(): string {
-	const candidates = [env.VM_IMAGE_PATH, `${env.VM_DIR || 'vm'}/rocky9.erofs`, 'out/rocky9.erofs'];
-	const found = candidates.find((p) => p && existsSync(p));
-	if (!found) throw new Error('lab image not found (set VM_IMAGE_PATH or run scripts/fetch-vm.mjs)');
-	return found;
-}
-
-async function boot(): Promise<VM> {
-	const { createKernel } = await import('unkernel');
-	const vm = (await createKernel({ distro: imagePath(), memoryMiB: Number(env.VM_MEMORY_MIB ?? 640) })) as unknown as VM;
-	// Same as a learner's lab: uid 1000 is named after the learner, not "user".
-	// A check that hard-codes the name "user" fails here, as it would for them.
-	await run(vm, personalizeScript('tester', 'Test Learner'), 'root');
-	return vm;
-}
-const run = (vm: VM, script: string, user: string): Promise<Res> =>
-	vm
-		.exec('bash', ['-c', script], { user, signal: AbortSignal.timeout(90_000) })
-		.catch((e: unknown) => ({ exitCode: -1, stdout: '', stderr: String((e as Error)?.message ?? e) }));
-const stop = (vm: VM) => vm.exec('poweroff', [], { user: 'root' }).catch(() => {});
 
 /** Home paths named in a task's code spans (`~/day1/logs`, `/home/user/x.txt`). */
 export function taskPaths(task: string): string[] {
@@ -58,10 +32,14 @@ async function missing(vm: VM, paths: string[]): Promise<string[]> {
 	return r.stdout.split('\n').filter(Boolean);
 }
 
-export async function verifyWorkbook(wb: Workbook, log: (s: string) => void = () => {}) {
+export function verifyWorkbook(wb: Workbook, log: (s: string) => void = () => {}) {
+	return withLab((fresh) => verifyIn(fresh, wb, log), log);
+}
+
+async function verifyIn(fresh: () => Promise<VM>, wb: Workbook, log: (s: string) => void) {
 	const failures: Failure[] = [];
 	for (const ex of exercisesOf(wb)) {
-		const vm = await boot();
+		const vm = await fresh();
 		try {
 			const s = await run(vm, ex.setup, 'root');
 			if (s.exitCode !== 0) {
@@ -106,7 +84,7 @@ export async function verifyWorkbook(wb: Workbook, log: (s: string) => void = ()
 	// The learner's lab runs every setup once, in page order, before any work.
 	const all = exercisesOf(wb);
 	if (all.length > 1 && !failures.length) {
-		const vm = await boot();
+		const vm = await fresh();
 		try {
 			for (const ex of all) await run(vm, ex.setup, 'root');
 			for (const ex of all) {
@@ -128,7 +106,7 @@ export async function verifyWorkbook(wb: Workbook, log: (s: string) => void = ()
 	}
 	const examples = wb.sections.filter((s) => s.type === 'example');
 	if (examples.length) {
-		const vm = await boot();
+		const vm = await fresh();
 		try {
 			for (const [i, ex] of examples.entries()) {
 				if (ex.type !== 'example') continue;

@@ -3,6 +3,7 @@ import { and, desc, eq, sql as dsql } from 'drizzle-orm';
 import { db, schema } from '$lib/server/db';
 import { Workbook, proseOf, withProse, exercisesOf } from '$lib/workbook';
 import { verifyWorkbook } from '$lib/server/ai/verify';
+import { labBusy } from '$lib/server/ai/labvm';
 import { plain } from '$lib/server/ai/generate';
 
 const BUSY = ['queued', 'generating', 'verifying', 'translating'];
@@ -52,8 +53,6 @@ function parseWb(raw: unknown, label: string) {
 	return { wb: r.data };
 }
 
-let vmBusy = false; // one admin VM check at a time (the server has little memory)
-
 export const actions = {
 	/** Save both languages. Structure and scripts come from the primary language. */
 	save: async ({ request, params }) => {
@@ -97,17 +96,13 @@ export const actions = {
 			wb.challenge = undefined;
 			if (!wb.sections.length) return fail(400, { message: `No exercise ${only}` });
 		}
-		if (vmBusy) return fail(429, { message: 'Another check is running. Try again in a moment.' });
-		vmBusy = true;
+		// One lab user at a time (jobs too): the server has little memory.
+		if (labBusy()) return fail(429, { message: 'The lab is busy with another check or a job. Try again in a moment.' });
 		const log: string[] = [];
-		try {
-			const r = await verifyWorkbook(wb, (s) => log.push(s.trim()));
-			// Real outputs of the examples, so the editor can show them.
-			const outputs = only ? [] : wb.sections.map((s) => (s.type === 'example' ? (s.output ?? '') : null));
-			return { checked: true, only, ok: r.ok, failures: r.failures, log, outputs };
-		} finally {
-			vmBusy = false;
-		}
+		const r = await verifyWorkbook(wb, (s) => log.push(s.trim()));
+		// Real outputs of the examples, so the editor can show them.
+		const outputs = only ? [] : wb.sections.map((s) => (s.type === 'example' ? (s.output ?? '') : null));
+		return { checked: true, only, ok: r.ok, failures: r.failures, log, outputs };
 	},
 
 	restore: async ({ request, params }) => {
