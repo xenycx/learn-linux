@@ -20,7 +20,8 @@ one runs. Switching and switching back are both a start command change.
 
 ## Switch
 1. In RivetPanel, app "Learn Linux", set the start command to
-   `./bin/learnlinux serve` (instead of `node build`). Keep everything else:
+   `node server.mjs` (instead of `node build`). The Node runtime only allows
+   `node` as the command, so `server.mjs` runs `bin/learnlinux serve`. Keep everything else:
    build `sh scripts/rivet-build.sh`, release `npm run db:migrate`, health `/healthz`.
 2. Restart. The build is cached, so this takes about 15 s.
 3. Check:
