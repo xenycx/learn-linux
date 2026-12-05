@@ -184,7 +184,21 @@
   "pathLead": "კურსები რიგით. ყოველი წინას აგრძელებს.",
   "keysHint": "ღილაკები 1 2 3 ცვლის ნაბიჯს",
   "typeHint": "დააჭირე ბრძანებას და ტერმინალში ჩაიწერება.",
-  "crewCount": "%[1]v / %[2]v გაცნობილი"
+  "crewCount": "%[1]v / %[2]v გაცნობილი",
+  "rosterTitle": "შენი გუნდი",
+  "rosterLead": "ყველა ბრძანება, რომელსაც იყენებ, შენს გუნდში შედის. ნაცრისფრები ჯერ არ გაგიცვნია.",
+  "fam.nav": "გადაადგილება",
+  "fam.files": "ფაილები",
+  "fam.text": "ტექსტი",
+  "fam.users": "მომხმარებლები",
+  "fam.system": "სისტემა",
+  "fam.network": "ქსელი",
+  "fam.help": "დახმარება",
+  "certBy": "ნამდვილ Linux-ზე შემოწმებული, სავარჯიშო სავარჯიშოთი.",
+  "getCertificate": "აიღე სერტიფიკატი",
+  "reviewNone": "ჯერ რამდენიმე სავარჯიშო გააკეთე, მერე მოითხოვე.",
+  "reviewLead": "შენთვის დაწერილი მოკლე რვეული, იმაზე, რაც გასამეორებელი გაქვს.",
+  "skipToContent": "გადადი შინაარსზე"
  },
  "en": {
   "siteName": "Linux Workshop",
@@ -371,6 +385,20 @@
   "pathLead": "Courses in order. Each one builds on the last.",
   "keysHint": "Keys 1 2 3 switch steps",
   "typeHint": "Click a command and it is typed in the terminal.",
-  "crewCount": "%[1]v of %[2]v met"
+  "crewCount": "%[1]v of %[2]v met",
+  "rosterTitle": "Your crew",
+  "rosterLead": "Every command you use joins your crew. Grey ones you have not met yet.",
+  "fam.nav": "Getting around",
+  "fam.files": "Files",
+  "fam.text": "Text",
+  "fam.users": "Users",
+  "fam.system": "System",
+  "fam.network": "Network",
+  "fam.help": "Help",
+  "certBy": "Checked on real Linux, exercise by exercise.",
+  "getCertificate": "Get the certificate",
+  "reviewNone": "Practise a few exercises first, then ask for one.",
+  "reviewLead": "A short workbook made for you, from what you need to review.",
+  "skipToContent": "Skip to content"
  }
 }

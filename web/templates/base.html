@@ -11,7 +11,7 @@
 {{block "head" .}}{{end}}
 </head>
 <body class="{{.Class}}">
-<a class="sr" href="#main">Skip to content</a>
+<a class="sr" href="#main">{{.T "skipToContent"}}</a>
 <header class="bar">
   <a class="brand" href="/{{.Lang}}">{{face "bash" 30}}<span>{{.T "siteName"}}</span></a>
   {{block "crumbs" .}}{{end}}

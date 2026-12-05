@@ -1,7 +1,8 @@
 {{define "crumbs"}}{{$d := .Data}}<nav class="crumbs" aria-label="breadcrumb">
-  <a class="course-crumb" href="/{{.Lang}}/c/{{$d.Course.Slug}}">{{$d.CourseTitle}}</a>
+  {{if $d.Review}}<a href="/{{.Lang}}/me">{{.T "profile"}}</a><span class="sep">/</span><span>{{.T "reviewWorkbook"}}</span>
+  {{else}}<a class="course-crumb" href="/{{.Lang}}/c/{{$d.Course.Slug}}">{{$d.CourseTitle}}</a>
   <span class="sep">/</span>
-  <span class="num">{{.T "dayOf" $d.Day.Day (len $d.Nav)}}</span>
+  <span class="num">{{.T "dayOf" $d.Day.Day (len $d.Nav)}}</span>{{end}}
 </nav>{{end}}
 
 {{define "main"}}{{$d := .Data}}{{$lang := .Lang}}{{$p := .}}
@@ -11,7 +12,7 @@
   <header class="day-head">
     <h1>{{$d.WB.Title}}</h1>
     <p class="day-meta">
-      <span class="num">{{icon "book" 16}} {{.T "dayOf" $d.Day.Day (len $d.Nav)}}</span>
+      {{if $d.Review}}<span>{{icon "retry" 16}} {{.T "reviewWorkbook"}}</span>{{else}}<span class="num">{{icon "book" 16}} {{.T "dayOf" $d.Day.Day (len $d.Nav)}}</span>{{end}}
       <span class="num">{{.T "minutes" $d.WB.EstimatedMinutes}}</span>
       {{if $d.Crew}}<span class="num">{{.T "newCrew" (len $d.Crew)}}</span>{{end}}
       {{if $d.Completed}}<span style="color:var(--ok)">{{icon "check" 16}} {{.T "completed"}}</span>{{end}}
@@ -138,7 +139,7 @@
       <p class="day-summary">{{.T "noQuiz"}}</p>
     {{end}}
 
-    <div class="finish{{if $d.Completed}} done{{end}}" id="finish">
+    {{if not $d.Review}}<div class="finish{{if $d.Completed}} done{{end}}" id="finish">
       <h2 id="finish-title">{{if $d.Completed}}{{.T "dayComplete"}}{{else}}{{.T "finishLead"}}{{end}}</h2>
       {{if $d.Crew}}<div class="crew-row">{{range $d.Crew}}{{face . 36}}{{end}}</div>{{end}}
       <div class="row">
@@ -148,7 +149,7 @@
         <a class="btn plain big" href="/{{$lang}}/c/{{$d.Course.Slug}}">{{.T "backToCourse"}}</a>
       </div>
       {{if not .User}}<p style="margin:0;color:var(--faint);font-size:.88rem">{{.T "guestNote"}}</p>{{end}}
-    </div>
+    </div>{{end}}
   </section>
   </div>
 </div>

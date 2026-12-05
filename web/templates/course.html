@@ -14,6 +14,7 @@
   <div class="go">
     {{if $d.Days}}<div class="meter" style="width:220px" role="img" aria-label="{{.T "courseProgress" $d.Done (len $d.Days)}}"><i style="--p:{{pct $d.Done (len $d.Days)}}"></i></div>
     <span class="num" style="color:var(--quiet);font-size:.9rem">{{.T "courseProgress" $d.Done (len $d.Days)}}</span>{{end}}
+    {{if and $d.SignedIn $d.Days (eq $d.Done (len $d.Days))}}<a class="btn go big" href="/{{$lang}}/c/{{$d.Course.Slug}}/certificate">{{icon "spark" 17}} {{.T "getCertificate"}}</a>{{end}}
     {{with $d.Resume}}<a class="btn go big" href="{{.Href}}">{{if $d.Done}}{{$p.T "continue"}}{{else}}{{$p.T "start"}}{{end}}: {{$p.T "day"}} {{.N}} {{icon "arrow-right" 17}}</a>{{end}}
   </div>
 </header>

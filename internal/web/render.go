@@ -67,7 +67,7 @@ func funcs() template.FuncMap {
 		},
 		"lower":  strings.ToLower,
 		"letter": func(i int) string { return string(rune('A' + i)) },
-		"icon": icon,
+		"icon":   icon,
 		"mem": func(name, lang string, unmet bool) map[string]any {
 			return map[string]any{"Name": name, "Lang": lang, "Unmet": unmet}
 		},

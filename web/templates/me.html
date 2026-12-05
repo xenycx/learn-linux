@@ -1,0 +1,77 @@
+{{define "main"}}{{$d := .Data}}{{$p := .}}{{$lang := .Lang}}
+<div class="page-wide">
+  <header class="me-head">
+    <h1>{{.T "profile"}}</h1>
+    {{with .User}}<p class="lead">[<b>{{.LabName}}</b>@rocky9 ~]$</p>
+    <form method="post" action="/auth/logout"><button class="btn small plain">{{$p.T "signOut"}}</button></form>{{end}}
+  </header>
+
+  {{if not $d.SignedIn}}
+    <p class="lead">{{.T "guestNote"}} {{.T "signInWhy"}}</p>
+    <a class="btn go" href="/{{.Lang}}/login?next=/{{.Lang}}/me">{{.T "signIn"}}</a>
+  {{else}}
+    <section class="me-courses">
+      {{if not $d.Courses}}<p class="lead">{{.T "noProgress"}}</p>{{end}}
+      <ul class="days">
+      {{range $d.Courses}}
+        <li><a href="/{{$lang}}/c/{{.Slug}}">
+          <span class="dn num">{{.Done}}</span>
+          <div><div class="t">{{.Title}}</div>
+            <div class="m"><span class="num">{{$p.T "courseProgress" .Done .Total}}</span>{{if .Passed}}<span style="color:var(--ok)">{{$p.T "passedByTest"}}</span>{{end}}</div></div>
+          <span class="st">{{if and .Total (ge .Done .Total)}}{{icon "check" 16}} {{$p.T "completed"}}{{else}}{{icon "arrow-right" 16}}{{end}}</span>
+        </a></li>
+      {{end}}
+      </ul>
+    </section>
+  {{end}}
+
+  <section class="roster" aria-labelledby="roster-h">
+    <div class="path-head"><h2 id="roster-h">{{.T "rosterTitle"}} <span class="num" id="roster-count" style="color:var(--faint);font-size:.6em"></span></h2><p>{{.T "rosterLead"}}</p></div>
+    {{range $d.Families}}
+      <h3 class="fam" style="--rib:{{.Color}}">{{$p.T (printf "fam.%s" .Name)}}</h3>
+      <div class="roster-grid">
+        {{range .Members}}{{template "member" (mem .Name $lang (not (index $d.Learned .Name)))}}{{end}}
+      </div>
+    {{end}}
+  </section>
+
+  {{if $d.SignedIn}}
+  <div class="links">
+    <section>
+      <h2>{{.T "knownConcepts"}} <span class="num">{{len $d.Known}}</span></h2>
+      <div class="concepts">{{range $d.Known}}<span class="concept" title="{{.ID}}">{{.Name}}</span>{{end}}</div>
+      <h2 style="margin-top:1.4rem">{{.T "weakConcepts"}}</h2>
+      <div class="concepts">{{range $d.Weak}}<span class="concept weak" title="{{.ID}}">{{.Name}}</span>{{end}}</div>
+    </section>
+    <section>
+      <h2>{{.T "reviewWorkbook"}}</h2>
+      <p class="lead" style="font-size:.95rem">{{if or $d.Known $d.Weak}}{{.T "reviewLead"}}{{else}}{{.T "reviewNone"}}{{end}}</p>
+      <form method="post" action="/{{.Lang}}/me/review"><button class="btn go" {{if or (not $d.CanReview) (not (or $d.Known $d.Weak))}}disabled{{end}}>{{.T "makeReview"}}</button></form>
+      {{if $d.Queued}}<p class="lead" style="font-size:.9rem">{{.T "reviewQueued"}}</p>{{end}}
+      <ul class="reviews">
+        {{range $d.Reviews}}<li>{{if eq .Status "ready"}}<a href="/{{$lang}}/review/{{.ID}}">#{{.ID}}</a>{{else}}<span>#{{.ID}}</span>{{end}} <span class="pill {{.Status}}">{{.Status}}</span> <code>{{range $i, $c := .Concepts}}{{if $i}}, {{end}}{{$c}}{{end}}</code></li>{{end}}
+      </ul>
+    </section>
+  </div>
+  {{end}}
+
+  {{if $d.Placement}}
+  <section class="links" style="grid-template-columns:1fr">
+    <section style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap">
+      <div><h2>{{.T "placementTitle"}}</h2><p class="lead" style="font-size:.95rem;margin:.3rem 0 0">{{if $d.Passed}}{{.T "placementMeTaken"}}{{else}}{{.T "placementMeLead"}}{{end}}</p></div>
+      <a class="btn{{if not $d.Passed}} go{{end}}" href="/{{.Lang}}/placement">{{if $d.Passed}}{{.T "placementRetake"}}{{else}}{{.T "placementStart"}}{{end}}</a>
+    </section>
+  </section>
+  {{end}}
+</div>
+{{end}}
+{{define "scripts"}}<script type="module">
+try {
+  const met = JSON.parse(localStorage.getItem('ll-crew-v1') ?? '{}');
+  const all = document.querySelectorAll('.roster .member');
+  for (const el of all) if (el.dataset.crew in met) el.classList.replace('unmet', 'lit');
+  const n = document.querySelectorAll('.roster .member:not(.unmet)').length;
+  document.getElementById('roster-count').textContent = n + ' / ' + all.length;
+} catch {}
+{{if .Data.Reviews}}{{range .Data.Reviews}}{{if or (eq .Status "queued") (eq .Status "generating")}}setTimeout(() => location.reload(), 8000);{{break}}{{end}}{{end}}{{end}}
+</script>{{end}}

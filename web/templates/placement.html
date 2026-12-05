@@ -1,0 +1,35 @@
+{{define "main"}}{{$d := .Data}}
+<div class="pl" id="pl">
+  <section class="narrow pl-intro" id="pl-intro">
+    <div class="faces-row">{{face "find" 56}}{{face "grep" 56}}{{face "test" 56}}</div>
+    <h1 tabindex="-1">{{.T "placementTitle"}}</h1>
+    <p class="lead">{{.T "placementLead"}}</p>
+    {{if $d.Blocks}}
+      <ul class="rules">
+        <li>{{icon "quiz" 18}} {{.T "placementRule1"}}</li>
+        <li>{{icon "check" 18}} {{.T "placementRule2"}}</li>
+        <li>{{icon "route" 18}} {{.T "placementRule3"}}</li>
+      </ul>
+      <p class="note">{{.T "placementNote"}} {{.T "placementReplaces"}}</p>
+      <div class="cta-row"><button class="btn go big" id="pl-start">{{.T "placementStart"}} {{icon "arrow-right" 17}}</button><span class="num note">{{.T "placementCount" $d.Blocks}}</span></div>
+    {{else}}
+      <p class="lead">{{.T "placementNone"}}</p>
+    {{end}}
+  </section>
+  <section class="pl-run" id="pl-run" hidden>
+    <ol class="rail" id="pl-rail"></ol>
+    <div class="pl-grid">
+      <div class="pl-main" id="pl-main"></div>
+      <aside class="dock pl-dock" id="pl-dock" hidden>
+        <div class="dock-head"><span class="dot busy" id="lab-dot"></span><span class="who">[<b>{{if .User}}{{.User.LabName}}{{else}}guest{{end}}</b>@rocky9 ~]$</span><span class="state" id="lab-state"></span></div>
+        <div class="term" id="term"></div>
+      </aside>
+    </div>
+  </section>
+</div>
+{{end}}
+{{define "scripts"}}{{$d := .Data}}
+<link rel="stylesheet" href="{{call .Assets "placement.css"}}">
+<script id="pl-data" type="application/json">{{json $d.Client}}</script>
+<script type="module" src="{{call .Assets "placement.js"}}"></script>
+{{end}}

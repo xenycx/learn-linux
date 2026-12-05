@@ -1,0 +1,14 @@
+{{define "main"}}{{$d := .Data}}
+<section class="narrow login-box">
+  <div class="faces-row">{{face "whoami" 56}}{{face "ssh" 56}}{{face "sudo" 56}}</div>
+  <h1>{{.T "signIn"}}</h1>
+  <p class="lead">{{.T "signInWhy"}}</p>
+  <div class="stack">
+    {{if not (or $d.Providers.GitHub $d.Providers.Google $d.Providers.Dev)}}<p class="lead">{{.T "noProviders"}}</p>{{end}}
+    {{if $d.Providers.GitHub}}<a class="btn go big" href="/auth/github?next={{$d.Next}}">{{.T "signInWith" "GitHub"}}</a>{{end}}
+    {{if $d.Providers.Google}}<a class="btn big" href="/auth/google?next={{$d.Next}}">{{.T "signInWith" "Google"}}</a>{{end}}
+    {{if $d.Providers.Dev}}<form method="post" action="/auth/dev?next={{$d.Next}}"><button class="btn big" style="width:100%">{{.T "devLogin"}}</button></form>{{end}}
+    <a class="btn plain" href="/{{.Lang}}">{{.T "guestNote"}}</a>
+  </div>
+</section>
+{{end}}

@@ -14,6 +14,7 @@ import (
 	"github.com/xenycx/learn-linux/internal/assets"
 	"github.com/xenycx/learn-linux/internal/auth"
 	"github.com/xenycx/learn-linux/internal/config"
+	"github.com/xenycx/learn-linux/internal/jobs"
 	"github.com/xenycx/learn-linux/internal/learn"
 )
 
@@ -23,6 +24,7 @@ type Server struct {
 	Auth   *auth.Store
 	Learn  *learn.Store
 	Assets *assets.Bundle
+	Jobs   *jobs.Queue
 	Root   string // the repo root (web/, node_modules/)
 	Dev    bool   // reload templates and assets on every page
 	mux    *http.ServeMux
@@ -45,7 +47,7 @@ func New(cfg config.Config, pool *pgxpool.Pool) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{Cfg: cfg, DB: pool, Auth: &auth.Store{DB: pool, Cfg: cfg}, Learn: &learn.Store{DB: pool},
+	s := &Server{Cfg: cfg, DB: pool, Auth: &auth.Store{DB: pool, Cfg: cfg}, Learn: &learn.Store{DB: pool}, Jobs: jobs.New(pool),
 		Assets: b, Root: root, Dev: dev, mux: http.NewServeMux()}
 	if err := s.loadTemplates(); err != nil {
 		return nil, err

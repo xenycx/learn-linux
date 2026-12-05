@@ -1,0 +1,544 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T11:57:14+00:00",
+  "title": "Design System: Linux Workshop",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "#0e0e12",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252527",
+          "#414245",
+          "#616165",
+          "#828287",
+          "#a4a4a9",
+          "#c9c9cd",
+          "#eeeef1"
+        ]
+      },
+      "sunk": {
+        "role": "neutral",
+        "displayName": "Sunk",
+        "canonical": "#0a0a0d",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252526",
+          "#424244",
+          "#616164",
+          "#828286",
+          "#a4a4a8",
+          "#c9c9cc",
+          "#eeeef0"
+        ]
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Raised",
+        "canonical": "#17171d",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252528",
+          "#414146",
+          "#606067",
+          "#818189",
+          "#a4a4ab",
+          "#c8c8ce",
+          "#eeeef2"
+        ]
+      },
+      "raised-2": {
+        "role": "neutral",
+        "displayName": "Raised 2",
+        "canonical": "#1e1e26",
+        "tonalRamp": [
+          "#0b0b0d",
+          "#252529",
+          "#414148",
+          "#606069",
+          "#81818b",
+          "#a4a4ad",
+          "#c8c8d0",
+          "#eeeef3"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "#26262f",
+        "tonalRamp": [
+          "#0b0b0d",
+          "#242529",
+          "#414148",
+          "#60606a",
+          "#81818c",
+          "#a4a4ae",
+          "#c8c8d0",
+          "#eeeef3"
+        ]
+      },
+      "rule-2": {
+        "role": "neutral",
+        "displayName": "Rule 2",
+        "canonical": "#34343f",
+        "tonalRamp": [
+          "#0b0b0d",
+          "#24242a",
+          "#414149",
+          "#60606b",
+          "#81818e",
+          "#a4a4b0",
+          "#c8c8d1",
+          "#eeeef4"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Text",
+        "canonical": "#ecebf2",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#252527",
+          "#424145",
+          "#616066",
+          "#828188",
+          "#a5a4aa",
+          "#c9c8cd",
+          "#eeeef1"
+        ]
+      },
+      "quiet": {
+        "role": "neutral",
+        "displayName": "Quiet",
+        "canonical": "#a3a2b3",
+        "tonalRamp": [
+          "#0b0b0e",
+          "#25242b",
+          "#41414b",
+          "#605f6d",
+          "#818091",
+          "#a4a3b2",
+          "#c8c8d3",
+          "#eeedf6"
+        ]
+      },
+      "faint": {
+        "role": "neutral",
+        "displayName": "Faint",
+        "canonical": "#7d7c8e",
+        "tonalRamp": [
+          "#0b0b0e",
+          "#25242b",
+          "#41414c",
+          "#605f6f",
+          "#818092",
+          "#a4a3b4",
+          "#c8c8d5",
+          "#eeedf7"
+        ]
+      },
+      "ok": {
+        "role": "status",
+        "displayName": "Passed Green",
+        "canonical": "#5ee08a",
+        "tonalRamp": [
+          "#001003",
+          "#002f0f",
+          "#00521f",
+          "#007831",
+          "#009d4c",
+          "#51bf76",
+          "#90dea5",
+          "#c9fed5"
+        ]
+      },
+      "bad": {
+        "role": "status",
+        "displayName": "Wrong Red",
+        "canonical": "#ff6b6b",
+        "tonalRamp": [
+          "#1c0203",
+          "#470c0f",
+          "#771b20",
+          "#ab2b32",
+          "#d9484c",
+          "#f97775",
+          "#ffa9a4",
+          "#ffd9d5"
+        ]
+      },
+      "files": {
+        "role": "secondary",
+        "displayName": "Files Teal",
+        "canonical": "#3dd6c6",
+        "tonalRamp": [
+          "#00100d",
+          "#002e29",
+          "#005048",
+          "#007569",
+          "#009a8c",
+          "#3cbbae",
+          "#87dcd0",
+          "#c4fcf3"
+        ]
+      },
+      "text-family": {
+        "role": "secondary",
+        "displayName": "Text Pink",
+        "canonical": "#ff6fae",
+        "tonalRamp": [
+          "#1a020c",
+          "#440b27",
+          "#721945",
+          "#a42965",
+          "#d24687",
+          "#f275aa",
+          "#ffa6cd",
+          "#ffd7f1"
+        ],
+        "cssVar": "--textc"
+      },
+      "nav": {
+        "role": "primary",
+        "displayName": "Workshop Amber",
+        "canonical": "#ffb547",
+        "tonalRamp": [
+          "#150800",
+          "#391e00",
+          "#623700",
+          "#8d5100",
+          "#b67100",
+          "#d69739",
+          "#f1bf7f",
+          "#ffe8bd"
+        ],
+        "cssVar": "--nav (also --accent)"
+      },
+      "system": {
+        "role": "secondary",
+        "displayName": "System Violet",
+        "canonical": "#a98bff",
+        "tonalRamp": [
+          "#0d071c",
+          "#281b48",
+          "#473278",
+          "#684bad",
+          "#896adb",
+          "#aa91f7",
+          "#ccbbff",
+          "#f0e6ff"
+        ]
+      },
+      "users": {
+        "role": "secondary",
+        "displayName": "Users Orange",
+        "canonical": "#ff8a4c",
+        "tonalRamp": [
+          "#190500",
+          "#421500",
+          "#6f2900",
+          "#a03f00",
+          "#cd5c14",
+          "#ec8652",
+          "#ffb38c",
+          "#ffe0c5"
+        ]
+      },
+      "network": {
+        "role": "secondary",
+        "displayName": "Network Blue",
+        "canonical": "#5aa8ff",
+        "tonalRamp": [
+          "#010b1c",
+          "#052547",
+          "#0f4377",
+          "#1a62ab",
+          "#3584d8",
+          "#66a9f5",
+          "#9acdff",
+          "#cff2ff"
+        ]
+      },
+      "help": {
+        "role": "secondary",
+        "displayName": "Help Lime",
+        "canonical": "#c6f36b",
+        "tonalRamp": [
+          "#070e00",
+          "#1c2b00",
+          "#344b00",
+          "#4d6e00",
+          "#6b9200",
+          "#90b540",
+          "#b8d683",
+          "#e2f8bf"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Home hero headline only. Georgian: clamp(2.3rem, 1.3rem + 3.8vw, 4.4rem), line height 1.1."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Day, course and profile titles. Georgian: letter spacing 0, line height 1.2."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Prose h2/h3, exercise, finish and path stop titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Lesson prose at 66 to 68ch. Georgian uses Noto Sans Georgian at line height 1.7."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons, tabs, language switch. Sentence case."
+      },
+      "plate": {
+        "displayName": "Name Plate",
+        "purpose": "A crew member's command name in its ribbon colour."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Commands, code, terminal output, counters and data only. Ligatures off. 0.84em on Georgian pages."
+      }
+    },
+    "shadows": [
+      {
+        "name": "lit-glow",
+        "value": "0 8px 28px -14px color-mix(in oklab, var(--rib) 70%, transparent)",
+        "purpose": "A crew card that was just met."
+      },
+      {
+        "name": "toast-lift",
+        "value": "0 18px 40px -16px rgb(0 0 0 / 0.7)",
+        "purpose": "The met toast."
+      },
+      {
+        "name": "sheet-lift",
+        "value": "0 -20px 50px -20px rgb(0 0 0 / 0.8)",
+        "purpose": "The dock as a bottom sheet under 1080px."
+      },
+      {
+        "name": "halo",
+        "value": "0 0 0 5px color-mix(in oklab, var(--accent) 16%, transparent)",
+        "purpose": "Next path stop pin; 3px green at 22% for the ready lab dot."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "All transitions and animations."
+      },
+      {
+        "name": "spring",
+        "value": "cubic-bezier(0.34, 1.56, 0.64, 1)",
+        "purpose": "Defined, not yet used."
+      },
+      {
+        "name": "hover",
+        "value": "0.2s",
+        "purpose": "Buttons, chips, options, rows."
+      },
+      {
+        "name": "state",
+        "value": "0.4s to 0.5s",
+        "purpose": "Card lit, exercise passed, face grey to colour."
+      },
+      {
+        "name": "rise",
+        "value": "0.45s, from translateY(6px) and opacity 0.4",
+        "purpose": "A step appearing."
+      },
+      {
+        "name": "hop",
+        "value": "0.7s squash and stretch from the face base",
+        "purpose": "Crew met, exercise passed, day finished, shelf hover."
+      },
+      {
+        "name": "sheet",
+        "value": "0.45s transform",
+        "purpose": "Dock bottom sheet open and close."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animation none, transitions 0.01ms, no view transition",
+        "purpose": "State shown by colour only."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sheet",
+        "value": "1080px",
+        "purpose": "Below: one column day, dock becomes a bottom sheet, hero and course header stack."
+      },
+      {
+        "name": "compact",
+        "value": "680px",
+        "purpose": "Below: compact bar, scrolling tabs without icons, 6 column shelf, stacked path stops."
+      }
+    ],
+    "crew": {
+      "source": "internal/crew/catalog.go, internal/crew/face.go",
+      "familyOrder": [
+        "nav",
+        "files",
+        "text",
+        "users",
+        "system",
+        "network",
+        "help"
+      ],
+      "unknownFamily": "system (names starting with user or group: users)",
+      "faceStatus": "provisional: owner found the faces too cute (2026-12-05); revise later"
+    }
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Default action. Hover tints toward --c (amber unless set).",
+      "html": "<button class=\"ds-btn\">Hint</button>",
+      "css": ".ds-btn{--c:var(--accent,#ffb547);display:inline-flex;align-items:center;gap:.45em;min-height:40px;padding:0 1rem;border-radius:6px;border:1px solid var(--rule-2,#34343f);background:var(--raised-2,#1e1e26);color:var(--text,#ecebf2);font:600 .92rem/1 'Noto Sans',system-ui,sans-serif;cursor:pointer;transition:background .2s cubic-bezier(.16,1,.3,1),border-color .2s cubic-bezier(.16,1,.3,1),transform .15s cubic-bezier(.16,1,.3,1)}.ds-btn:hover{border-color:color-mix(in oklab,var(--c) 60%,#34343f);background:color-mix(in oklab,var(--c) 10%,#1e1e26)}.ds-btn:active{transform:translateY(1px)}.ds-btn:focus-visible{outline:2px solid #ffb547;outline-offset:2px}"
+    },
+    {
+      "name": "Go Button",
+      "kind": "button",
+      "refersTo": "button-go",
+      "description": "The one next step per view. Check buttons use green, Run uses the command ribbon.",
+      "html": "<button class=\"ds-btn-go\">Next: Practice &rarr;</button>",
+      "css": ".ds-btn-go{--c:#ffb547;display:inline-flex;align-items:center;gap:.45em;min-height:48px;padding:0 1.35rem;border-radius:6px;border:1px solid var(--c);background:var(--c);color:#0e0e12;font:600 1rem/1 'Noto Sans',system-ui,sans-serif;cursor:pointer;transition:background .2s cubic-bezier(.16,1,.3,1),transform .15s}.ds-btn-go:hover{background:color-mix(in oklab,var(--c) 86%,#fff)}.ds-btn-go:active{transform:translateY(1px)}.ds-btn-go:focus-visible{outline:2px solid #ffb547;outline-offset:2px}"
+    },
+    {
+      "name": "Plain Button",
+      "kind": "button",
+      "refersTo": "button-plain",
+      "description": "Low weight actions like Reset or Back to course.",
+      "html": "<button class=\"ds-btn-plain\">Reset</button>",
+      "css": ".ds-btn-plain{display:inline-flex;align-items:center;min-height:40px;padding:0 1rem;border-radius:6px;border:1px solid transparent;background:transparent;color:#a3a2b3;font:600 .92rem/1 'Noto Sans',system-ui,sans-serif;cursor:pointer;transition:background .2s,color .2s}.ds-btn-plain:hover{color:#ecebf2;background:#1e1e26}.ds-btn-plain:focus-visible{outline:2px solid #ffb547;outline-offset:2px}"
+    },
+    {
+      "name": "Command Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Inline command in lesson prose; click types it into the terminal.",
+      "html": "<p class=\"ds-p\">Use <button class=\"ds-chip\" style=\"--rib:#ffb547\"><svg viewBox=\"0 0 64 64\" width=\"18\" height=\"18\"><rect x=\"9\" y=\"12\" width=\"46\" height=\"46\" rx=\"16\" fill=\"#ffb547\" stroke=\"#0e0e12\" stroke-width=\"3\"/><circle cx=\"24\" cy=\"31\" r=\"3.6\" fill=\"#0e0e12\"/><circle cx=\"40\" cy=\"31\" r=\"3.6\" fill=\"#0e0e12\"/><path d=\"M27 42h10\" stroke=\"#0e0e12\" stroke-width=\"3\" stroke-linecap=\"round\"/></svg><code>ls -l</code></button> to see details.</p>",
+      "css": ".ds-p{color:#ecebf2;font:400 1rem/1.6 'Noto Sans',system-ui,sans-serif}.ds-chip{display:inline-flex;align-items:center;gap:.3rem;padding:.05rem .45rem .05rem .2rem;border:1px solid color-mix(in oklab,var(--rib) 35%,#34343f);border-radius:999px;background:color-mix(in oklab,var(--rib) 9%,#17171d);color:#ecebf2;font:inherit;cursor:pointer;transition:border-color .2s,background .2s}.ds-chip code{font:.85em 'JetBrains Mono',monospace;color:color-mix(in oklab,var(--rib) 60%,#ecebf2)}.ds-chip:hover{border-color:var(--rib);background:color-mix(in oklab,var(--rib) 16%,#17171d)}.ds-chip:focus-visible{outline:2px solid #ffb547;outline-offset:2px}"
+    },
+    {
+      "name": "Crew Card",
+      "kind": "card",
+      "refersTo": "member-card",
+      "description": "A command as a character: face, name plate in its ribbon, one line bio, year. Unmet is grey, lit glows. Face style provisional.",
+      "html": "<div class=\"ds-member ds-lit\" style=\"--rib:#3dd6c6\"><svg viewBox=\"0 0 64 64\" width=\"46\" height=\"46\"><circle cx=\"32\" cy=\"36\" r=\"23\" fill=\"#3dd6c6\" stroke=\"#0e0e12\" stroke-width=\"3\"/><path d=\"M20 32q4-6 8 0M36 32q4-6 8 0\" fill=\"none\" stroke=\"#0e0e12\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M26 41q6 5 12 0\" fill=\"none\" stroke=\"#0e0e12\" stroke-width=\"3\" stroke-linecap=\"round\"/></svg><span class=\"ds-plate\">mkdir</span><span class=\"ds-line\">Builds folders. With -p it builds the whole road.</span><span class=\"ds-year\">1971</span></div>",
+      "css": ".ds-member{position:relative;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:.15rem .75rem;width:250px;padding:.7rem .9rem .7rem .7rem;border-radius:10px;background:#17171d;border:1px solid #26262f;transition:border-color .4s,background .4s,box-shadow .4s}.ds-member svg{grid-row:span 2}.ds-plate{font:800 1.05rem/1.1 'JetBrains Mono',monospace;color:var(--rib)}.ds-line{font:400 .82rem/1.35 'Noto Sans',system-ui,sans-serif;color:#a3a2b3}.ds-year{position:absolute;top:.55rem;right:.7rem;font:600 .7rem/1 'JetBrains Mono',monospace;color:#7d7c8e}.ds-member.ds-lit{border-color:color-mix(in oklab,var(--rib) 55%,#26262f);background:color-mix(in oklab,var(--rib) 8%,#17171d);box-shadow:0 8px 28px -14px color-mix(in oklab,var(--rib) 70%,transparent)}"
+    },
+    {
+      "name": "Example",
+      "kind": "card",
+      "refersTo": "example",
+      "description": "A command, its owner, its real output, and a Run button in the ribbon colour.",
+      "html": "<figure class=\"ds-example\" style=\"--rib:#ffb547\"><div class=\"ds-cmdrow\"><pre class=\"ds-cmd\"><span>$ </span>pwd</pre><button class=\"ds-run\">Run</button></div><pre class=\"ds-out\">/home/user</pre></figure>",
+      "css": ".ds-example{margin:0;border-radius:10px;background:#17171d;border:1px solid #26262f;overflow:hidden}.ds-cmdrow{display:flex;align-items:center;gap:.75rem;padding:.7rem .75rem .7rem .85rem}.ds-cmd{flex:1;margin:0;font:500 .95rem/1.45 'JetBrains Mono',monospace;color:#ecebf2}.ds-cmd span{color:var(--rib)}.ds-run{min-height:32px;padding:0 .7rem;border-radius:6px;border:1px solid #34343f;background:#1e1e26;color:#ecebf2;font:600 .84rem/1 'Noto Sans',sans-serif;cursor:pointer}.ds-run:hover{border-color:color-mix(in oklab,var(--rib) 60%,#34343f);background:color-mix(in oklab,var(--rib) 10%,#1e1e26)}.ds-run:focus-visible{outline:2px solid #ffb547;outline-offset:2px}.ds-out{margin:0;padding:.8rem 1rem;background:#0a0a0d;border-top:1px solid #26262f;color:#cfcdd9;font:400 .84rem/1.5 'JetBrains Mono',monospace}"
+    },
+    {
+      "name": "Quiz Option",
+      "kind": "custom",
+      "refersTo": "quiz-option",
+      "description": "Full width answer with a letter key. Right fills green, wrong fills red.",
+      "html": "<button class=\"ds-opt\"><span class=\"ds-k\">A</span><span>It prints the working folder</span></button><button class=\"ds-opt ds-right\"><span class=\"ds-k\">B</span><span>It lists files</span></button>",
+      "css": ".ds-opt{display:flex;align-items:flex-start;gap:.8rem;width:100%;margin-bottom:.5rem;padding:.75rem .9rem;border-radius:6px;border:1px solid #34343f;background:#1e1e26;color:#ecebf2;font:400 1rem/1.6 'Noto Sans',sans-serif;text-align:left;cursor:pointer;transition:border-color .2s,background .2s}.ds-opt:hover{border-color:#ffb547}.ds-opt:focus-visible{outline:2px solid #ffb547;outline-offset:2px}.ds-k{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:6px;background:#26262f;font:700 .8rem/1 'JetBrains Mono',monospace;color:#a3a2b3}.ds-right{border-color:#5ee08a;background:color-mix(in oklab,#5ee08a 10%,#1e1e26)}.ds-right .ds-k{background:#5ee08a;color:#0e0e12}"
+    },
+    {
+      "name": "Step Tabs",
+      "kind": "nav",
+      "refersTo": "tab-selected",
+      "description": "Learn, Practice, Quiz. Selected gets raised-2 and an amber underline; counters are mono pills.",
+      "html": "<nav class=\"ds-tabs\"><a class=\"ds-tab\" aria-selected=\"true\" href=\"#\">Learn</a><a class=\"ds-tab\" href=\"#\">Practice <span class=\"ds-count\">1/4</span></a><a class=\"ds-tab\" href=\"#\">Quiz <span class=\"ds-count\">5</span></a></nav>",
+      "css": ".ds-tabs{display:flex;gap:.25rem;padding:.6rem 0;background:#0e0e12;border-bottom:1px solid #26262f}.ds-tab{position:relative;display:inline-flex;align-items:center;gap:.5rem;padding:.55rem .9rem;border-radius:6px;color:#a3a2b3;font:600 1rem/1.2 'Noto Sans',sans-serif;text-decoration:none}.ds-tab:hover{color:#ecebf2;background:#17171d}.ds-tab:focus-visible{outline:2px solid #ffb547;outline-offset:2px}.ds-tab[aria-selected=true]{color:#ecebf2;background:#1e1e26}.ds-tab[aria-selected=true]::after{content:'';position:absolute;left:.9rem;right:.9rem;bottom:-.65rem;height:2px;background:#ffb547;border-radius:2px}.ds-count{font:600 .75rem/1 'JetBrains Mono',monospace;padding:.2rem .4rem;border-radius:999px;background:#26262f;color:#a3a2b3}"
+    },
+    {
+      "name": "Terminal Dock Head",
+      "kind": "custom",
+      "refersTo": "dock",
+      "description": "Sunk terminal header: status dot, the learner's prompt with the name in amber, state.",
+      "html": "<div class=\"ds-dock\"><span class=\"ds-dot\"></span><span class=\"ds-who\">[<b>nino</b>@rocky9 ~]$</span><span class=\"ds-state\">ready</span></div>",
+      "css": ".ds-dock{display:flex;align-items:center;gap:.6rem;height:44px;padding:0 .75rem 0 1rem;background:#0a0a0d;border:1px solid #26262f;font:500 .82rem/1 'JetBrains Mono',monospace;color:#a3a2b3}.ds-who{color:#ecebf2}.ds-who b{color:#ffb547;font-weight:600}.ds-dot{width:8px;height:8px;border-radius:50%;background:#5ee08a;box-shadow:0 0 0 3px color-mix(in oklab,#5ee08a 22%,transparent)}.ds-state{margin-left:auto}"
+    },
+    {
+      "name": "Met Toast",
+      "kind": "custom",
+      "refersTo": "toast",
+      "description": "Pill that announces a newly met crew member in its ribbon colour.",
+      "html": "<div class=\"ds-toast\" style=\"--rib:#ff6fae\"><span class=\"ds-tf\"></span><span>New crew member: <b>grep</b></span></div>",
+      "css": ".ds-toast{display:inline-flex;align-items:center;gap:.75rem;padding:.6rem 1rem .6rem .6rem;border-radius:999px;background:#1e1e26;border:1px solid color-mix(in oklab,var(--rib) 55%,#26262f);box-shadow:0 18px 40px -16px rgb(0 0 0/.7);color:#ecebf2;font:400 .9rem/1.4 'Noto Sans',sans-serif}.ds-tf{width:34px;height:34px;border-radius:12px;background:var(--rib);border:3px solid #0e0e12}.ds-toast b{font-family:'JetBrains Mono',monospace;color:var(--rib)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Command Crew",
+    "overview": "Commands are a crew you get to know. Every Linux command is a character with a face drawn from its name, a family ribbon colour, a birth year and one line of personality. Lessons introduce the crew, practice puts them to work in the real terminal, the profile is the roster you have met. The shell around them is dark and quiet so the crew and the terminal carry all the colour.\n\nDensity is that of a working tool: one lesson column at reading width beside a live terminal. Colour is never decoration on its own. It names a command family, marks a status (green passed, red wrong), or points at the next step (amber). Two languages are equal: Georgian (default) and English share every component, Georgian gets its own face and looser line height, commands and output stay English.\n\n**Open issue (owner, 2026-12-05).** The owner said the faces are \"too cute\" and the look is \"decent\" but too close to the old site. This direction is accepted for now and will be revised. Treat the face drawing style (rounded bodies, toppers, bow ties, winks) as **provisional**. Durable: the crew idea itself, one colour per family, the dark quiet shell, the terminal dock. Do not build new surfaces that lean harder on cuteness.",
+    "keyCharacteristics": [
+      "Dark tonal shell (ground, raised, raised-2, sunk), hairline rules, almost no shadow.",
+      "Seven saturated family ribbons; amber (nav) doubles as the brand accent.",
+      "Headings in Noto Sans at 75% width, heavy. Mono only for commands, code, output and data.",
+      "Every command in the UI is a face plus a mono name; unmet commands are grey.",
+      "One page per day: Learn, Practice, Quiz as client side steps beside a sticky terminal."
+    ],
+    "rules": [
+      {
+        "name": "The One Ribbon Rule",
+        "body": "A command always wears its family colour, everywhere, and nothing else wears it as a fill. Tints are made with `color-mix(in oklab, ribbon N%, surface)`, never new hex values.",
+        "section": "colors"
+      },
+      {
+        "name": "The Quiet Shell Rule",
+        "body": "Surfaces are neutral. Colour on a surface is a tint at 5% to 16% of a ribbon or status, never a solid ribbon panel.",
+        "section": "colors"
+      },
+      {
+        "name": "The Status Is Green and Red Rule",
+        "body": "Passed and wrong use ok and bad only. Ribbons never signal success or failure.",
+        "section": "colors"
+      },
+      {
+        "name": "The Mono Means Machine Rule",
+        "body": "JetBrains Mono is only for commands, code, terminal output, flags, counters and data (years, scores, question numbers). Never for headings, labels or prose.",
+        "section": "typography"
+      },
+      {
+        "name": "The Georgian Equal Rule",
+        "body": "Under `:lang(ka)` headings drop letter spacing to 0 and open line height to 1.2, body opens to 1.7, code shrinks to 0.84em. Every new type role needs a Georgian check at its largest and smallest size.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Until It Moves Rule",
+        "body": "Cards rest flat with a hairline border. A shadow means floating (toast, sheet) or a fresh state (lit card). No resting drop shadows, no hard offset shadows.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** show a command as its face plus its mono name, in its family ribbon, every time it appears.",
+      "**Do** make tints with color-mix toward a surface (5% to 16% fill, 30% to 60% border).",
+      "**Do** keep one go button per view as the next step, and end every step with a next step bar.",
+      "**Do** put real output under every example and let chips type into the terminal.",
+      "**Do** keep prose at 66 to 68ch and test every new string in Georgian at its longest.",
+      "**Do** use the four surface steps and 1px rules for depth."
+    ],
+    "donts": [
+      "**Don't** put eyebrow or kicker labels above headings.",
+      "**Don't** use gradient text.",
+      "**Don't** use a thick coloured border-left as an accent on cards, notes or alerts.",
+      "**Don't** use monospace for headings, labels or prose; it is only for code, commands and data.",
+      "**Don't** give a ribbon colour any meaning other than its family, and don't use ribbons for pass or fail.",
+      "**Don't** add resting drop shadows or hard offset shadows.",
+      "**Don't** make the crew cuter (more expressions, mascots, stickers) while the face style is under review.",
+      "**Don't** write em dashes or en dashes in UI copy."
+    ]
+  }
+}

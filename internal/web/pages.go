@@ -22,10 +22,18 @@ func (s *Server) pageRoutes() {
 		m.HandleFunc("GET /"+l+"/c/{slug}", s.lang(l, s.course))
 		m.HandleFunc("GET /"+l+"/c/{slug}/day/{n}", s.lang(l, s.day))
 		m.HandleFunc("GET /"+l+"/c/{slug}/day/{n}/{step}", s.lang(l, s.day))
+		m.HandleFunc("GET /"+l+"/c/{slug}/certificate", s.lang(l, s.certificate))
+		m.HandleFunc("GET /"+l+"/login", s.lang(l, s.login))
+		m.HandleFunc("GET /"+l+"/me", s.lang(l, s.me))
+		m.HandleFunc("GET /"+l+"/placement", s.lang(l, s.placement))
+		m.HandleFunc("GET /"+l+"/review/{id}", s.lang(l, s.review))
+		m.HandleFunc("GET /"+l+"/review/{id}/{step}", s.lang(l, s.review))
+		m.HandleFunc("POST /"+l+"/me/review", s.lang(l, s.requestReview))
 	}
 	m.HandleFunc("POST /api/attempt", s.apiAttempt)
 	m.HandleFunc("POST /api/progress", s.apiProgress)
 	m.HandleFunc("POST /api/merge", s.apiMerge)
+	m.HandleFunc("POST /api/placement", s.apiPlacement)
 }
 
 // lang checks the language segment and remembers it in a cookie.
@@ -306,6 +314,7 @@ type dayData struct {
 	Client      map[string]any
 	Base        string
 	Concept     bool
+	Review      int // review workbook id (0 for a course day)
 }
 
 func (s *Server) day(w http.ResponseWriter, r *http.Request, lang string) {
@@ -398,62 +407,7 @@ func (s *Server) day(w http.ResponseWriter, r *http.Request, lang string) {
 		}
 	}
 
-	// Today's crew: the commands this day introduces, then the ones its
-	// examples use.
-	add := func(names ...string) {
-		for _, n := range names {
-			if !slices.Contains(d.Crew, n) && crew.Known(n) {
-				d.Crew = append(d.Crew, n)
-			}
-		}
-	}
-	add(crew.FromConcepts(wb.ConceptsIntroduced)...)
-	type clientEx struct {
-		Key      string   `json:"key"`
-		SetupKey string   `json:"setupKey"`
-		Setup    string   `json:"setup"`
-		Check    string   `json:"check"`
-		Hints    int      `json:"hints"`
-		Concepts []string `json:"concepts"`
-		Passed   bool     `json:"passed"`
-		Used     int      `json:"used"`
-	}
-	type clientExample struct {
-		I     int    `json:"i"`
-		Setup string `json:"setup,omitempty"`
-		Cmd   string `json:"cmd"`
-	}
-	cex := []clientEx{}
-	cexample := []clientExample{}
-	for i := range wb.Sections {
-		sec := &wb.Sections[i]
-		switch sec.Type {
-		case "exercise", "quiz":
-			continue
-		case "example":
-			names := crew.FromCommand(sec.Command)
-			add(names...)
-			cexample = append(cexample, clientExample{I: i, Setup: sec.Setup, Cmd: sec.Command})
-			d.Learn = append(d.Learn, sectionView{Section: sec, I: i, Crew: names})
-		case "flags":
-			d.Learn = append(d.Learn, sectionView{Section: sec, I: i, Crew: crew.FromCommand(sec.Command)})
-		default:
-			d.Learn = append(d.Learn, sectionView{Section: sec, I: i})
-		}
-	}
-	for i, ex := range wb.Exercises() {
-		key := fmt.Sprintf("%d:%s", day.ID, ex.ID)
-		a := attempts[key]
-		v := exView{Section: ex, Key: key, SetupKey: strings.Replace(key, ":", "-x-", 1), N: i + 1, Challenge: ex == wb.Challenge, Passed: a.Passed, Used: a.Hints,
-			Crew: crew.FromCommand(ex.Solution)}
-		d.Exercises = append(d.Exercises, v)
-		cex = append(cex, clientEx{Key: key, SetupKey: v.SetupKey, Setup: ex.Setup, Check: ex.Check, Hints: len(ex.Hints), Concepts: ex.Concepts, Passed: a.Passed, Used: a.Hints})
-	}
-	d.Quizzes = wb.Quizzes()
-	answers := make([]int, len(d.Quizzes))
-	for i, q := range d.Quizzes {
-		answers[i] = q.AnswerIndex()
-	}
+	cex, cexample, answers := s.fillLesson(&d, wb, strconv.Itoa(day.ID), attempts)
 	name, display := "guest", "Guest"
 	if u != nil {
 		name, display = u.LabName(), u.Name
@@ -465,7 +419,7 @@ func (s *Server) day(w http.ResponseWriter, r *http.Request, lang string) {
 	d.Client = map[string]any{
 		"lang": lang, "dayId": day.ID, "courseId": c.ID, "signedIn": uid != "", "base": base, "step": step,
 		"release": release, "prevDayIds": prevIDs, "completed": d.Completed, "concept": d.Concept,
-		"exercises": cex, "examples": cexample, "answers": answers,
+		"exercises": cex, "examples": cexample, "answers": answers, "prefix": strconv.Itoa(day.ID),
 		"user": map[string]any{"username": name, "displayName": display, "greeting": []string{i18n.T(lang, "labHello", display, name), i18n.T(lang, "labHelloSub")}},
 		"crew": crewClient(d.Crew, lang),
 		"t":    clientStrings(lang),
@@ -508,4 +462,67 @@ func clientStrings(lang string) map[string]string {
 	out["quizScore"] = i18n.T(lang, "quizScore", "{a}", "{b}")
 	out["practiceLeft"] = i18n.T(lang, "practiceLeft", "{n}")
 	return out
+}
+
+type clientEx struct {
+	Key      string   `json:"key"`
+	SetupKey string   `json:"setupKey"`
+	Setup    string   `json:"setup"`
+	Check    string   `json:"check"`
+	Hints    int      `json:"hints"`
+	Concepts []string `json:"concepts"`
+	Passed   bool     `json:"passed"`
+	Used     int      `json:"used"`
+}
+
+type clientExample struct {
+	I     int    `json:"i"`
+	Setup string `json:"setup,omitempty"`
+	Cmd   string `json:"cmd"`
+}
+
+// fillLesson splits a workbook into the Learn, Practice and Quiz parts and
+// picks its crew. prefix is the attempt key prefix: a day id, or
+// "review-<id>" for a review workbook.
+func (s *Server) fillLesson(d *dayData, wb *workbook.Workbook, prefix string, attempts map[string]learn.Attempt) ([]clientEx, []clientExample, []int) {
+	add := func(names ...string) {
+		for _, n := range names {
+			if !slices.Contains(d.Crew, n) && crew.Known(n) {
+				d.Crew = append(d.Crew, n)
+			}
+		}
+	}
+	add(crew.FromConcepts(wb.ConceptsIntroduced)...)
+	cex := []clientEx{}
+	cexample := []clientExample{}
+	for i := range wb.Sections {
+		sec := &wb.Sections[i]
+		switch sec.Type {
+		case "exercise", "quiz":
+			continue
+		case "example":
+			names := crew.FromCommand(sec.Command)
+			add(names...)
+			cexample = append(cexample, clientExample{I: i, Setup: sec.Setup, Cmd: sec.Command})
+			d.Learn = append(d.Learn, sectionView{Section: sec, I: i, Crew: names})
+		case "flags":
+			d.Learn = append(d.Learn, sectionView{Section: sec, I: i, Crew: crew.FromCommand(sec.Command)})
+		default:
+			d.Learn = append(d.Learn, sectionView{Section: sec, I: i})
+		}
+	}
+	for i, ex := range wb.Exercises() {
+		key := prefix + ":" + ex.ID
+		a := attempts[key]
+		v := exView{Section: ex, Key: key, SetupKey: strings.Replace(key, ":", "-x-", 1), N: i + 1, Challenge: ex == wb.Challenge, Passed: a.Passed, Used: a.Hints,
+			Crew: crew.FromCommand(ex.Solution)}
+		d.Exercises = append(d.Exercises, v)
+		cex = append(cex, clientEx{Key: key, SetupKey: v.SetupKey, Setup: ex.Setup, Check: ex.Check, Hints: len(ex.Hints), Concepts: ex.Concepts, Passed: a.Passed, Used: a.Hints})
+	}
+	d.Quizzes = wb.Quizzes()
+	answers := make([]int, len(d.Quizzes))
+	for i, q := range d.Quizzes {
+		answers[i] = q.AnswerIndex()
+	}
+	return cex, cexample, answers
 }

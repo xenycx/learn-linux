@@ -39,6 +39,18 @@ export const guest = {
 	passed(courseId: number) {
 		return !!this.data.passes[courseId];
 	},
+	passedIds() {
+		return Object.keys(this.data.passes).map(Number);
+	},
+	setPasses(list: { courseId: number; score: unknown }[]) {
+		this.data.passes = Object.fromEntries(list.map((p) => [p.courseId, { at: Date.now(), score: p.score }]));
+		this.save();
+	},
+	completedByCourse() {
+		const out: Record<number, number> = {};
+		for (const d of Object.values(this.data.days)) if (d.status === 'completed') out[d.courseId] = (out[d.courseId] ?? 0) + 1;
+		return out;
+	},
 	hasData() {
 		return Object.keys(this.data.days).length + Object.keys(this.data.attempts).length + Object.keys(this.data.passes).length > 0;
 	},
@@ -61,6 +73,11 @@ export async function saveAttempt(signedIn: boolean, key: string, passed: boolea
 export async function saveDay(signedIn: boolean, dayId: number, courseId: number, status: 'started' | 'completed') {
 	if (signedIn) await post('/api/progress', { dayId, status });
 	else guest.setDay(dayId, courseId, status);
+}
+
+export async function savePlacement(signedIn: boolean, passed: { courseId: number; score: unknown }[]) {
+	if (signedIn) await post('/api/placement', { passed });
+	else guest.setPasses(passed);
 }
 
 /** After sign-in: push guest progress to the account once. */

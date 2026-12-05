@@ -27,7 +27,7 @@ type Bundle struct {
 	Dev   bool
 }
 
-var entries = []string{"web/js/site.ts", "web/js/day.ts", "web/css/app.css"}
+var entries = []string{"web/js/site.ts", "web/js/day.ts", "web/js/placement.ts", "web/css/app.css"}
 
 // Build bundles everything. In dev it is called again when a file changes.
 func Build(root string, dev bool) (*Bundle, error) {
