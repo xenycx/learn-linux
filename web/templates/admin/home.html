@@ -115,7 +115,7 @@
     </div>
   </div>
   <dl class="facts mono">
-    <div><dt>AI in 24 h</dt><dd>{{money .Spent24h}} of {{money .Settings.DailyBudgetUSD}}</dd></div>
+    <div><dt>AI in 24 h</dt><dd>{{money .Spent24h}} of {{money .Settings.DailyBudgetUsd}}</dd></div>
     <div><dt>Next step</dt><dd>{{with .NextTickAt}}{{when .}}{{else}}-{{end}}</dd></div>
     <div><dt>Courses</dt><dd>{{.Counts.Courses}} of {{.Settings.MaxCourses}}</dd></div>
     <div><dt>Queue</dt><dd>{{.Counts.BusyJobs}}</dd></div>
@@ -125,7 +125,7 @@
   <details class="apset"><summary>Settings</summary>
   <form method="post" action="/admin/autopilotSave" class="aform grid3">
     <label class="check"><input type="checkbox" name="enabled" {{if .Settings.Enabled}}checked{{end}}> On</label>
-    <label>Daily budget, USD <input name="dailyBudgetUsd" type="number" step="0.01" min="0" max="1000" value="{{.Settings.DailyBudgetUSD}}"></label>
+    <label>Daily budget, USD <input name="dailyBudgetUsd" type="number" step="0.01" min="0" max="1000" value="{{.Settings.DailyBudgetUsd}}"></label>
     <label>Every N minutes <input name="tickMinutes" type="number" min="1" max="1440" value="{{.Settings.TickMinutes}}"></label>
     <label>Max courses <input name="maxCourses" type="number" min="0" max="10000" value="{{.Settings.MaxCourses}}"></label>
     <label>Min days <input name="minDays" type="number" min="1" max="60" value="{{.Settings.MinDays}}"></label>

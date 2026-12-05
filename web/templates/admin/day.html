@@ -1,0 +1,46 @@
+{{define "crumbs"}}<nav class="crumbs" aria-label="Breadcrumb"><a href="/admin">Courses</a><span class="sep">/</span><a href="/admin/courses/{{.Data.D.CourseID}}">{{.Data.D.CourseName}}</a></nav>{{end}}
+{{define "main"}}{{$d := .Data}}{{$day := $d.D}}
+<div class="ahead"><div>
+  <h1><span class="mono dn">Day {{pad2 $day.Day}}</span> {{$day.Plan.Title}}</h1>
+  <p class="sub row-actions">{{template "status" $day.Status}}
+  {{with $d.Verify}}{{if .OK}}{{if deref .OK}}<span class="st st-done">verified</span>{{else}}<span class="st st-failed">{{len .Failures}} checks failed</span>{{end}}{{end}}{{else}}<span class="mono dim">not verified yet</span>{{end}}
+  <span class="mono dim">v{{$day.Version}}</span></p>
+</div></div>
+{{template "flash" $d.Flash}}
+
+<div class="etabs" role="tablist">
+  <button class="btn small" role="tab" data-tab="edit" aria-selected="true">Edit</button>
+  <button class="btn small" role="tab" data-tab="history" aria-selected="false">History <span class="mono dim">{{len $d.Versions}}</span></button>
+  <button class="btn small" role="tab" data-tab="json" aria-selected="false">JSON</button>
+</div>
+
+<div data-panel="edit">
+{{if $d.HasWB}}
+  <script type="application/json" id="editor-data">{{json $d.Editor}}</script>
+  <div id="editor" class="editor"><p class="dim">Loading the editor...</p></div>
+{{else}}
+  <div class="aempty"><b>Not written yet.</b><p>Use Write next day or Approve and write all on the course page.</p></div>
+{{end}}
+</div>
+
+<div data-panel="history" hidden>
+{{if $d.Versions}}
+<div class="twrap"><table class="atable">
+  <thead><tr><th>Version</th><th>Replaced by</th><th>When, UTC</th><th></th></tr></thead>
+  <tbody>{{range $d.Versions}}
+    <tr><td class="mono">v{{.Version}}</td><td>{{.By}}</td><td class="mono dim">{{when .CreatedAt}}</td>
+    <td><form method="post" action="/admin/days/{{$day.ID}}/restore" onsubmit="return confirm('Restore v{{.Version}}? The current version is kept in history.')">
+      <input type="hidden" name="versionId" value="{{.ID}}"><button class="btn small" {{if $d.Busy}}disabled{{end}}>Restore</button></form></td></tr>
+  {{end}}</tbody>
+</table></div>
+{{else}}<div class="aempty"><b>No earlier versions yet.</b><p>Every save and every AI rewrite keeps the old version here.</p></div>{{end}}
+</div>
+
+<div data-panel="json" hidden class="jsonpanel">
+  {{range $k, $v := $d.JSON}}
+  <section class="tty"><div class="tty-bar"><span class="mono">{{$k}}.json</span><span class="grow"></span><button type="button" class="btn small" data-copy="json-{{$k}}">Copy</button></div>
+  <pre id="json-{{$k}}">{{$v}}</pre></section>
+  {{end}}
+</div>
+{{end}}
+{{define "scripts"}}<script type="module" src="{{call .Assets "editor.js"}}"></script>{{end}}

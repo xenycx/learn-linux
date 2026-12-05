@@ -14,8 +14,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/xenycx/learn-linux/internal/ai"
+	"github.com/xenycx/learn-linux/internal/autopilot"
 	"github.com/xenycx/learn-linux/internal/config"
 	"github.com/xenycx/learn-linux/internal/db"
+	"github.com/xenycx/learn-linux/internal/lab"
 	"github.com/xenycx/learn-linux/internal/web"
 )
 
@@ -46,6 +49,20 @@ func main() {
 		h, err := web.New(cfg, pool)
 		if err != nil {
 			log.Fatal(err)
+		}
+		// The AI pipeline, the job worker and the autopilot. The lab helper
+		// (node lab/server.mjs) starts on first use.
+		labc := lab.New(cfg)
+		defer labc.Close()
+		deps := ai.Deps{DB: pool, AI: ai.NewClient(pool, cfg), Lab: labc}
+		ai.Register(h.Jobs, deps)
+		h.AI = &deps
+		if os.Getenv("JOBS") != "0" {
+			go h.Jobs.Run(ctx)
+			h.Pilot = web.PilotOf(autopilot.Start(ctx, pool, h.Jobs, cfg))
+		} else {
+			h.Pilot = web.PilotOf(autopilot.New(pool, h.Jobs, cfg))
+			log.Println("JOBS=0: no job worker and no autopilot ticks in this process")
 		}
 		serve(ctx, cfg, h)
 	default:

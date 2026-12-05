@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/xenycx/learn-linux/internal/ai"
 	"github.com/xenycx/learn-linux/internal/assets"
 	"github.com/xenycx/learn-linux/internal/auth"
 	"github.com/xenycx/learn-linux/internal/config"
@@ -26,6 +27,7 @@ type Server struct {
 	Assets *assets.Bundle
 	Jobs   *jobs.Queue
 	Pilot  Autopilot // nil when the autopilot is not wired
+	AI     *ai.Deps  // nil without AI and lab
 	Root   string    // the repo root (web/, node_modules/)
 	Dev    bool      // reload templates and assets on every page
 	mux    *http.ServeMux
@@ -78,6 +80,7 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /{$}", s.rootRedirect)
 	s.pageRoutes()
 	s.adminRoutes()
+	s.adminDayRoutes()
 }
 
 func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {

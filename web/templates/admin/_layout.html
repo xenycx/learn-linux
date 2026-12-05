@@ -23,5 +23,6 @@
   {{template "main" .}}
 </main>
 <script type="module" src="{{call .Assets "admin.js"}}"></script>
+{{block "scripts" .}}{{end}}
 </body>
 </html>{{end}}

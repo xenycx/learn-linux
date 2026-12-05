@@ -80,6 +80,7 @@ func funcs() template.FuncMap {
 		"when":    func(t time.Time) string { return t.UTC().Format("01-02 15:04") },
 		"join":    strings.Join,
 		"release": releaseLabel,
+		"deref":   func(b *bool) bool { return b != nil && *b },
 		"pad2":    func(n int) string { return fmt.Sprintf("%02d", n) },
 		"bar": func(a, b, w int) string {
 			if b <= 0 {
