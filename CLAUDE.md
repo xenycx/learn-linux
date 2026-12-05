@@ -167,6 +167,13 @@ npm run dev                   # the built-in browser uses .claude/launch.json "l
 - **Prompt changes:** keep the `STYLE` block and the exercise contract intact.
 - **Design tokens:** in `src/lib/styles/app.css`. Icons are in `src/lib/components/Icon.svelte`; step tabs are `Stepper.svelte`.
 
+## Go rewrite (branch `go-rewrite`, not live yet)
+- A Go server (`cmd/learnlinux`, `internal/*`, `web/` templates, TS and CSS bundled by esbuild at startup) replaces the SvelteKit app. Same database, env vars, cookies and `/vm/*`.
+- Server lab VMs run in a small Node helper (`lab/server.mjs`), started by Go on first use.
+- The Go admin has the reject buttons and the live job card from the list below.
+- `scripts/rivet-build.sh` builds both apps. The switch is a start command change: see `docs/go-cutover.md`.
+- Local: `.claude/launch.json` "learn-go" on port 3100 (`DEV=1` reloads templates and assets). `JOBS=0` turns off the worker and autopilot.
+
 ## Not done yet / ideas
 - **Owner asked for these next (2026-12-03):**
   - **Reject suggestions.** A Reject button with an optional reason on each course idea in `/admin`. Rejected ideas never become courses, and they go into the suggest prompt as "don't suggest anything like this: title (reason)". Also a "Reject course" action on a course the autopilot made that isn't written yet: cancel its jobs, delete it, and mark its idea rejected.
