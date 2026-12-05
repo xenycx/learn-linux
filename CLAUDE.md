@@ -76,7 +76,7 @@ A Linux course site where an AI writes the courses and learners practise in a re
 - **Site:** `learn.xenyc.ge`, served under the owner's own domain `xenyc.ge`. The old `linux.xenyc.ge` was removed. Site id `6a3fafeb-2921-4adc-a2e0-7798e2ef72f9`, app (bot) id `a3bb72d3-0ce9-4801-b972-8d08e6530f43`.
 - **App settings:**
   - App kind, framework `sveltekit-node`, runtime `node:24-alpine`.
-  - Build command `sh scripts/rivet-build.sh`, release command `npm run db:migrate`, start `node build`, health `/healthz`.
+  - Build command `sh scripts/rivet-build.sh`, release command `npm run db:migrate`, start `node server.mjs` (Go; `node build` is the old SvelteKit app), health `/healthz`.
   - 2 GiB memory, 1 CPU, a Postgres add-on (which provides `DATABASE_URL`).
 - **Deploying:** RivetPanel polls GitHub, so pushing to `main` deploys. To deploy right away, call MCP `panel_request` `POST /bots/<app id>/github/deploy`.
 - **RivetPanel quirk:** every start or restart runs the build command again (generation bump, in `internal/runner/reconcile.go` `needsBuild`). That's why `rivet-build.sh` keeps stamps in `node_modules/.lockhash` and `build/.srchash`. A restart takes about 15 s, and a code change about 2 min on 1 CPU. The owner said not to change RivetPanel itself for now.
@@ -167,17 +167,17 @@ npm run dev                   # the built-in browser uses .claude/launch.json "l
 - **Prompt changes:** keep the `STYLE` block and the exercise contract intact.
 - **Design tokens:** in `src/lib/styles/app.css`. Icons are in `src/lib/components/Icon.svelte`; step tabs are `Stepper.svelte`.
 
-## Go rewrite (branch `go-rewrite`, not live yet)
-- A Go server (`cmd/learnlinux`, `internal/*`, `web/` templates, TS and CSS bundled by esbuild at startup) replaces the SvelteKit app. Same database, env vars, cookies and `/vm/*`.
+## Go server (live since 2026-12-05)
+- Production runs the Go server. A Go server (`cmd/learnlinux`, `internal/*`, `web/` templates, TS and CSS bundled by esbuild at startup) replaces the SvelteKit app. Same database, env vars, cookies and `/vm/*`.
 - Server lab VMs run in a small Node helper (`lab/server.mjs`), started by Go on first use.
 - The Go admin has the reject buttons and the live job card from the list below.
-- `scripts/rivet-build.sh` builds both apps. The switch is a start command change: see `docs/go-cutover.md`.
+- `scripts/rivet-build.sh` builds both apps. Start command is `node server.mjs` (the Node runtime only allows `node`; it runs `bin/learnlinux serve`). Roll back with start `node build`: see `docs/go-cutover.md`.
+- The SvelteKit app in `src/` is now only the fallback. Make new changes in Go.
 - Local: `.claude/launch.json` "learn-go" on port 3100 (`DEV=1` reloads templates and assets). `JOBS=0` turns off the worker and autopilot.
 
 ## Not done yet / ideas
-- **Owner asked for these next (2026-12-03):**
-  - **Reject suggestions.** A Reject button with an optional reason on each course idea in `/admin`. Rejected ideas never become courses, and they go into the suggest prompt as "don't suggest anything like this: title (reason)". Also a "Reject course" action on a course the autopilot made that isn't written yet: cancel its jobs, delete it, and mark its idea rejected.
-  - **Live loading that shows what is happening.** Store progress on the running job (step, current, total, label): "Planning", "Writing day 3 of 8", "Checking exercise 4 of 6 in the lab", "Translating day 3", "Re-checking day 5 of 8", "Writing placement test". Show it live in `/admin` and on the course page as a terminal-style card with a `[###---]` bar, elapsed time and the latest log lines, refreshing every 2 s. Buttons show their own pending state (for example "Asking the AI…" after Suggest) until the job ends. Learner-side loading (lab boot stages) can get the same treatment.
+- **Done in Go (2026-12-05):** Reject buttons for ideas and unwritten courses (the reason goes into the suggest prompt), and the live job card in `/admin` (progress, `[###---]` bar, latest log lines, every 2 s).
+- Learner-side loading (lab boot stages) could get the same live card treatment.
 - Internet in the lab (Wisp proxy) for real `dnf install`, curl and similar.
 - A Rocky 8 image, for RHEL 8 versus 9 differences.
 - Checker messages ("not yet") come from bash, so they are English even on Georgian pages.
