@@ -298,7 +298,7 @@ for (const b of $$<HTMLButtonElement>('[data-run]')) {
 		if (ex.setup) {
 			b.disabled = true;
 			try {
-				await lab.setupOnce(`${D.prefix}-e-${ex.i}`, ex.setup, { clear: `${D.prefix}-` });
+				await lab.setupOnce(`${D.prefix}-e-${ex.i}`, ex.setup, { clear: `${D.prefix}-e-` });
 			} catch {
 				/* the lab can't run here */
 			}
@@ -347,6 +347,9 @@ exEls.forEach((el, i) => {
 	paintHints();
 	paintPassed();
 
+	// Set once the files are in place on this page. Check never runs the
+	// setup again after that, so it can't undo the learner's work.
+	let ready = false;
 	async function prepare(force = false): Promise<'ran' | 'done' | 'failed'> {
 		try {
 			const r = await lab.setupOnce(ex.setupKey, ex.setup, { force });
@@ -354,6 +357,7 @@ exEls.forEach((el, i) => {
 				say('no', `${r.stdout}${r.stderr}`.trim() || `setup exited ${r.exitCode}`);
 				return 'failed';
 			}
+			ready = true;
 			if (force) say('info', T.resetDone);
 			return r ? 'ran' : 'done';
 		} catch {
@@ -376,7 +380,7 @@ exEls.forEach((el, i) => {
 		checkBtn.disabled = true;
 		const label = $('span', checkBtn)!;
 		try {
-			if (!ex.passed) {
+			if (!ex.passed && !ready) {
 				label.textContent = T.preparing;
 				const p = await prepare();
 				if (p === 'failed') return;
