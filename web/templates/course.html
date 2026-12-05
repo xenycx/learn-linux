@@ -1,0 +1,54 @@
+{{define "crumbs"}}<nav class="crumbs" aria-label="breadcrumb"><a href="/{{.Lang}}">{{.T "courses"}}</a></nav>{{end}}
+{{define "main"}}{{$d := .Data}}{{$p := .}}{{$lang := .Lang}}
+<header class="course-top">
+  <div>
+    <h1>{{$d.Title}}</h1>
+    {{if $d.Summary}}<p class="sum">{{$d.Summary}}</p>{{end}}
+    <div class="facts">
+      <span>{{.T (printf "level.%s" (lower $d.Course.Brief.Level))}}</span>
+      <span class="num">{{.T "days" (len $d.Days)}}</span>
+      {{if $d.Crew}}<span class="num">{{.T "newCrew" (len $d.Crew)}}</span>{{end}}
+      {{if $d.Passed}}<span style="color:var(--ok)">{{.T "passedByTest"}}</span>{{end}}
+    </div>
+  </div>
+  <div class="go">
+    {{if $d.Days}}<div class="meter" style="width:220px" role="img" aria-label="{{.T "courseProgress" $d.Done (len $d.Days)}}"><i style="--p:{{pct $d.Done (len $d.Days)}}"></i></div>
+    <span class="num" style="color:var(--quiet);font-size:.9rem">{{.T "courseProgress" $d.Done (len $d.Days)}}</span>{{end}}
+    {{with $d.Resume}}<a class="btn go big" href="{{.Href}}">{{if $d.Done}}{{$p.T "continue"}}{{else}}{{$p.T "start"}}{{end}}: {{$p.T "day"}} {{.N}} {{icon "arrow-right" 17}}</a>{{end}}
+  </div>
+</header>
+<div class="course-body">
+  {{if $d.Crew}}<div class="lineup" aria-label="{{.T "newCrew" (len $d.Crew)}}">{{range $d.Crew}}{{template "member" (mem . $lang true)}}{{end}}</div>{{end}}
+  <ol class="days">
+    {{range $d.Days}}
+    <li class="{{if .Done}}done{{end}}">
+      {{$open := eq .Unlock "open"}}
+      {{if $open}}<a href="{{.Href}}">{{else}}<div class="row off">{{end}}
+        <span class="dn num">{{.N}}</span>
+        <div>
+          <div class="t">{{.Title}}</div>
+          <div class="m">
+            {{if .Minutes}}<span class="num">{{$p.T "minutes" .Minutes}}</span>{{end}}
+            {{if eq .Lab "concept"}}<span>{{icon "book" 14}}</span>{{end}}
+            {{if .Crew}}<span class="cast">{{range .Crew}}{{face . 22}}{{end}}</span>{{end}}
+          </div>
+        </div>
+        <span class="st">{{if .Done}}{{icon "check" 16}} {{$p.T "completed"}}{{else if eq .Unlock "not_ready"}}{{$p.T "comingSoon"}}{{else if eq .Unlock "tomorrow"}}{{icon "lock" 15}} {{$p.T "unlocksTomorrow"}}{{else if eq .Unlock "after_previous"}}{{icon "lock" 15}}{{else}}{{icon "arrow-right" 16}}{{end}}</span>
+      {{if $open}}</a>{{else}}</div>{{end}}
+    </li>
+    {{end}}
+  </ol>
+  {{if or $d.Before $d.After}}
+  <div class="links">
+    {{if $d.Before}}<section><h2>{{.T "beforeThis"}}</h2><ul>{{range $d.Before}}<li><a href="/{{$lang}}/c/{{.Slug}}">{{icon "arrow-left" 15}} {{.Title}}</a></li>{{end}}</ul></section>{{end}}
+    {{if $d.After}}<section><h2>{{.T "afterThis"}}</h2><ul>{{range $d.After}}<li><a href="/{{$lang}}/c/{{.Slug}}">{{.Title}} {{icon "arrow-right" 15}}</a></li>{{end}}</ul></section>{{end}}
+  </div>
+  {{end}}
+</div>
+{{end}}
+{{define "scripts"}}<script type="module">
+try {
+  const met = JSON.parse(localStorage.getItem('ll-crew-v1') ?? '{}');
+  for (const el of document.querySelectorAll('.member[data-crew]')) if (el.dataset.crew in met) el.classList.replace('unmet', 'lit');
+} catch {}
+</script>{{end}}

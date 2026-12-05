@@ -6,19 +6,26 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/xenycx/learn-linux/internal/assets"
 	"github.com/xenycx/learn-linux/internal/auth"
 	"github.com/xenycx/learn-linux/internal/config"
+	"github.com/xenycx/learn-linux/internal/learn"
 )
 
 type Server struct {
-	Cfg  config.Config
-	DB   *pgxpool.Pool
-	Auth *auth.Store
-	mux  *http.ServeMux
+	Cfg    config.Config
+	DB     *pgxpool.Pool
+	Auth   *auth.Store
+	Learn  *learn.Store
+	Assets *assets.Bundle
+	Root   string // the repo root (web/, node_modules/)
+	Dev    bool   // reload templates and assets on every page
+	mux    *http.ServeMux
 }
 
 type ctxKey int
@@ -31,16 +38,31 @@ func UserOf(r *http.Request) *auth.User {
 	return u
 }
 
-func New(cfg config.Config, pool *pgxpool.Pool) *Server {
-	s := &Server{Cfg: cfg, DB: pool, Auth: &auth.Store{DB: pool, Cfg: cfg}, mux: http.NewServeMux()}
+func New(cfg config.Config, pool *pgxpool.Pool) (*Server, error) {
+	root, _ := os.Getwd()
+	dev := os.Getenv("DEV") == "1"
+	b, err := assets.Build(root, dev)
+	if err != nil {
+		return nil, err
+	}
+	s := &Server{Cfg: cfg, DB: pool, Auth: &auth.Store{DB: pool, Cfg: cfg}, Learn: &learn.Store{DB: pool},
+		Assets: b, Root: root, Dev: dev, mux: http.NewServeMux()}
+	if err := s.loadTemplates(); err != nil {
+		return nil, err
+	}
 	s.routes()
-	return s
+	return s, nil
 }
 
 func (s *Server) routes() {
 	m := s.mux
 	m.HandleFunc("GET /vm/{file}", s.serveVM)
 	m.HandleFunc("GET /healthz", s.healthz)
+	m.Handle("GET /assets/", s.Assets)
+	m.HandleFunc("GET /favicon.svg", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		http.ServeFile(w, r, "static/brand/logo.svg")
+	})
 
 	m.HandleFunc("GET /auth/{provider}", func(w http.ResponseWriter, r *http.Request) { s.Auth.Start(w, r, r.PathValue("provider")) })
 	m.HandleFunc("GET /auth/{provider}/callback", func(w http.ResponseWriter, r *http.Request) { s.Auth.Callback(w, r, r.PathValue("provider")) })
@@ -85,7 +107,7 @@ func (s *Server) rootRedirect(w http.ResponseWriter, r *http.Request) {
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	p := r.URL.Path
-	if strings.HasPrefix(p, "/vm/") || p == "/healthz" || strings.HasPrefix(p, "/assets/") {
+	if strings.HasPrefix(p, "/vm/") || p == "/healthz" || p == "/favicon.svg" || strings.HasPrefix(p, "/assets/") {
 		s.mux.ServeHTTP(w, r)
 		return
 	}

@@ -1,0 +1,479 @@
+// The day page: Learn, Practice and Quiz on one page so the lab VM stays
+// alive between steps. Server HTML is the source; this file adds the lab,
+// step switching, checks, the quiz and the crew moments.
+import '@xterm/xterm/css/xterm.css';
+import { lab } from './lab';
+import { guest, met, saveAttempt, saveDay } from './progress';
+
+type Ex = { key: string; setupKey: string; setup: string; check: string; hints: number; concepts: string[]; passed: boolean; used: number };
+type Data = {
+	lang: string;
+	dayId: number;
+	courseId: number;
+	signedIn: boolean;
+	base: string;
+	step: Step;
+	release: string;
+	prevDayIds: number[];
+	completed: boolean;
+	concept: boolean;
+	exercises: Ex[];
+	examples: { i: number; setup?: string; cmd: string }[];
+	answers: number[];
+	user: { username: string; displayName: string; greeting: string[] };
+	crew: { name: string; family: string; color: string }[];
+	t: Record<string, string>;
+};
+type Step = 'learn' | 'practice' | 'quiz';
+
+const D: Data = JSON.parse(document.getElementById('day-data')!.textContent!);
+const T = D.t;
+const $ = <E extends Element = HTMLElement>(s: string, root: ParentNode = document) => root.querySelector<E>(s);
+const $$ = <E extends Element = HTMLElement>(s: string, root: ParentNode = document) => [...root.querySelectorAll<E>(s)];
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- guests: lock and bookkeeping ----------
+if (!D.signedIn) {
+	const passed = guest.passed(D.courseId);
+	const prev = D.prevDayIds[0];
+	let lock = '';
+	if (!passed && D.release !== 'all' && prev) {
+		const p = guest.day(prev);
+		if (p?.status !== 'completed') lock = 'after';
+		else if (D.release === 'daily' && new Date(p.at).toDateString() === new Date().toDateString()) lock = 'tomorrow';
+	}
+	if (lock) {
+		$('#locked')!.hidden = false;
+		$('#day-body')!.hidden = true;
+		$('#locked-why')!.textContent = lock === 'tomorrow' ? T.unlocksTomorrow : T.unlocksAfter;
+	} else guest.setDay(D.dayId, D.courseId, 'started');
+	if (guest.day(D.dayId)?.status === 'completed') D.completed = true;
+	for (const e of D.exercises) {
+		const a = guest.attempt(e.key);
+		if (a) {
+			e.passed = a.passed;
+			e.used = a.hints;
+		}
+	}
+}
+
+// ---------- steps ----------
+const steps = $$<HTMLElement>('section.step');
+const tabs = $$<HTMLAnchorElement>('.tab');
+let step: Step = D.step;
+
+function show(next: Step, push = true) {
+	if (next === step && push) return;
+	const swap = () => {
+		step = next;
+		for (const s of steps) s.hidden = s.dataset.step !== next;
+		for (const t of tabs) t.setAttribute('aria-selected', String(t.dataset.step === next));
+		if (next === 'practice') openDock(true);
+	};
+	const vt = (document as Document & { startViewTransition?: (f: () => void) => unknown }).startViewTransition;
+	if (vt && !reduced) vt.call(document, swap);
+	else swap();
+	if (push) history.pushState({ step: next }, '', next === 'learn' ? D.base : `${D.base}/${next}`);
+	const tabsEl = $('.tabs')!;
+	if (tabsEl.getBoundingClientRect().top < 0 || scrollY > tabsEl.offsetTop) scrollTo({ top: tabsEl.offsetTop - 56, behavior: reduced ? 'auto' : 'smooth' });
+}
+for (const t of tabs)
+	t.addEventListener('click', (e) => {
+		if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+		e.preventDefault();
+		show(t.dataset.step as Step);
+	});
+for (const a of $$<HTMLAnchorElement>('[data-go]'))
+	a.addEventListener('click', (e) => {
+		e.preventDefault();
+		show(a.dataset.go as Step);
+	});
+addEventListener('popstate', (e) => show((e.state?.step as Step) ?? 'learn', false));
+history.replaceState({ step }, '');
+
+const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || !!t.closest('.term'));
+addEventListener('keydown', (e) => {
+	if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
+	if (e.key === '1') show('learn');
+	else if (e.key === '2') show('practice');
+	else if (e.key === '3') show('quiz');
+	else if (step === 'quiz') quizKey(e);
+});
+
+// ---------- terminal dock ----------
+const dock = $('#dock')!;
+const dot = $('#lab-dot')!;
+const stateEl = $('#lab-state')!;
+const bootEl = $('#term-boot')!;
+const bootText = $('#boot-text')!;
+const bootProg = $('#boot-progress')!;
+
+function openDock(open: boolean) {
+	dock.classList.toggle('open', open);
+	const btn = $('#dock-toggle');
+	if (btn) btn.innerHTML = open ? chevron('down') : chevron('up');
+	if (open) requestAnimationFrame(() => fit?.());
+}
+const chevron = (d: 'up' | 'down') =>
+	`<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d === 'up' ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg>`;
+$('#dock-head')!.addEventListener('click', (e) => {
+	if ((e.target as HTMLElement).closest('#lab-reset')) return;
+	if (matchMedia('(max-width: 1080px)').matches) openDock(!dock.classList.contains('open'));
+});
+$('#lab-reset')!.addEventListener('click', () => {
+	if (confirm(T.resetConfirm)) void lab.reset();
+});
+
+function paintState() {
+	const s = lab.state;
+	dot.className = 'dot ' + (s === 'ready' ? 'ready' : s === 'error' || s === 'unsupported' ? 'bad' : 'busy');
+	const text = s === 'ready' ? T.labReady : s === 'unsupported' ? T.labUnsupported : s === 'error' ? T.labError : lab.message ? T.labDownloading : T.labBooting;
+	stateEl.textContent = text;
+	bootEl.hidden = s === 'ready';
+	bootText.textContent = text;
+	bootProg.textContent = s === 'booting' ? lab.message : s === 'error' || s === 'unsupported' ? lab.message : '';
+	for (const b of $$<HTMLButtonElement>('[data-run], [data-check], [data-reset]')) b.disabled = s === 'unsupported' || s === 'error';
+}
+lab.addEventListener('state', paintState);
+
+let fit: (() => void) | null = null;
+async function startTerminal() {
+	const [{ Terminal }, { FitAddon }] = await Promise.all([import('@xterm/xterm'), import('@xterm/addon-fit')]);
+	const term = new Terminal({
+		fontFamily: "'JetBrains Mono', ui-monospace, monospace",
+		fontSize: 13.5,
+		lineHeight: 1.25,
+		cursorBlink: true,
+		allowProposedApi: true,
+		scrollback: 4000,
+		theme: {
+			background: '#0a0a0d',
+			foreground: '#ecebf2',
+			cursor: '#ffb547',
+			cursorAccent: '#0a0a0d',
+			selectionBackground: '#ffb54755',
+			black: '#17171d',
+			red: '#ff6b6b',
+			green: '#5ee08a',
+			yellow: '#ffb547',
+			blue: '#5aa8ff',
+			magenta: '#ff6fae',
+			cyan: '#3dd6c6',
+			white: '#ecebf2',
+			brightBlack: '#7d7c8e',
+			brightRed: '#ff8f8f',
+			brightGreen: '#8af0ad',
+			brightYellow: '#ffcd80',
+			brightBlue: '#8cc3ff',
+			brightMagenta: '#ff9cc8',
+			brightCyan: '#7de8de',
+			brightWhite: '#ffffff'
+		}
+	});
+	const fitter = new FitAddon();
+	term.loadAddon(fitter);
+	const host = $('#term')!;
+	term.open(host);
+	fit = () => {
+		try {
+			fitter.fit();
+			lab.resize(term.cols, term.rows);
+		} catch {
+			/* hidden */
+		}
+	};
+	new ResizeObserver(() => fit?.()).observe(host);
+	fit();
+	const dec = new TextDecoder();
+	lab.attach((b) => term.write(dec.decode(b, { stream: true })));
+	term.onData((d) => lab.input(d));
+	focusTerm = () => term.focus();
+}
+let focusTerm = () => {};
+
+// ---------- crew ----------
+const lineup = new Map($$<HTMLElement>('.lineup .member').map((m) => [m.dataset.crew!, m]));
+const faceSVG = new Map([...lineup].map(([n, m]) => [n, $('svg.face', m)!.outerHTML]));
+const dockCrew = $('#dock-crew')!;
+const usedNow = new Set<string>();
+for (const [name, m] of lineup) if (met.has(name)) m.classList.replace('unmet', 'lit');
+
+const toast = $('#toast')!;
+let toastTimer = 0;
+function hop(el: Element | null) {
+	if (!el || reduced) return;
+	el.classList.remove('hop');
+	void (el as HTMLElement).offsetWidth;
+	el.classList.add('hop');
+}
+function meet(name: string) {
+	const m = lineup.get(name);
+	if (!m) return;
+	if (!usedNow.has(name)) {
+		usedNow.add(name);
+		$('#crew-none')?.remove();
+		const b = document.createElement('button');
+		b.type = 'button';
+		b.title = name;
+		b.innerHTML = faceSVG.get(name)!;
+		b.addEventListener('click', () => m.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', inline: 'center', block: 'nearest' }));
+		dockCrew.append(b);
+		hop(b);
+	}
+	if (met.add(name) || m.classList.contains('unmet')) {
+		m.classList.replace('unmet', 'lit');
+		hop(m);
+		const color = D.crew.find((c) => c.name === name)?.color ?? '#ffb547';
+		toast.style.setProperty('--rib', color);
+		toast.innerHTML = `${faceSVG.get(name)} <span>${T.crewMet ?? ''} <b>${name}</b></span>`;
+		toast.hidden = false;
+		hop(toast);
+		clearTimeout(toastTimer);
+		toastTimer = window.setTimeout(() => (toast.hidden = true), 2600);
+	}
+}
+function commandsOf(line: string) {
+	const out: string[] = [];
+	for (const part of line.split(/\|\||&&|[|;]|\$\(|`/)) {
+		const words = part.trim().split(/\s+/).filter((w) => !w.includes('=') && w !== 'sudo' && w !== 'time');
+		if (words[0]) out.push(words[0].replace(/^[({]+/, ''));
+	}
+	return out;
+}
+lab.addEventListener('command', (e) => {
+	for (const c of commandsOf((e as CustomEvent<string>).detail)) meet(c);
+});
+
+// Command chips in the text: type it, don't run it.
+document.addEventListener('click', (e) => {
+	const chip = (e.target as HTMLElement).closest<HTMLElement>('.chip');
+	if (!chip) return;
+	openDock(true);
+	if (lab.state !== 'ready') return;
+	lab.input('\x15'); // clear the current line first
+	lab.type(chip.dataset.type!, false);
+	focusTerm();
+});
+
+// ---------- examples ----------
+for (const b of $$<HTMLButtonElement>('[data-run]')) {
+	b.addEventListener('click', async () => {
+		const ex = D.examples.find((x) => x.i === Number(b.dataset.run));
+		if (!ex) return;
+		openDock(true);
+		await lab.boot();
+		if (lab.state !== 'ready') return;
+		if (ex.setup) {
+			b.disabled = true;
+			try {
+				await lab.setupOnce(`${D.dayId}-e-${ex.i}`, ex.setup, { clear: `${D.dayId}-` });
+			} catch {
+				/* the lab can't run here */
+			}
+			b.disabled = false;
+		}
+		lab.input('\x15');
+		lab.type(ex.cmd);
+		focusTerm();
+	});
+}
+
+// ---------- exercises ----------
+// Exercise files are set up once, in page order, when the lab is ready.
+const queuePrepare: (() => Promise<unknown>)[] = [];
+const exEls = $$<HTMLElement>('section.ex');
+const countEl = $('#ex-count');
+const leftEl = $('#practice-left');
+function paintCount() {
+	const n = D.exercises.filter((e) => e.passed).length;
+	const all = D.exercises.length;
+	if (countEl) {
+		countEl.textContent = `${n}/${all}`;
+		countEl.classList.toggle('all', n === all && all > 0);
+	}
+	if (leftEl) leftEl.textContent = n === all ? T.practiceAllDone ?? '' : (T.practiceLeft ?? '').replace('{n}', String(all - n));
+}
+
+exEls.forEach((el, i) => {
+	const ex = D.exercises[i];
+	const res = $('.result', el)!;
+	const hintBtn = $<HTMLButtonElement>('[data-hint-btn]', el)!;
+	const hintCount = $('[data-hint-count]', el)!;
+	const checkBtn = $<HTMLButtonElement>('[data-check]', el)!;
+	const hints = $$<HTMLLIElement>('[data-hint]', el);
+	const say = (kind: 'ok' | 'no' | 'info', text: string) => {
+		res.className = `result show ${kind}`;
+		res.textContent = text;
+	};
+	const paintHints = () => {
+		hints.forEach((h, j) => (h.hidden = j >= ex.used));
+		hintBtn.hidden = ex.used >= ex.hints;
+		hintCount.textContent = `${ex.used}/${ex.hints}`;
+		$('span', hintBtn)!.textContent = ex.used ? T.nextHint : T.hint;
+	};
+	const paintPassed = () => el.classList.toggle('passed', ex.passed);
+	paintHints();
+	paintPassed();
+
+	async function prepare(force = false): Promise<'ran' | 'done' | 'failed'> {
+		try {
+			const r = await lab.setupOnce(ex.setupKey, ex.setup, { force });
+			if (r && r.exitCode !== 0) {
+				say('no', `${r.stdout}${r.stderr}`.trim() || `setup exited ${r.exitCode}`);
+				return 'failed';
+			}
+			if (force) say('info', T.resetDone);
+			return r ? 'ran' : 'done';
+		} catch {
+			return 'failed';
+		}
+	}
+	ex.passed || queuePrepare.push(() => prepare());
+
+	hintBtn.addEventListener('click', () => {
+		ex.used = Math.min(ex.hints, ex.used + 1);
+		paintHints();
+	});
+	$('[data-reset]', el)!.addEventListener('click', async () => {
+		openDock(true);
+		say('info', T.preparing);
+		await prepare(true);
+	});
+	checkBtn.addEventListener('click', async () => {
+		openDock(true);
+		checkBtn.disabled = true;
+		const label = $('span', checkBtn)!;
+		try {
+			if (!ex.passed) {
+				label.textContent = T.preparing;
+				const p = await prepare();
+				if (p === 'failed') return;
+				if (p === 'ran') {
+					say('info', T.prepared);
+					return;
+				}
+			}
+			label.textContent = T.checking;
+			const r = await lab.exec(ex.check, 'user');
+			const ok = r.exitCode === 0;
+			if (ok) say('ok', T.passed);
+			else say('no', (r.stdout || r.stderr).trim().split('\n').slice(-3).join('\n') || T.notYet);
+			if (ok && !ex.passed) {
+				ex.passed = true;
+				paintPassed();
+				paintCount();
+				for (const f of $$('.ex-head .face', el)) hop(f);
+				for (const c of ex.concepts) if (c.startsWith('cmd.')) meet(c.slice(4));
+			}
+			await saveAttempt(D.signedIn, ex.key, ok, ex.used, ex.concepts).catch(() => {});
+		} catch {
+			say('no', T.labError);
+		} finally {
+			label.textContent = T.check;
+			checkBtn.disabled = false;
+		}
+	});
+});
+paintCount();
+
+// ---------- quiz ----------
+const qs = $$<HTMLElement>('.quiz-q');
+let qi = 0;
+let score = 0;
+const picked: (number | null)[] = qs.map(() => null);
+function answer(i: number, j: number) {
+	if (picked[i] !== null) return;
+	picked[i] = j;
+	const q = qs[i];
+	const right = D.answers[i];
+	if (j === right) score++;
+	for (const o of $$<HTMLButtonElement>('.opt', q)) {
+		const k = Number(o.dataset.opt);
+		o.disabled = true;
+		if (k === right) o.classList.add('right');
+		else if (k === j) o.classList.add('wrong');
+	}
+	$('.quiz-why', q)!.hidden = false;
+	const nb = $<HTMLButtonElement>('[data-next]', q)!;
+	nb.hidden = false;
+	nb.focus({ preventScroll: true });
+}
+function nextQ() {
+	if (picked[qi] === null) return;
+	qs[qi].hidden = true;
+	qi++;
+	if (qi < qs.length) {
+		qs[qi].hidden = false;
+		return;
+	}
+	const done = $('.quiz-done')!;
+	done.hidden = false;
+	$('#quiz-score')!.textContent = `${score}/${qs.length}`;
+	const ratio = score / qs.length;
+	$('#quiz-word')!.textContent = ratio === 1 ? T.quizPerfect : ratio >= 0.6 ? T.quizGood : T.quizLow;
+	if (ratio === 1) for (const f of $$('#finish .face')) hop(f);
+}
+qs.forEach((q, i) => {
+	for (const o of $$<HTMLButtonElement>('.opt', q)) o.addEventListener('click', () => answer(i, Number(o.dataset.opt)));
+	$('[data-next]', q)!.addEventListener('click', nextQ);
+});
+$('[data-retake]')?.addEventListener('click', () => {
+	qi = 0;
+	score = 0;
+	picked.fill(null);
+	$('.quiz-done')!.hidden = true;
+	qs.forEach((q, i) => {
+		q.hidden = i !== 0;
+		$('.quiz-why', q)!.hidden = true;
+		$('[data-next]', q)!.hidden = true;
+		for (const o of $$<HTMLButtonElement>('.opt', q)) {
+			o.disabled = false;
+			o.classList.remove('right', 'wrong');
+		}
+	});
+});
+function quizKey(e: KeyboardEvent) {
+	if (qi >= qs.length) return;
+	const k = e.key.toUpperCase();
+	if (k.length === 1 && k >= 'A' && k <= 'F') {
+		const j = k.charCodeAt(0) - 65;
+		if ($(`.opt[data-opt="${j}"]`, qs[qi])) answer(qi, j);
+	} else if (e.key === 'Enter' && picked[qi] !== null) {
+		e.preventDefault();
+		nextQ();
+	}
+}
+
+// ---------- finish ----------
+const finishBtn = $<HTMLButtonElement>('#finish-btn');
+function paintFinish() {
+	if (!D.completed) return;
+	$('#finish')!.classList.add('done');
+	$('#finish-title')!.textContent = T.dayComplete;
+	if (finishBtn) finishBtn.hidden = true;
+	$('#next-day')?.classList.add('go');
+}
+paintFinish();
+finishBtn?.addEventListener('click', async () => {
+	finishBtn.disabled = true;
+	try {
+		await saveDay(D.signedIn, D.dayId, D.courseId, 'completed');
+		D.completed = true;
+		paintFinish();
+		for (const f of $$('#finish .face')) hop(f);
+	} catch {
+		finishBtn.disabled = false;
+	}
+});
+
+// ---------- go ----------
+lab.setIdentity(D.user);
+paintState();
+if (!$('#day-body')!.hidden) {
+	void startTerminal();
+	void lab.boot().then(async () => {
+		if (lab.state !== 'ready') return;
+		for (const p of queuePrepare) await p();
+	});
+}
+if (step === 'practice') openDock(true);

@@ -1,0 +1,59 @@
+{{define "main"}}{{$d := .Data}}{{$p := .}}{{$lang := .Lang}}
+<section class="hero">
+  <div>
+    <h1>{{.T "heroTitle"}}</h1>
+    <p class="lead">{{.T "heroLead"}}</p>
+    <div class="cta">
+      {{with $d.Next}}
+        <a class="btn go big" href="/{{$lang}}/c/{{.Slug}}">{{if .Done}}{{$p.T "continue"}}{{else if eq .Index 1}}{{$p.T "startHere"}}{{else}}{{$p.T "nextForYou"}}{{end}}: {{.Title}} {{icon "arrow-right" 17}}</a>
+      {{end}}
+      {{if $d.Placement}}<a class="btn big" href="/{{$lang}}/placement">{{.T "placementCta"}}</a>{{end}}
+    </div>
+  </div>
+  <div class="shelf" aria-hidden="true">
+    {{range $i, $m := $d.Roster}}{{if lt $i 32}}<span style="--rib:{{$m.Color}}" title="{{$m.Name}}: {{$m.Bio $lang}}">{{face $m.Name 52}}<span>{{$m.Name}}</span></span>{{end}}{{end}}
+  </div>
+</section>
+
+<section class="path" aria-labelledby="path-h">
+  <div class="path-head">
+    <h2 id="path-h">{{.T "pathTitle"}}</h2>
+    <p>{{.T "pathLead"}}</p>
+  </div>
+  {{if $d.Items}}
+  <ol class="stops">
+    {{range $d.Items}}
+    <li class="stop {{.State}}" data-course="{{.ID}}" data-total="{{.Total}}">
+      <span class="pin num">{{if eq .State "done"}}{{icon "check" 20}}{{else}}{{.Index}}{{end}}</span>
+      <div>
+        <h3><a href="/{{$lang}}/c/{{.Slug}}">{{.Title}}</a></h3>
+        {{if .Summary}}<p class="sum">{{.Summary}}</p>{{end}}
+        <div class="facts">
+          {{if eq .State "next"}}<span class="tag-next">{{if eq .Index 1}}{{$p.T "startHere"}}{{else}}{{$p.T "nextForYou"}}{{end}}</span>{{end}}
+          {{if .Passed}}<span class="tag-done">{{$p.T "passedByTest"}}</span>{{else if eq .State "done"}}<span class="tag-done">{{$p.T "completed"}}</span>{{end}}
+          <span>{{$p.T (printf "level.%s" (lower .Brief.Level))}}</span>
+          <span class="num">{{$p.T "days" .Days}}</span>
+        </div>
+        {{if .Crew}}<div class="cast">{{range .Crew}}<span class="cast-m unmet" data-crew="{{.}}" title="{{.}}">{{face . 32}}</span>{{end}}</div>{{end}}
+      </div>
+      <div class="side">
+        {{if .Total}}<div class="meter" role="img" aria-label="{{$p.T "courseProgress" .Done .Total}}"><i style="--p:{{pct .Done .Total}}"></i></div>
+        <span class="num prog">{{$p.T "courseProgress" .Done .Total}}</span>{{end}}
+        <a class="btn{{if eq .State "next"}} go{{end}}" href="/{{$lang}}/c/{{.Slug}}">{{if .Done}}{{$p.T "continue"}}{{else}}{{$p.T "openCourse"}}{{end}} {{icon "arrow-right" 15}}</a>
+      </div>
+    </li>
+    {{end}}
+  </ol>
+  {{else}}
+  <div class="empty">{{face "ls" 72}}<p>{{.T "noCourses"}}</p></div>
+  {{end}}
+</section>
+<footer class="foot">{{.T "footer"}}</footer>
+{{end}}
+{{define "scripts"}}<script type="module">
+// Faces of commands you have met light up.
+try {
+  const met = JSON.parse(localStorage.getItem('ll-crew-v1') ?? '{}');
+  for (const el of document.querySelectorAll('[data-crew]')) if (el.dataset.crew in met) el.classList.remove('unmet');
+} catch {}
+</script>{{end}}

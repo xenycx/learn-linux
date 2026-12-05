@@ -1,0 +1,34 @@
+{{define "base"}}<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e0e12">
+<title>{{.Title}}</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+{{range .Fonts}}<link rel="preload" href="{{.}}" as="font" type="font/woff2" crossorigin>
+{{end}}<link rel="stylesheet" href="{{call .Assets "app.css"}}">
+{{block "head" .}}{{end}}
+</head>
+<body class="{{.Class}}">
+<a class="sr" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="brand" href="/{{.Lang}}">{{face "bash" 30}}<span>{{.T "siteName"}}</span></a>
+  {{block "crumbs" .}}{{end}}
+  <span class="spacer"></span>
+  <nav class="lang-switch" aria-label="{{.T "language"}}">
+    <a href="/ka{{.Path}}" hreflang="ka" lang="ka" {{if eq .Lang "ka"}}aria-current="true"{{end}}>ქარ</a>
+    <a href="/en{{.Path}}" hreflang="en" lang="en" {{if eq .Lang "en"}}aria-current="true"{{end}}>EN</a>
+  </nav>
+  {{with .User}}
+    <a class="who" href="/{{$.Lang}}/me">{{if .Avatar}}<img src="{{.Avatar}}" alt="" referrerpolicy="no-referrer">{{else}}{{icon "user" 20}}{{end}}<span>{{.LabName}}</span></a>
+  {{else}}
+    <a class="btn small" href="/{{.Lang}}/login">{{.T "signIn"}}</a>
+  {{end}}
+</header>
+<main id="main">{{template "main" .}}</main>
+{{block "foot" .}}{{end}}
+<script type="module" src="{{call .Assets "site.js"}}"></script>
+{{block "scripts" .}}{{end}}
+</body>
+</html>{{end}}

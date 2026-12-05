@@ -1,6 +1,27 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "learn-linux", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--", "--port", "5173", "--strictPort"], "port": 5173 }
+    {
+      "name": "learn-linux",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5173",
+        "--strictPort"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "learn-go",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "go build -o bin/learnlinux ./cmd/learnlinux && set -a && . ./.env && set +a && PORT=${PORT:-3100} DEV=1 exec ./bin/learnlinux serve"
+      ],
+      "port": 3100
+    }
   ]
 }

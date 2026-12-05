@@ -43,7 +43,11 @@ func main() {
 			log.Fatal(err)
 		}
 	case "serve":
-		serve(ctx, cfg, web.New(cfg, pool))
+		h, err := web.New(cfg, pool)
+		if err != nil {
+			log.Fatal(err)
+		}
+		serve(ctx, cfg, h)
 	default:
 		log.Fatalf("unknown command %q (use serve or migrate)", cmd)
 	}

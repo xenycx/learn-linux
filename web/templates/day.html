@@ -1,0 +1,182 @@
+{{define "crumbs"}}{{$d := .Data}}<nav class="crumbs" aria-label="breadcrumb">
+  <a class="course-crumb" href="/{{.Lang}}/c/{{$d.Course.Slug}}">{{$d.CourseTitle}}</a>
+  <span class="sep">/</span>
+  <span class="num">{{.T "dayOf" $d.Day.Day (len $d.Nav)}}</span>
+</nav>{{end}}
+
+{{define "main"}}{{$d := .Data}}{{$lang := .Lang}}{{$p := .}}
+<div class="day-grid">
+<article class="lesson" id="lesson">
+<div class="lesson-in">
+  <header class="day-head">
+    <h1>{{$d.WB.Title}}</h1>
+    <p class="day-meta">
+      <span class="num">{{icon "book" 16}} {{.T "dayOf" $d.Day.Day (len $d.Nav)}}</span>
+      <span class="num">{{.T "minutes" $d.WB.EstimatedMinutes}}</span>
+      {{if $d.Crew}}<span class="num">{{.T "newCrew" (len $d.Crew)}}</span>{{end}}
+      {{if $d.Completed}}<span style="color:var(--ok)">{{icon "check" 16}} {{.T "completed"}}</span>{{end}}
+    </p>
+    {{if $d.WB.Summary}}<p class="day-summary">{{$d.WB.Summary}}</p>{{end}}
+    {{if not $d.Translated}}<p class="day-summary" style="color:var(--nav)">{{.T "notTranslated"}}</p>{{end}}
+  </header>
+
+  {{if $d.Crew}}
+  <div class="lineup" aria-label="{{.T "newCrew" (len $d.Crew)}}">
+    {{range $d.Crew}}{{template "member" (mem . $lang true)}}{{end}}
+  </div>
+  {{end}}
+
+  <div class="locked" id="locked" {{if eq $d.Unlock "open"}}hidden{{end}}>
+    {{icon "lock" 32}}
+    <h2>{{.T "lockedTitle"}}</h2>
+    <p id="locked-why">{{if eq $d.Unlock "tomorrow"}}{{.T "unlocksTomorrow"}}{{else}}{{.T "unlocksAfter"}}{{end}}</p>
+    {{with $d.Prev}}<a class="btn" href="{{.Href}}">{{icon "arrow-left" 16}} {{$p.T "prevDay"}}</a>{{end}}
+  </div>
+
+  <div id="day-body" {{if ne $d.Unlock "open"}}hidden{{end}}>
+  <nav class="tabs" role="tablist" aria-label="{{.T "daySteps"}}">
+    <a class="tab" role="tab" href="{{$d.Base}}" data-step="learn" aria-selected="{{eq $d.Step "learn"}}">{{icon "book" 17}} {{.T "stepLearn"}}</a>
+    <a class="tab" role="tab" href="{{$d.Base}}/practice" data-step="practice" aria-selected="{{eq $d.Step "practice"}}">{{icon "terminal" 17}} {{.T "stepPractice"}}
+      {{if $d.Exercises}}<span class="count num" id="ex-count">0/{{len $d.Exercises}}</span>{{end}}</a>
+    <a class="tab" role="tab" href="{{$d.Base}}/quiz" data-step="quiz" aria-selected="{{eq $d.Step "quiz"}}">{{icon "quiz" 17}} {{.T "stepQuiz"}}
+      {{if $d.Quizzes}}<span class="count num">{{len $d.Quizzes}}</span>{{end}}</a>
+    <span class="keys">{{.T "keysHint"}}</span>
+  </nav>
+
+  <section class="step" data-step="learn" {{if ne $d.Step "learn"}}hidden{{end}}>
+    {{if $d.Concept}}<div class="try">{{icon "spark" 20}}<div class="prose"><p>{{.T "conceptDay"}}</p></div></div>{{end}}
+    {{range $d.Learn}}
+      {{if eq .Type "explain"}}
+        <div class="prose">{{md .Markdown}}</div>
+      {{else if eq .Type "example"}}
+        {{$owner := "bash"}}{{if .Crew}}{{$owner = index .Crew 0}}{{end}}{{$m := crew $owner}}
+        <figure class="example" style="--rib:{{$m.Color}}" data-example="{{.I}}">
+          <div class="cmdrow">
+            {{face $owner 34}}
+            <pre class="cmd"><span class="ps">$ </span>{{.Command}}</pre>
+            <button type="button" class="btn small run" data-run="{{.I}}">{{icon "play" 12}} {{$p.T "runInTerminal"}}</button>
+          </div>
+          {{with .Output}}<pre class="out" aria-label="{{$p.T "output"}}">{{.}}</pre>{{end}}
+          {{if .Explanation}}<div class="why prose">{{md .Explanation}}</div>{{end}}
+        </figure>
+      {{else if eq .Type "flags"}}
+        {{$owner := "bash"}}{{if .Crew}}{{$owner = index .Crew 0}}{{end}}{{$m := crew $owner}}
+        <div class="flags" style="--rib:{{$m.Color}}">
+          <div class="head">{{face $owner 26}} <code>{{.Command}}</code></div>
+          <table>
+            <thead class="sr"><tr><th>{{$p.T "flag"}}</th><th>{{$p.T "meaning"}}</th></tr></thead>
+            <tbody>
+            {{range .Rows}}<tr><td><span class="flag" style="--rib:{{$m.Color}}">{{.Flag}}</span></td><td>{{.Meaning}}{{if .Mnemonic}}<div class="mn">{{$p.T "mnemonic"}}: {{.Mnemonic}}</div>{{end}}</td></tr>{{end}}
+            </tbody>
+          </table>
+        </div>
+      {{else if eq .Type "try"}}
+        <div class="try">{{icon "terminal" 20}}<div class="prose"><p><strong>{{$p.T "tryIt"}}.</strong></p>{{md .Prompt}}</div></div>
+      {{end}}
+    {{end}}
+    <div class="next-step">
+      <span>{{if $d.Exercises}}{{.T "learnOutro"}}{{else}}{{.T "learnOutroQuiz"}}{{end}}</span>
+      {{if $d.Exercises}}<a class="btn go" href="{{$d.Base}}/practice" data-go="practice">{{.T "toPractice"}} {{icon "arrow-right" 16}}</a>
+      {{else}}<a class="btn go" href="{{$d.Base}}/quiz" data-go="quiz">{{.T "toQuiz"}} {{icon "arrow-right" 16}}</a>{{end}}
+    </div>
+  </section>
+
+  <section class="step" data-step="practice" {{if ne $d.Step "practice"}}hidden{{end}}>
+    {{if $d.Exercises}}
+    <div class="practice-score">
+      <span>{{.T "practiceIntro"}}</span>
+    </div>
+    {{range $i, $e := $d.Exercises}}
+      {{$owner := "bash"}}{{if $e.Crew}}{{$owner = index $e.Crew 0}}{{end}}
+      <section class="ex{{if $e.Passed}} passed{{end}}{{if $e.Challenge}} challenge{{end}}" id="ex-{{$e.ID}}" data-ex="{{$i}}" style="--rib:{{(crew $owner).Color}}" aria-labelledby="ex-{{$e.ID}}-h">
+        <div class="ex-head">
+          <span class="ex-n num" aria-hidden="true">{{if $e.Challenge}}{{icon "spark" 15}}{{else}}{{$e.N}}{{end}}</span>
+          <h3 id="ex-{{$e.ID}}-h">{{if $e.Challenge}}{{$p.T "challenge"}}{{else}}{{$p.T "exercise"}} {{$e.N}}{{end}}</h3>
+          <span class="faces">{{range $e.Crew}}{{if (crew .).Line}}{{face . 30}}{{end}}{{end}}</span>
+        </div>
+        <div class="task prose">{{md $e.Task}}</div>
+        <ol class="hints">
+          {{range $j, $h := $e.Hints}}<li data-hint="{{$j}}" hidden>{{icon "bulb" 16}}<div class="prose">{{md $h}}</div></li>{{end}}
+        </ol>
+        <div class="ex-actions">
+          <button type="button" class="btn go check" data-check>{{icon "check" 16}} <span>{{$p.T "check"}}</span></button>
+          <button type="button" class="btn" data-hint-btn>{{icon "bulb" 16}} <span>{{$p.T "hint"}}</span> <span class="num" data-hint-count></span></button>
+          <button type="button" class="btn plain reset" data-reset title="{{$p.T "resetExerciseTitle"}}">{{icon "retry" 15}} {{$p.T "resetExercise"}}</button>
+        </div>
+        <div class="result" role="status" aria-live="polite"></div>
+      </section>
+    {{end}}
+    <div class="next-step">
+      <span id="practice-left"></span>
+      {{if $d.Quizzes}}<a class="btn go" href="{{$d.Base}}/quiz" data-go="quiz">{{.T "toQuiz"}} {{icon "arrow-right" 16}}</a>{{end}}
+    </div>
+    {{else}}
+      <p class="day-summary">{{.T "noExercises"}}</p>
+    {{end}}
+  </section>
+
+  <section class="step" data-step="quiz" {{if ne $d.Step "quiz"}}hidden{{end}}>
+    {{if $d.Quizzes}}
+    {{$n := len $d.Quizzes}}
+    {{range $i, $q := $d.Quizzes}}
+      <div class="quiz-q" data-q="{{$i}}" {{if $i}}hidden{{end}}>
+        <div class="qn num">{{$p.T "question" (add $i 1) $n}}</div>
+        <div class="question prose">{{md $q.Question}}</div>
+        <ul class="options">
+          {{range $j, $o := $q.Options}}<li><button type="button" class="opt" data-opt="{{$j}}"><span class="k">{{letter $j}}</span><span class="prose">{{md $o}}</span></button></li>{{end}}
+        </ul>
+        <div class="quiz-why prose" hidden>{{md $q.Explanation}}</div>
+        <div class="quiz-foot"><span>{{$p.T "quizKeys"}}</span><button type="button" class="btn go" data-next hidden>{{if eq (add $i 1) $n}}{{$p.T "seeResults"}}{{else}}{{$p.T "nextQuestion"}}{{end}} {{icon "arrow-right" 16}}</button></div>
+      </div>
+    {{end}}
+    <div class="quiz-done" hidden>
+      <div class="score num" id="quiz-score"></div>
+      <p id="quiz-word"></p>
+      <button type="button" class="btn" data-retake>{{icon "retry" 15}} {{.T "retakeQuiz"}}</button>
+    </div>
+    {{else}}
+      <p class="day-summary">{{.T "noQuiz"}}</p>
+    {{end}}
+
+    <div class="finish{{if $d.Completed}} done{{end}}" id="finish">
+      <h2 id="finish-title">{{if $d.Completed}}{{.T "dayComplete"}}{{else}}{{.T "finishLead"}}{{end}}</h2>
+      {{if $d.Crew}}<div class="crew-row">{{range $d.Crew}}{{face . 36}}{{end}}</div>{{end}}
+      <div class="row">
+        <button type="button" class="btn go big" id="finish-btn" {{if $d.Completed}}hidden{{end}}>{{icon "check" 17}} {{.T "markComplete"}}</button>
+        {{with $d.Next}}<a class="btn big{{if $d.Completed}} go{{end}}" id="next-day" href="{{.Href}}">{{$p.T "nextDay"}}: {{.Title}} {{icon "arrow-right" 16}}</a>{{end}}
+        {{with $d.NextCourse}}<a class="btn big" href="/{{$lang}}/c/{{.Slug}}">{{$p.T "nextCourse"}}: {{.Title}} {{icon "arrow-right" 16}}</a>{{end}}
+        <a class="btn plain big" href="/{{$lang}}/c/{{$d.Course.Slug}}">{{.T "backToCourse"}}</a>
+      </div>
+      {{if not .User}}<p style="margin:0;color:var(--faint);font-size:.88rem">{{.T "guestNote"}}</p>{{end}}
+    </div>
+  </section>
+  </div>
+</div>
+</article>
+
+<aside class="dock" id="dock" aria-label="{{.T "terminal"}}">
+  <div class="dock-head" id="dock-head">
+    <span class="dot busy" id="lab-dot"></span>
+    <span class="who" id="lab-who">[<b>{{if .User}}{{.User.LabName}}{{else}}guest{{end}}</b>@rocky9 ~]$</span>
+    <span class="state" id="lab-state">{{.T "labBooting"}}</span>
+    <button type="button" class="btn small plain" id="lab-reset" title="{{.T "resetLab"}}">{{icon "retry" 15}}</button>
+    <button type="button" class="btn small toggle" id="dock-toggle">{{icon "chevron-up" 16}}</button>
+  </div>
+  <div class="term" id="term">
+    <div class="term-boot" id="term-boot">
+      <div class="parade">{{range $i, $c := $d.Crew}}{{if lt $i 4}}{{face $c 40}}{{end}}{{end}}{{if not $d.Crew}}{{face "ls" 40}}{{face "cd" 40}}{{face "cat" 40}}{{end}}</div>
+      <div id="boot-text">{{.T "labBooting"}}</div>
+      <div class="progress num" id="boot-progress"></div>
+    </div>
+  </div>
+  <div class="dock-crew" id="dock-crew"><span class="label">{{.T "crewUsed"}}</span><span class="label" id="crew-none">{{.T "crewNone"}}</span></div>
+</aside>
+</div>
+<div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
+{{end}}
+
+{{define "scripts"}}{{$d := .Data}}
+<link rel="stylesheet" href="{{call .Assets "day.css"}}">
+<script id="day-data" type="application/json">{{json $d.Client}}</script>
+<script type="module" src="{{call .Assets "day.js"}}"></script>
+{{end}}
