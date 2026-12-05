@@ -1,0 +1,27 @@
+{{define "abase"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e0e12">
+<title>{{.Title}}</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{{call .Assets "app.css"}}">
+<link rel="stylesheet" href="{{call .Assets "admin.css"}}">
+</head>
+<body class="admin">
+<a class="sr" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="brand" href="/admin">{{face "sudo" 30}}<span>Learn Linux <b class="tag">admin</b></span></a>
+  {{block "crumbs" .}}{{end}}
+  <span class="spacer"></span>
+  <a class="btn small" href="/en">Learner view</a>
+  {{with .User}}<span class="who">{{if .Avatar}}<img src="{{.Avatar}}" alt="" referrerpolicy="no-referrer">{{else}}{{icon "user" 20}}{{end}}<span>{{.LabName}}</span></span>{{end}}
+</header>
+<main id="main" class="adm">
+  <div id="live" class="livecard" hidden aria-live="polite"></div>
+  {{template "main" .}}
+</main>
+<script type="module" src="{{call .Assets "admin.js"}}"></script>
+</body>
+</html>{{end}}

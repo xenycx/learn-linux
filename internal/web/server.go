@@ -25,8 +25,9 @@ type Server struct {
 	Learn  *learn.Store
 	Assets *assets.Bundle
 	Jobs   *jobs.Queue
-	Root   string // the repo root (web/, node_modules/)
-	Dev    bool   // reload templates and assets on every page
+	Pilot  Autopilot // nil when the autopilot is not wired
+	Root   string    // the repo root (web/, node_modules/)
+	Dev    bool      // reload templates and assets on every page
 	mux    *http.ServeMux
 }
 
@@ -76,6 +77,7 @@ func (s *Server) routes() {
 
 	m.HandleFunc("GET /{$}", s.rootRedirect)
 	s.pageRoutes()
+	s.adminRoutes()
 }
 
 func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {

@@ -1,0 +1,27 @@
+{{define "status"}}<span class="st st-{{.}}">{{.}}</span>{{end}}
+
+{{define "flash"}}{{with .}}<p class="flash" role="status">{{icon "check" 14}} {{.}}</p>{{end}}{{end}}
+
+{{define "jobs"}}
+{{if not .}}
+  <div class="aempty">{{icon "terminal" 20}}<b>No jobs yet.</b><p>Jobs show up here when the AI plans, writes or translates something.</p></div>
+{{else}}
+<div class="twrap"><table class="atable jobs">
+  <thead><tr><th>Job</th><th>Status</th><th>Created, UTC</th><th class="r">AI cost</th><th>Last log line</th></tr></thead>
+  <tbody>
+  {{range .}}
+    <tr>
+      <td><a class="mono" href="/admin/jobs/{{.ID}}">#{{.ID}} <span class="type">{{.Type}}</span></a>{{with .Args}}<div class="mono args">{{.}}</div>{{end}}</td>
+      <td>{{template "status" .Status}}</td>
+      <td class="mono dim">{{when .CreatedAt}}</td>
+      <td class="mono r">{{cost .Cost}}<div class="dim">{{.TokensOut}} tok out</div></td>
+      <td><details class="logcell"><summary><span class="mono line{{if .Error}} bad{{end}}">{{or .Last "no output"}}</span></summary>
+        <pre class="joblog">{{range .Log}}{{.}}
+{{else}}(empty log){{end}}{{with .Error}}
+{{.}}{{end}}</pre></details></td>
+    </tr>
+  {{end}}
+  </tbody>
+</table></div>
+{{end}}
+{{end}}

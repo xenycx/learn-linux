@@ -4,6 +4,8 @@
 package assets
 
 import (
+	"bytes"
+	"compress/gzip"
 	"fmt"
 	"net/http"
 	"path"
@@ -16,6 +18,7 @@ import (
 
 type file struct {
 	body  []byte
+	gz    []byte // gzipped body, for text files worth it
 	ctype string
 }
 
@@ -27,7 +30,7 @@ type Bundle struct {
 	Dev   bool
 }
 
-var entries = []string{"web/js/site.ts", "web/js/day.ts", "web/js/placement.ts", "web/css/app.css"}
+var entries = []string{"web/js/site.ts", "web/js/day.ts", "web/js/placement.ts", "web/js/admin.ts", "web/css/app.css", "web/css/admin.css"}
 
 // Build bundles everything. In dev it is called again when a file changes.
 func Build(root string, dev bool) (*Bundle, error) {
@@ -70,7 +73,11 @@ func (b *Bundle) build() error {
 	for _, f := range r.OutputFiles {
 		base := filepath.Base(f.Path)
 		url := "/assets/" + base
-		files[url] = file{body: f.Contents, ctype: ctype(base)}
+		ff := file{body: f.Contents, ctype: ctype(base)}
+		if !b.Dev && strings.HasPrefix(ff.ctype, "text/") && len(ff.body) > 1024 {
+			ff.gz = gzipBytes(ff.body)
+		}
+		files[url] = ff
 		// day-ABC123.js -> day.js
 		if i := strings.LastIndex(base, "-"); i > 0 && !strings.HasPrefix(base, "c-") {
 			ext := path.Ext(base)
@@ -81,6 +88,14 @@ func (b *Bundle) build() error {
 	b.files, b.names = files, names
 	b.mu.Unlock()
 	return nil
+}
+
+func gzipBytes(b []byte) []byte {
+	var buf bytes.Buffer
+	zw, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression)
+	_, _ = zw.Write(b)
+	_ = zw.Close()
+	return buf.Bytes()
 }
 
 func sourcemap(dev bool) api.SourceMap {
@@ -146,5 +161,16 @@ func (b *Bundle) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	} else {
 		h.Set("Cache-Control", "public, max-age=31536000, immutable")
 	}
+	h.Set("Vary", "Accept-Encoding")
+	if f.gz != nil && AcceptsGzip(r) {
+		h.Set("Content-Encoding", "gzip")
+		_, _ = w.Write(f.gz)
+		return
+	}
 	_, _ = w.Write(f.body)
+}
+
+// AcceptsGzip reports whether the client takes gzip.
+func AcceptsGzip(r *http.Request) bool {
+	return strings.Contains(r.Header.Get("Accept-Encoding"), "gzip")
 }

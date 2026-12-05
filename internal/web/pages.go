@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/xenycx/learn-linux/internal/crew"
@@ -130,6 +131,33 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request, lang string) {
 // courseCrews: the commands each published course introduces, from the
 // day plans (cmd.* concepts), in order, without repeats.
 func (s *Server) courseCrews(ctx context.Context) (map[int][]string, error) {
+	crewCache.mu.Lock()
+	defer crewCache.mu.Unlock()
+	if crewCache.data != nil && time.Since(crewCache.at) < time.Minute {
+		return crewCache.data, nil
+	}
+	out, err := s.loadCourseCrews(ctx)
+	if err == nil {
+		crewCache.data, crewCache.at = out, time.Now()
+	}
+	return out, err
+}
+
+// crewCache keeps courseCrews for a minute: it reads every day plan.
+var crewCache struct {
+	mu   sync.Mutex
+	data map[int][]string
+	at   time.Time
+}
+
+// ForgetCrews drops the cache after an admin change.
+func ForgetCrews() {
+	crewCache.mu.Lock()
+	crewCache.data = nil
+	crewCache.mu.Unlock()
+}
+
+func (s *Server) loadCourseCrews(ctx context.Context) (map[int][]string, error) {
 	rows, err := s.DB.Query(ctx, `select d.course_id, d.plan from course_days d join courses c on c.id = d.course_id where c.published order by d.course_id, d.day`)
 	if err != nil {
 		return nil, err

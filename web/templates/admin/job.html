@@ -1,0 +1,12 @@
+{{define "crumbs"}}<nav class="crumbs" aria-label="Breadcrumb"><a href="/admin">Courses</a></nav>{{end}}
+{{define "main"}}{{$j := .Data}}
+<div class="ahead"><div>
+  <h1 class="mono">#{{$j.ID}} {{$j.Type}}</h1>
+  <p class="sub mono">{{template "status" $j.Status}} · {{when $j.CreatedAt}} UTC · {{cost $j.Cost}} · {{$j.TokensOut}} tok out</p>
+  {{with $j.Args}}<p class="mono dim">{{.}}</p>{{end}}
+</div></div>
+{{with $j.Progress}}<p class="mono">{{bar .Current .Total 20}} {{.Label}}</p>{{end}}
+<pre class="joblog big">{{range $j.Log}}{{.}}
+{{else}}(empty log){{end}}{{with $j.Error}}
+{{.}}{{end}}</pre>
+{{end}}

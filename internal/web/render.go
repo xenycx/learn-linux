@@ -2,7 +2,10 @@ package web
 
 import (
 	"bytes"
+	"compress/gzip"
 	"encoding/json"
+	"fmt"
+	"github.com/xenycx/learn-linux/internal/assets"
 	"html/template"
 	"io/fs"
 	"log"
@@ -11,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/xenycx/learn-linux/internal/auth"
 	"github.com/xenycx/learn-linux/internal/crew"
@@ -65,7 +69,25 @@ func funcs() template.FuncMap {
 			}
 			return a * 100 / b
 		},
-		"lower":  strings.ToLower,
+		"lower": strings.ToLower,
+		"money": func(f float64) string {
+			if f >= 10 {
+				return fmt.Sprintf("$%.2f", f)
+			}
+			return fmt.Sprintf("$%.3f", f)
+		},
+		"cost":    func(f float64) string { return fmt.Sprintf("$%.4f", f) },
+		"when":    func(t time.Time) string { return t.UTC().Format("01-02 15:04") },
+		"join":    strings.Join,
+		"release": releaseLabel,
+		"pad2":    func(n int) string { return fmt.Sprintf("%02d", n) },
+		"bar": func(a, b, w int) string {
+			if b <= 0 {
+				return "[" + strings.Repeat("-", w) + "]"
+			}
+			n := min(w, a*w/b)
+			return "[" + strings.Repeat("#", n) + strings.Repeat("-", w-n) + "]"
+		},
 		"letter": func(i int) string { return string(rune('A' + i)) },
 		"icon":   icon,
 		"mem": func(name, lang string, unmet bool) map[string]any {
@@ -88,6 +110,18 @@ func (s *Server) loadTemplates() error {
 			continue
 		}
 		t, err := template.New(p).Funcs(funcs()).ParseFS(fsys, append(shared, p)...)
+		if err != nil {
+			return err
+		}
+		out[strings.TrimSuffix(p, ".html")] = t
+	}
+	// Admin pages: admin/_layout.html plus one file per page.
+	apages, _ := fs.Glob(fsys, "admin/*.html")
+	for _, p := range apages {
+		if p == "admin/_layout.html" {
+			continue
+		}
+		t, err := template.New(p).Funcs(funcs()).ParseFS(fsys, append([]string{"admin/_layout.html", "partials/admin.html"}, p)...)
 		if err != nil {
 			return err
 		}
@@ -122,13 +156,31 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 		return
 	}
 	var buf bytes.Buffer
-	if err := t.ExecuteTemplate(&buf, "base", p); err != nil {
+	root := "base"
+	if strings.HasPrefix(name, "admin/") {
+		root = "abase"
+	}
+	if err := t.ExecuteTemplate(&buf, root, p); err != nil {
 		log.Printf("render %s: %v", name, err)
 		http.Error(w, "render error", 500)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Vary", "Accept-Encoding")
+	if buf.Len() > 1400 && assets.AcceptsGzip(r) {
+		w.Header().Set("Content-Encoding", "gzip")
+		w.WriteHeader(status)
+		zw := gzipPool.Get().(*gzip.Writer)
+		zw.Reset(w)
+		_, _ = buf.WriteTo(zw)
+		_ = zw.Close()
+		gzipPool.Put(zw)
+		return
+	}
 	w.WriteHeader(status)
 	_, _ = buf.WriteTo(w)
 }
+
+// gzipPool reuses page compressors (level 5: fast, still small).
+var gzipPool = sync.Pool{New: func() any { zw, _ := gzip.NewWriterLevel(nil, 5); return zw }}

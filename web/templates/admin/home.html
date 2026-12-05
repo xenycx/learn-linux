@@ -1,0 +1,146 @@
+{{define "main"}}{{$d := .Data}}
+<div class="ahead">
+  <div>
+    <h1>Courses <span class="count">{{len $d.Courses}}</span></h1>
+    <p class="sub">The AI plans a course and writes each day. You review, then publish.</p>
+  </div>
+  <dl class="spend" aria-label="AI spend">
+    <div><dt>Last 24 h</dt><dd>{{money $d.Spend.Day}}</dd></div>
+    <div><dt>Last 30 days</dt><dd>{{money $d.Spend.Month}}</dd></div>
+    <div><dt>All time</dt><dd>{{money $d.Spend.Total}}</dd></div>
+    <div><dt>AI calls</dt><dd>{{$d.Spend.Calls}}</dd></div>
+  </dl>
+</div>
+{{template "flash" $d.Flash}}
+
+{{with $d.Pilot}}{{template "pilot" .}}{{else}}
+<section class="panel pilot off"><p class="dim">{{icon "spark" 14}} The autopilot is not connected in this server yet.</p></section>
+{{end}}
+
+{{if $d.Courses}}
+<div class="recheck">
+  <p>{{icon "check" 14}}
+  {{if $d.Rechecks}}Re-checking days in the lab...
+  {{else if $d.Stale}}{{$d.Stale}} published days were checked with older lab rules.
+  {{else}}Every published day passes the current lab rules{{if $d.Flagged}}, except {{$d.Flagged}} waiting for a rewrite{{end}}.{{end}}</p>
+  <form method="post" action="/admin/recheck"><button class="btn small" {{if $d.Rechecks}}disabled{{end}} title="Runs every published day in the lab again. No AI cost." data-pending="Queued...">Re-check all days</button></form>
+</div>
+<ul class="clist">
+{{range $d.Courses}}
+  <li class="{{if .Published}}is-live{{end}}">
+    <span class="cid mono">#{{pad2 .ID}}</span>
+    <div class="ct">
+      <a class="cname" href="/admin/courses/{{.ID}}">{{.Name}}</a>
+      <span class="meta mono">{{.Brief.Level}} · {{.PrimaryLang}}{{if .Settings.Translate}} &gt; {{.Other}}{{end}} · {{release .Settings.Release}}</span>
+    </div>
+    <div class="cstate">
+      {{template "status" .Status}}
+      {{with .Stats.Busy}}<span class="st st-generating">{{.}} working</span>{{end}}
+      {{with .Stats.Review}}<span class="st st-needs_review">{{.}} to review</span>{{end}}
+      {{with .Stats.Flagged}}<span class="st st-needs_review">{{.}} re-check failed</span>{{end}}
+    </div>
+    <span class="mono cprog" title="{{.Stats.Published}} of {{.Stats.Total}} days published">{{bar .Stats.Published .Stats.Total 10}} {{.Stats.Published}}/{{.Stats.Total}}</span>
+    <span class="vis{{if .Published}} on{{end}}">{{if .Published}}{{icon "check" 14}} Live{{else}}Hidden{{end}}</span>
+  </li>
+{{end}}
+</ul>
+{{else}}
+<div class="aempty">{{icon "terminal" 20}}<b>No courses yet.</b><p>Create one below, or turn on the autopilot.</p></div>
+{{end}}
+
+<div class="two">
+<section class="panel" id="new" aria-labelledby="new-h">
+  <h2 id="new-h">{{icon "spark" 18}} New course</h2>
+  {{$i := $d.FormIdea}}
+  {{if $i}}<p class="dim">From idea #{{$i.ID}}. <a href="/admin#new">Clear</a></p>{{end}}
+  <form method="post" action="/admin/create" class="aform">
+    {{if $i}}<input type="hidden" name="ideaId" value="{{$i.ID}}">{{end}}
+    <label>Title <input name="title" required minlength="3" maxlength="120" placeholder="awk: from zero to one-liners" value="{{if $i}}{{$i.Title}}{{end}}"></label>
+    <label>Goal <textarea name="goal" rows="2" required minlength="5" maxlength="600" placeholder="Read and filter log files with awk without looking things up">{{if $i}}{{$i.Goal}}{{end}}</textarea></label>
+    <div class="grid3">
+      <label>Level <select name="level">{{$lv := "beginner"}}{{if $i}}{{$lv = $i.Level}}{{end}}
+        <option {{if eq $lv "beginner"}}selected{{end}}>beginner</option>
+        <option {{if eq $lv "intermediate"}}selected{{end}}>intermediate</option>
+        <option {{if eq $lv "advanced"}}selected{{end}}>advanced</option></select></label>
+      <label>Days <input name="days" type="number" min="1" max="60" value="{{if $i}}{{$i.Days}}{{else}}7{{end}}"></label>
+      <label>Written in <select name="primaryLang"><option value="en">English</option><option value="ka">Georgian</option></select></label>
+    </div>
+    <div class="grid3">
+      <label>Release <select name="release"><option value="all">All days at once</option><option value="on_complete">After finishing previous</option><option value="daily">One per day</option></select></label>
+      <label class="check"><input type="checkbox" name="translate" checked> Translate to the other language</label>
+    </div>
+    {{if $d.Courses}}<fieldset><legend>Needs these courses first</legend>
+      {{range $d.Courses}}<label class="check"><input type="checkbox" name="prereqs" value="{{.ID}}"> {{.Name}}</label>{{end}}
+    </fieldset>{{end}}
+    <label>Notes for the AI <textarea name="notes" rows="3" placeholder="Focus on log analysis. Use realistic web server logs.">{{if $i}}{{$i.Rationale}}{{end}}</textarea></label>
+    <button class="btn go" data-pending="Creating...">{{icon "spark" 16}} Create and plan</button>
+    <p class="dim small">Planning costs about $0.02.</p>
+  </form>
+</section>
+
+<section class="panel" aria-labelledby="ideas-h">
+  <div class="phead"><h2 id="ideas-h">{{icon "bulb" 18}} Course ideas {{with $d.Ideas}}<span class="count">{{len .}}</span>{{end}}</h2>
+  <form method="post" action="/admin/suggest"><button class="btn small" {{if $d.Suggests}}disabled{{end}} data-pending="Asking the AI...">{{icon "spark" 14}} {{if $d.Suggests}}Thinking...{{else}}Suggest courses{{end}}</button></form></div>
+  {{if $d.Ideas}}
+  <ul class="ideas">
+  {{range $d.Ideas}}
+    <li>
+      <b>{{.Title}}</b> <span class="mono dim">{{.Level}} · {{.Days}} days</span>
+      <p>{{.Goal}}</p>
+      {{with .Prereqs}}<p class="dim small">After: {{join . ", "}}</p>{{end}}
+      <div class="row-actions">
+        <a class="btn small" href="/admin?idea={{.ID}}#new">{{icon "arrow-left" 14}} Use</a>
+        <form method="post" action="/admin/dismissIdea"><input type="hidden" name="id" value="{{.ID}}"><button class="btn small">{{icon "x" 14}} Dismiss</button></form>
+      </div>
+    </li>
+  {{end}}
+  </ul>
+  {{else}}<div class="aempty">{{icon "bulb" 20}}<b>No ideas in stock.</b><p>Ask the AI for ideas that continue the path.</p></div>{{end}}
+</section>
+</div>
+
+<section class="panel" aria-labelledby="jobs-h">
+  <h2 id="jobs-h">Recent jobs <span class="count">{{len $d.Jobs}}</span></h2>
+  {{template "jobs" $d.Jobs}}
+</section>
+{{end}}
+
+{{define "pilot"}}
+<section class="panel pilot{{if .Enabled}} on{{end}}" aria-labelledby="ap-h">
+  <div class="phead">
+    <h2 id="ap-h">{{icon "route" 18}} Autopilot <span class="st {{if .Enabled}}st-published{{else}}st-planned{{end}}">{{if .Enabled}}on{{else}}off{{end}}</span></h2>
+    <div class="row-actions">
+      {{if not .ForcedByEnv}}<form method="post" action="/admin/autopilotToggle"><input type="hidden" name="on" value="{{if .Enabled}}0{{else}}1{{end}}"><button class="btn small{{if not .Enabled}} go{{end}}">{{if .Enabled}}Turn off{{else}}Turn on{{end}}</button></form>{{end}}
+      <form method="post" action="/admin/autopilotRunNow"><button class="btn small" data-pending="Running...">{{icon "play" 14}} Run a step now</button></form>
+    </div>
+  </div>
+  <dl class="facts mono">
+    <div><dt>AI in 24 h</dt><dd>{{money .Spent24h}} of {{money .Settings.DailyBudgetUSD}}</dd></div>
+    <div><dt>Next step</dt><dd>{{with .NextTickAt}}{{when .}}{{else}}-{{end}}</dd></div>
+    <div><dt>Courses</dt><dd>{{.Counts.Courses}} of {{.Settings.MaxCourses}}</dd></div>
+    <div><dt>Queue</dt><dd>{{.Counts.BusyJobs}}</dd></div>
+    <div><dt>Ideas</dt><dd>{{.Counts.Ideas}}</dd></div>
+  </dl>
+  {{if .ForcedByEnv}}<p class="dim small">On because AUTOPILOT=1 is set on the server.</p>{{end}}
+  <details class="apset"><summary>Settings</summary>
+  <form method="post" action="/admin/autopilotSave" class="aform grid3">
+    <label class="check"><input type="checkbox" name="enabled" {{if .Settings.Enabled}}checked{{end}}> On</label>
+    <label>Daily budget, USD <input name="dailyBudgetUsd" type="number" step="0.01" min="0" max="1000" value="{{.Settings.DailyBudgetUSD}}"></label>
+    <label>Every N minutes <input name="tickMinutes" type="number" min="1" max="1440" value="{{.Settings.TickMinutes}}"></label>
+    <label>Max courses <input name="maxCourses" type="number" min="0" max="10000" value="{{.Settings.MaxCourses}}"></label>
+    <label>Min days <input name="minDays" type="number" min="1" max="60" value="{{.Settings.MinDays}}"></label>
+    <label>Max days <input name="maxDays" type="number" min="1" max="60" value="{{.Settings.MaxDays}}"></label>
+    <label>Written in <select name="primaryLang"><option value="en" {{if eq .Settings.PrimaryLang "en"}}selected{{end}}>English</option><option value="ka" {{if eq .Settings.PrimaryLang "ka"}}selected{{end}}>Georgian</option></select></label>
+    <label>Release <select name="release">
+      <option value="all" {{if eq .Settings.Release "all"}}selected{{end}}>All days at once</option>
+      <option value="on_complete" {{if eq .Settings.Release "on_complete"}}selected{{end}}>After finishing previous</option>
+      <option value="daily" {{if eq .Settings.Release "daily"}}selected{{end}}>One per day</option></select></label>
+    <label class="check"><input type="checkbox" name="translate" {{if .Settings.Translate}}checked{{end}}> Translate</label>
+    <label class="check"><input type="checkbox" name="autoPublish" {{if .Settings.AutoPublish}}checked{{end}}> Publish on its own</label>
+    <button class="btn small go">Save</button>
+  </form></details>
+  {{if .Log}}<ol class="alog mono">
+  {{range .Log}}<li><time>{{when .At}}</time> <b class="k k-{{lower .Kind}}">{{.Kind}}</b> <span>{{.Message}}{{if gt .Count 1}} <i>x{{.Count}}</i>{{end}}</span>{{with .CourseID}} <a href="/admin/courses/{{.}}">#{{.}}</a>{{end}}</li>{{end}}
+  </ol>{{end}}
+</section>
+{{end}}

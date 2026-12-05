@@ -1,0 +1,123 @@
+{{define "crumbs"}}<nav class="crumbs" aria-label="Breadcrumb"><a href="/admin">Courses</a></nav>{{end}}
+{{define "main"}}{{$d := .Data}}{{$c := $d.Course}}{{$base := printf "/admin/courses/%d" $c.ID}}
+<div class="ahead">
+  <div>
+    <p class="mono dim">#{{pad2 $c.ID}} · {{$c.Slug}} · {{$c.Brief.Level}} · {{$c.PrimaryLang}} · {{$d.Release}}</p>
+    <h1>{{$d.Name}}</h1>
+    <p class="sub">{{$c.Brief.Goal}}</p>
+  </div>
+  <div class="row-actions">
+    {{template "status" $c.Status}}
+    <form method="post" action="{{$base}}/publish"><input type="hidden" name="on" value="{{if $c.Published}}0{{else}}1{{end}}">
+      <button class="btn small{{if not $c.Published}} go{{end}}">{{if $c.Published}}Hide from learners{{else}}{{icon "check" 14}} Publish{{end}}</button></form>
+    {{if $c.Published}}<a class="btn small" href="/en/c/{{$c.Slug}}">{{icon "external" 14}} Open</a>{{end}}
+  </div>
+</div>
+{{template "flash" $d.Flash}}
+
+<section class="panel" aria-labelledby="days-h">
+  <div class="phead">
+    <h2 id="days-h">Days <span class="count">{{len $d.Days}}</span></h2>
+    <div class="row-actions">
+      {{if eq $c.Status "planned"}}<form method="post" action="{{$base}}/approve"><button class="btn small go" data-pending="Starting...">{{icon "check" 14}} Approve and write all</button></form>{{end}}
+      {{if $d.Days}}<form method="post" action="{{$base}}/generateNext"><button class="btn small" data-pending="Starting...">{{icon "play" 14}} Write next day</button></form>{{end}}
+      <form method="post" action="{{$base}}/replan" onsubmit="return confirm('Plan this course again? Unwritten days are replaced.')"><button class="btn small">{{icon "retry" 14}} Plan again</button></form>
+      <form method="post" action="{{$base}}/recheck"><button class="btn small" title="No AI cost">Re-check days</button></form>
+      {{if $d.Busy}}<form method="post" action="{{$base}}/cancelJobs"><button class="btn small danger">{{icon "x" 14}} Stop jobs</button></form>{{end}}
+    </div>
+  </div>
+  {{if not $d.Days}}<div class="aempty">{{icon "route" 20}}<b>No plan yet.</b><p>The AI is planning, or the plan failed. See the jobs below.</p></div>{{end}}
+  <ol class="dlist">
+  {{range $i, $day := $d.Days}}
+    <li id="day-{{.ID}}">
+      <div class="dtop">
+        <span class="dn mono">{{pad2 .Day}}</span>
+        <div class="dt">
+          <b>{{.Plan.Title}}</b>
+          <span class="mono dim">{{.Plan.Lab}} · v{{.Version}}{{with .Langs}} · {{join . ", "}}{{end}}</span>
+        </div>
+        {{template "status" .Status}}
+        {{if .Flagged}}<span class="st st-needs_review">re-check failed</span>{{end}}
+        {{if .Stale}}<span class="st st-planned">old rules</span>{{end}}
+        <div class="row-actions">
+          {{if .Langs}}<a class="btn small" href="/admin/days/{{.ID}}">Edit lesson</a>{{end}}
+          <form method="post" action="{{$base}}/move"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="dir" value="-1"><button class="btn small icon-only" {{if eq $i 0}}disabled{{end}} aria-label="Move up">{{icon "chevron-up" 14}}</button></form>
+          <form method="post" action="{{$base}}/move"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="dir" value="1"><button class="btn small icon-only" aria-label="Move down">{{icon "chevron-down" 14}}</button></form>
+        </div>
+      </div>
+      {{with .Failures}}<ul class="fails mono">{{range .}}<li>{{.}}</li>{{end}}</ul>{{end}}
+      <details class="dedit"><summary>Plan and actions</summary>
+        <form method="post" action="{{$base}}/saveDay" class="aform">
+          <input type="hidden" name="id" value="{{.ID}}">
+          <label>Title <input name="title" value="{{.Plan.Title}}"></label>
+          <label>Objectives, one per line <textarea name="objectives" rows="3">{{join .Plan.Objectives "\n"}}</textarea></label>
+          <div class="grid3">
+            <label>Introduces <input name="introduced" class="mono" value="{{.Introduced}}"></label>
+            <label>Reinforces <input name="reinforced" class="mono" value="{{join .Plan.ConceptsReinforced ", "}}"></label>
+            <label>Lab <select name="lab"><option value="terminal" {{if ne .Plan.Lab "concept"}}selected{{end}}>terminal</option><option value="concept" {{if eq .Plan.Lab "concept"}}selected{{end}}>concept</option></select></label>
+          </div>
+          <label>Note for the AI <textarea name="note" rows="2">{{.Note}}</textarea></label>
+          <button class="btn small go">Save plan</button>
+        </form>
+        <div class="row-actions">
+          <form method="post" action="{{$base}}/regenerate"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="note" value="{{.Note}}"><button class="btn small" data-pending="Starting...">{{icon "retry" 14}} Write again</button></form>
+          {{if .Langs}}<form method="post" action="{{$base}}/translate"><input type="hidden" name="id" value="{{.ID}}"><button class="btn small">{{icon "globe" 14}} Translate</button></form>{{end}}
+          <form method="post" action="{{$base}}/setStatus" class="inline"><input type="hidden" name="id" value="{{.ID}}">
+            <select name="status" aria-label="Status"><option>published</option><option>needs_review</option><option>planned</option></select><button class="btn small">Set</button></form>
+          <form method="post" action="{{$base}}/deleteDay" onsubmit="return confirm('Delete day {{.Day}}?')"><input type="hidden" name="id" value="{{.ID}}"><button class="btn small danger">Delete day</button></form>
+        </div>
+      </details>
+    </li>
+  {{end}}
+  </ol>
+  <form method="post" action="{{$base}}/addDay"><button class="btn small">+ Add a day</button></form>
+</section>
+
+<div class="two">
+<section class="panel" aria-labelledby="set-h">
+  <h2 id="set-h">Settings</h2>
+  <form method="post" action="{{$base}}/settings" class="aform">
+    <div class="grid2">
+      <label>Title, English <input name="title_en" value="{{index $c.Title "en"}}"></label>
+      <label>Title, Georgian <input name="title_ka" value="{{index $c.Title "ka"}}"></label>
+      <label>Summary, English <textarea name="summary_en" rows="2">{{index $c.Summary "en"}}</textarea></label>
+      <label>Summary, Georgian <textarea name="summary_ka" rows="2">{{index $c.Summary "ka"}}</textarea></label>
+    </div>
+    <label>Goal <textarea name="goal" rows="2">{{$c.Brief.Goal}}</textarea></label>
+    <div class="grid3">
+      <label>Level <input name="level" value="{{$c.Brief.Level}}"></label>
+      <label>Days <input name="days" type="number" min="1" max="60" value="{{$c.Brief.Days}}"></label>
+      <label>Position <input name="position" type="number" value="{{$c.Pos}}"></label>
+      <label>Release <select name="release">
+        <option value="all" {{if eq $c.Settings.Release "all"}}selected{{end}}>All days at once</option>
+        <option value="on_complete" {{if eq $c.Settings.Release "on_complete"}}selected{{end}}>After finishing previous</option>
+        <option value="daily" {{if eq $c.Settings.Release "daily"}}selected{{end}}>One per day</option></select></label>
+      <label class="check"><input type="checkbox" name="translate" {{if $c.Settings.Translate}}checked{{end}}> Translate</label>
+    </div>
+    {{if $d.Others}}<fieldset><legend>Needs these courses first</legend>
+      {{range $d.Others}}<label class="check"><input type="checkbox" name="prereqs" value="{{.ID}}" {{if .On}}checked{{end}}> {{.Title}}</label>{{end}}</fieldset>{{end}}
+    <label>Notes for the AI <textarea name="notes" rows="3">{{$c.Brief.Notes}}</textarea></label>
+    <button class="btn small go">Save settings</button>
+  </form>
+  <form method="post" action="{{$base}}/delete" class="danger-zone" onsubmit="return confirm('Delete this course and all its days? This cannot be undone.')">
+    <button class="btn small danger">Delete course</button>
+  </form>
+</section>
+
+<section class="panel" aria-labelledby="pl-h">
+  <div class="phead"><h2 id="pl-h">Placement test</h2>
+  <form method="post" action="{{$base}}/placement"><button class="btn small" data-pending="Starting...">{{icon "spark" 14}} {{if $d.Bank}}Write again{{else}}Write it{{end}}</button></form></div>
+  {{with $d.Bank}}
+    <p class="mono dim">{{template "status" .Status}} v{{.Version}} · {{join .Langs ", "}} · {{when .UpdatedAt}}</p>
+    {{with .Error}}<p class="bad mono small">{{.}}</p>{{end}}
+    {{with .Quizzes}}<h3>Quiz items <span class="count">{{len .}}</span></h3><ol class="bank">{{range .}}<li>{{.Question}} <span class="ok">{{.Answer}}</span></li>{{end}}</ol>{{end}}
+    {{with .Tasks}}<h3>Lab tasks <span class="count">{{len .}}</span></h3><ol class="bank">{{range .}}<li>{{.Task}}</li>{{end}}</ol>{{end}}
+  {{else}}<div class="aempty"><b>No placement test yet.</b><p>The autopilot writes one when the course has published days. About $0.01 to $0.03.</p></div>{{end}}
+</section>
+</div>
+
+<section class="panel" aria-labelledby="jobs-h">
+  <h2 id="jobs-h">Jobs for this course</h2>
+  {{template "jobs" $d.Jobs}}
+</section>
+{{end}}
