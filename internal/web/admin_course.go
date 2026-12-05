@@ -12,9 +12,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/xenycx/learn-linux/internal/crew"
 	"github.com/xenycx/learn-linux/internal/jobs"
 	"github.com/xenycx/learn-linux/internal/lab"
 	"github.com/xenycx/learn-linux/internal/learn"
+	"github.com/xenycx/learn-linux/internal/social"
 )
 
 type failLine struct{ ID, Phase, Problem string }
@@ -61,6 +63,8 @@ type adminCourseData struct {
 	Days    []adminDay
 	Jobs    []jobRow
 	Bank    *bankView
+	Badge   social.CourseBadge
+	CrewAll []crew.Member
 	Busy    bool
 	Flash   string
 	Release string
@@ -155,6 +159,13 @@ func (s *Server) adminCourse(w http.ResponseWriter, r *http.Request) {
 	if d.Bank, err = s.bankView(ctx, id, c.PrimaryLang); err != nil {
 		s.fail(w, r, err)
 		return
+	}
+	var braw []byte
+	_ = s.DB.QueryRow(ctx, `select badge from courses where id = $1`, id).Scan(&braw)
+	_ = json.Unmarshal(braw, &d.Badge)
+	d.CrewAll = crew.All()
+	if d.Flash == "" && r.URL.Query().Get("flash") == "badge" {
+		d.Flash = "Badge saved."
 	}
 	s.render(w, r, 200, "admin/course", Page{Lang: "en", Title: "Admin · " + d.Name, Path: "/admin", Class: "admin", Data: d})
 }

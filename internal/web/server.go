@@ -55,6 +55,7 @@ func New(cfg config.Config, pool *pgxpool.Pool) (*Server, error) {
 	if err := s.loadTemplates(); err != nil {
 		return nil, err
 	}
+	s.Auth.OnNew = s.onNewUser
 	s.routes()
 	return s, nil
 }
@@ -81,6 +82,8 @@ func (s *Server) routes() {
 	s.pageRoutes()
 	s.adminRoutes()
 	s.adminDayRoutes()
+	s.socialRoutes()
+	s.adminSocialRoutes()
 }
 
 func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {

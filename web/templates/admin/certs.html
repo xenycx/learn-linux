@@ -1,0 +1,22 @@
+{{define "crumbs"}}<nav class="crumbs" aria-label="Breadcrumb"><a href="/admin">Admin</a></nav>{{end}}
+{{define "main"}}{{$d := .Data}}
+<div class="ahead"><div><h1>Certificates <span class="count">{{len $d.Certs}}</span></h1><p class="sub">Pending ones wait for you because the learner has open flags.</p></div></div>
+<section class="panel">
+{{if $d.Certs}}
+<div class="twrap"><table class="atable">
+  <thead><tr><th>ID</th><th>Name</th><th>Title</th><th>Issued</th><th class="r">Views</th><th>Status</th><th></th></tr></thead>
+  <tbody>{{range $d.Certs}}<tr>
+    <td><a class="mono" href="/en/cert/{{.ID}}">{{.ID}}</a></td>
+    <td><a href="/admin/users/{{.UserID}}">{{.Name}}</a></td><td>{{.Title}} <span class="dim mono">{{.Kind}}</span></td>
+    <td class="mono dim">{{when .At}}</td><td class="mono r">{{.Views}}</td>
+    <td>{{if .Revoked}}<span class="st st-failed">revoked</span>{{with .Reason}}<div class="dim small">{{.}}</div>{{end}}{{else}}{{template "status" .Status}}{{end}}</td>
+    <td class="r row-actions">
+      {{if eq .Status "pending"}}<form method="post" action="/admin/certs/{{.ID}}/approve"><button class="btn small go">Approve</button></form>{{end}}
+      {{if .Revoked}}<form method="post" action="/admin/certs/{{.ID}}/restore"><button class="btn small">Restore</button></form>
+      {{else}}<form method="post" action="/admin/certs/{{.ID}}/revoke" onsubmit="const r = prompt('Reason (shown on the certificate page)'); if (r === null) return false; this.reason.value = r"><input type="hidden" name="reason"><button class="btn small">Revoke</button></form>{{end}}
+    </td>
+  </tr>{{end}}</tbody>
+</table></div>
+{{else}}<div class="aempty">{{icon "shield" 20}}<b>No certificates yet.</b><p>Learners get one when they finish every day and exercise of a course.</p></div>{{end}}
+</section>
+{{end}}

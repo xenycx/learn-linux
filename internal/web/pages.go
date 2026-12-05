@@ -35,6 +35,9 @@ func (s *Server) pageRoutes() {
 	m.HandleFunc("POST /api/progress", s.apiProgress)
 	m.HandleFunc("POST /api/merge", s.apiMerge)
 	m.HandleFunc("POST /api/placement", s.apiPlacement)
+	m.HandleFunc("POST /api/quiz", s.apiQuiz)
+	m.HandleFunc("POST /api/crew", s.apiCrew)
+	m.HandleFunc("POST /api/tz", s.apiTZ)
 }
 
 // lang checks the language segment and remembers it in a cookie.

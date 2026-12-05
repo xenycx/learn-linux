@@ -15,6 +15,9 @@
   <a class="brand" href="/admin">{{face "sudo" 30}}<span>Learn Linux <b class="tag">admin</b></span></a>
   {{block "crumbs" .}}{{end}}
   <span class="spacer"></span>
+  <nav class="anav" aria-label="Admin">
+    <a href="/admin">Courses</a><a href="/admin/users">Learners</a><a href="/admin/reports">Reports</a><a href="/admin/certs">Certificates</a><a href="/admin/social">Social</a>
+  </nav>
   <a class="btn small" href="/en">Learner view</a>
   {{with .User}}<span class="who">{{if .Avatar}}<img src="{{.Avatar}}" alt="" referrerpolicy="no-referrer">{{else}}{{icon "user" 20}}{{end}}<span>{{.LabName}}</span></span>{{end}}
 </header>

@@ -42,6 +42,8 @@ func (u *User) LabName() string {
 type Store struct {
 	DB  *pgxpool.Pool
 	Cfg config.Config
+	// OnNew runs once after a new account is made (activity log, handle, invites).
+	OnNew func(ctx context.Context, userID string, r *http.Request)
 }
 
 func hash(t string) string {
@@ -102,15 +104,30 @@ type Profile struct {
 
 // UpsertOAuthUser finds or creates the user for an OAuth identity, linking by email.
 func (s *Store) UpsertOAuthUser(ctx context.Context, provider string, p Profile) (string, error) {
+	id, _, err := s.upsertOAuthUser(ctx, provider, p)
+	return id, err
+}
+
+// signIn finds or makes the user and runs OnNew for a new one.
+func (s *Store) signIn(r *http.Request, provider string, p Profile) (string, error) {
+	id, created, err := s.upsertOAuthUser(r.Context(), provider, p)
+	if err == nil && created && s.OnNew != nil {
+		s.OnNew(r.Context(), id, r)
+	}
+	return id, err
+}
+
+func (s *Store) upsertOAuthUser(ctx context.Context, provider string, p Profile) (string, bool, error) {
 	var userID string
+	created := false
 	err := s.DB.QueryRow(ctx, `select user_id from oauth_accounts where provider = $1 and provider_user_id = $2`, provider, p.ID).Scan(&userID)
 	if err != nil && !db.NotFound(err) {
-		return "", err
+		return "", false, err
 	}
 	if userID == "" {
 		err = s.DB.QueryRow(ctx, `select id from users where email = $1`, lower(p.Email)).Scan(&userID)
 		if err != nil && !db.NotFound(err) {
-			return "", err
+			return "", false, err
 		}
 		if userID == "" {
 			userID = newUUID()
@@ -120,11 +137,12 @@ func (s *Store) UpsertOAuthUser(ctx context.Context, provider string, p Profile)
 			}
 			if _, err := s.DB.Exec(ctx, `insert into users (id, email, name, avatar, username, role) values ($1, $2, $3, nullif($4, ''), $5, $6)`,
 				userID, lower(p.Email), p.Name, p.Avatar, LinuxUsername(p.Login, p.Email, p.Name), role); err != nil {
-				return "", err
+				return "", false, err
 			}
+			created = true
 		}
 		if _, err := s.DB.Exec(ctx, `insert into oauth_accounts (provider, provider_user_id, user_id) values ($1, $2, $3) on conflict do nothing`, provider, p.ID, userID); err != nil {
-			return "", err
+			return "", false, err
 		}
 	}
 	if s.Cfg.IsAdminEmail(p.Email) {
@@ -133,7 +151,7 @@ func (s *Store) UpsertOAuthUser(ctx context.Context, provider string, p Profile)
 	if p.Login != "" {
 		_, _ = s.DB.Exec(ctx, `update users set username = $2 where id = $1`, userID, LinuxUsername(p.Login, p.Email))
 	}
-	return userID, nil
+	return userID, created, nil
 }
 
 func newUUID() string {

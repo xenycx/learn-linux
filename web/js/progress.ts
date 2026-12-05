@@ -1,9 +1,10 @@
 // Learner progress in the browser. Signed-in learners save to the server;
 // guests keep everything in localStorage (same key and shape as before),
 // merged into their account the first time they sign in.
+import type { Result } from './celebrate';
 const KEY = 'll-guest-progress-v1';
 type DayEntry = { status: 'started' | 'completed'; at: number; courseId: number };
-type Attempt = { passed: boolean; attempts: number; hints: number; concepts?: string[] };
+type Attempt = { passed: boolean; attempts: number; hints: number; concepts?: string[]; at?: number };
 type Data = { days: Record<string, DayEntry>; attempts: Record<string, Attempt>; passes: Record<string, unknown> };
 
 const empty = (): Data => ({ days: {}, attempts: {}, passes: {} });
@@ -33,7 +34,7 @@ export const guest = {
 	},
 	record(key: string, passed: boolean, hints: number, concepts: string[]) {
 		const a = this.data.attempts[key] ?? { passed: false, attempts: 0, hints: 0, concepts };
-		this.data.attempts[key] = { passed: a.passed || passed, attempts: a.attempts + 1, hints: Math.max(a.hints, hints), concepts };
+		this.data.attempts[key] = { passed: a.passed || passed, attempts: a.attempts + 1, hints: Math.max(a.hints, hints), concepts, at: a.passed ? a.at : Date.now() };
 		this.save();
 	},
 	passed(courseId: number) {
@@ -60,19 +61,35 @@ export const guest = {
 	}
 };
 
-async function post(url: string, body: unknown) {
-	const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+const lang = () => document.documentElement.lang || 'ka';
+
+export async function post(url: string, body: Record<string, unknown>): Promise<Result | null> {
+	const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lang: lang(), ...body }) });
 	if (!r.ok) throw new Error(`${url}: ${r.status}`);
+	return r.headers.get('content-type')?.includes('json') ? r.json().catch(() => null) : null;
 }
 
 export async function saveAttempt(signedIn: boolean, key: string, passed: boolean, hints: number, concepts: string[]) {
-	if (signedIn) await post('/api/attempt', { key, passed, hints, concepts });
-	else guest.record(key, passed, hints, concepts);
+	if (signedIn) return post('/api/attempt', { key, passed, hints, concepts });
+	guest.record(key, passed, hints, concepts);
+	return null;
 }
 
 export async function saveDay(signedIn: boolean, dayId: number, courseId: number, status: 'started' | 'completed') {
-	if (signedIn) await post('/api/progress', { dayId, status });
-	else guest.setDay(dayId, courseId, status);
+	if (signedIn) return post('/api/progress', { dayId, status });
+	guest.setDay(dayId, courseId, status);
+	return null;
+}
+
+export async function saveQuiz(signedIn: boolean, body: { dayId: number; review: number; score: number; total: number; answers: number[] }) {
+	if (!signedIn) return null;
+	return post('/api/quiz', body);
+}
+
+/** A crew member met: the server keeps the list for signed-in learners. */
+export async function saveCrew(signedIn: boolean, name: string, dayId: number) {
+	if (!signedIn) return null;
+	return post('/api/crew', { names: [name], dayId });
 }
 
 export async function savePlacement(signedIn: boolean, passed: { courseId: number; score: unknown }[]) {
@@ -86,6 +103,15 @@ export async function mergeGuestIfAny(signedIn: boolean) {
 	await post('/api/merge', { days: guest.data.days, attempts: guest.data.attempts, passes: guest.data.passes });
 	guest.clear();
 	return true;
+}
+
+/** Once per browser after sign-in: send the old local crew list. */
+export async function mergeCrewOnce(signedIn: boolean) {
+	if (!signedIn || localStorage.getItem('ll-crew-sent') === '1') return;
+	const all = met.all();
+	const names = Object.keys(all);
+	if (names.length) await post('/api/crew', { names, at: all });
+	localStorage.setItem('ll-crew-sent', '1');
 }
 
 /** Commands the learner has met (typed or passed), across days. */

@@ -1,0 +1,10 @@
+{{define "main"}}{{$v := .Data}}{{$p := .}}
+<div class="page-narrow prof">
+  <header class="page-h"><h1>{{.T "notesTitle"}}</h1></header>
+  <ul class="notes">
+    {{range $v.Notes}}<li class="{{if not .Read}}unread{{end}}"><a href="{{.Href}}">{{.Ava}}<span>{{.Text}}</span><time class="dim small num" datetime="{{.At.Format "2006-01-02T15:04:05Z07:00"}}">{{sdate $p.Lang .At}}</time></a></li>
+    {{else}}<li class="dim">{{.T "notesNone"}}</li>{{end}}
+  </ul>
+  <p class="dim small"><a href="/{{.Lang}}/me/settings#notify">{{.T "setNotify"}}</a></p>
+</div>
+{{end}}

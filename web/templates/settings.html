@@ -1,0 +1,106 @@
+{{define "main"}}{{$v := .Data}}{{$p := .}}{{$s := $v.S}}
+<div class="page-wide prof settings">
+  {{template "me-tabs" .}}
+  <header class="page-h"><h1>{{.T "settings"}}</h1></header>
+  {{with $v.Saved}}<p class="flash ok" role="status">{{icon "check" 16}} {{$p.T "saved"}}</p>{{end}}
+  {{with $v.Err}}<p class="flash err" role="alert">{{$p.T (printf "err.%s" .)}}</p>{{end}}
+
+  <div class="set-grid">
+  <nav class="set-nav" aria-label="{{.T "settings"}}">
+    <a href="#profile">{{.T "setProfile"}}</a><a href="#handle">{{.T "setHandle"}}</a><a href="#privacy">{{.T "setPrivacy"}}</a>
+    <a href="#streak">{{.T "setStreak"}}</a><a href="#notify">{{.T "setNotify"}}</a><a href="#data">{{.T "setData"}}</a>
+  </nav>
+  <div class="set-body">
+
+  <form id="profile" class="set-card" method="post">
+    <input type="hidden" name="section" value="profile">
+    <h2>{{.T "setProfile"}}</h2>
+    <label class="field"><span>{{.T "fName"}}</span><input name="name" value="{{$v.P.Name}}" maxlength="40" autocomplete="name"></label>
+    <label class="field"><span>{{.T "fBio"}} <small class="dim">{{.T "upTo" 160}}</small></span><textarea name="bio" maxlength="160" rows="2">{{$v.P.Bio}}</textarea></label>
+    <label class="field"><span>{{.T "fLocation"}}</span><input name="location" value="{{$v.P.Location}}" maxlength="40"></label>
+    <fieldset class="field"><legend>{{.T "fGoal"}}</legend>
+      <div class="radios">
+        <label><input type="radio" name="goal" value="" {{if eq $v.P.Goal ""}}checked{{end}}> {{.T "none"}}</label>
+        {{$own := true}}{{if eq $v.P.Goal ""}}{{$own = false}}{{end}}
+        {{range $v.Goals}}{{if eq $v.P.Goal .}}{{$own = false}}{{end}}<label><input type="radio" name="goal" value="{{.}}" {{if eq $v.P.Goal .}}checked{{end}}> {{$p.T (printf "goal.%s" .)}}</label>{{end}}
+        <label><input type="radio" name="goal" value="own" {{if $own}}checked{{end}}> {{.T "goalOwn"}}</label>
+      </div>
+      <input name="goal_own" value="{{if $own}}{{$v.P.Goal}}{{end}}" maxlength="40" placeholder="{{.T "goalOwnHint"}}" aria-label="{{.T "goalOwn"}}">
+    </fieldset>
+    <label class="field"><span>{{.T "favCommand"}}</span>
+      <select name="fav"><option value="">{{.T "none"}}</option>{{range $v.Crew}}<option value="{{.Name}}" {{if eq $v.P.Fav .Name}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+    <fieldset class="field"><legend>{{.T "fAvatar"}}</legend>
+      <div class="radios">
+        <label><input type="radio" name="avatar" value="oauth" {{if ne $v.P.AvatarKind "crew"}}checked{{end}}> {{.T "avaOauth"}}</label>
+        <label><input type="radio" name="avatar" value="crew" {{if eq $v.P.AvatarKind "crew"}}checked{{end}}> {{.T "avaCrew"}}</label>
+      </div></fieldset>
+    <button class="btn go">{{.T "save"}}</button>
+  </form>
+
+  <form id="handle" class="set-card" method="post">
+    <input type="hidden" name="section" value="handle">
+    <h2>{{.T "setHandle"}}</h2>
+    <p class="dim small">{{.T "handleHelp"}}</p>
+    <label class="field handle-field"><span class="pre">learn.xenyc.ge/u/</span><input name="handle" value="{{$v.P.Handle}}" pattern="[a-z][a-z0-9_\-]{2,23}" maxlength="24" required {{if not $v.HandleOK}}disabled{{end}} autocapitalize="off" spellcheck="false"></label>
+    {{if $v.HandleOK}}<button class="btn">{{.T "change"}}</button>{{else}}<p class="dim small">{{.T "handleNext" $v.NextName}}</p>{{end}}
+  </form>
+
+  <form id="privacy" class="set-card" method="post">
+    <input type="hidden" name="section" value="privacy">
+    <h2>{{.T "setPrivacy"}}</h2>
+    <label class="switch big"><input type="checkbox" name="profile" {{if $s.Profile}}checked{{end}}><span><b>{{.T "pubProfile"}}</b><small class="dim">{{.T "pubProfileHelp"}}</small></span></label>
+    <table class="levels">
+      <thead><tr><th></th>{{range $v.Levels}}<th>{{$p.T (printf "lvl.%s" (lvl .))}}</th>{{end}}</tr></thead>
+      <tbody>
+      {{range $v.Parts}}{{$part := .}}<tr><th scope="row">{{$p.T (printf "part.%s" .Key)}}</th>
+        {{range $v.Levels}}<td><input type="radio" name="{{$part.Key}}" value="{{.}}" {{if eq $part.Level .}}checked{{end}} aria-label="{{$p.T (printf "part.%s" $part.Key)}}: {{$p.T (printf "lvl.%s" (lvl .))}}"></td>{{end}}</tr>{{end}}
+      </tbody>
+    </table>
+    <label class="switch"><input type="checkbox" name="follows" {{if $s.Follows}}checked{{end}}><span>{{.T "allowFollows"}}</span></label>
+    <label class="switch"><input type="checkbox" name="kudos" {{if $s.Kudos}}checked{{end}}><span>{{.T "allowKudos"}}</span></label>
+    <label class="switch"><input type="checkbox" name="boards" {{if $s.Boards}}checked{{end}}><span>{{.T "joinBoards"}}</span></label>
+    {{if $v.P.GitHub}}<label class="switch"><input type="checkbox" name="github" {{if $s.GitHub}}checked{{end}}><span>{{.T "showGitHub"}}</span></label>{{end}}
+    <div class="row-btns"><button class="btn go">{{.T "save"}}</button>{{if $s.Profile}}<a class="btn plain" href="/{{.Lang}}/u/{{$v.P.Handle}}?as=public">{{icon "eye" 15}} {{.T "previewPublic"}}</a>{{end}}</div>
+  </form>
+
+  <form id="streak" class="set-card" method="post">
+    <input type="hidden" name="section" value="streak">
+    <h2>{{.T "setStreak"}}</h2>
+    <div class="radios">
+      <label><input type="radio" name="goal_kind" value="daily" {{if ne $v.Streak.GoalKind "weekly"}}checked{{end}}> {{.T "goalDaily"}}</label>
+      <label><input type="radio" name="goal_kind" value="weekly" {{if eq $v.Streak.GoalKind "weekly"}}checked{{end}}> {{.T "goalWeekly"}}</label>
+    </div>
+    <label class="field"><span>{{.T "weeklyTarget"}}</span>
+      <select name="weekly_target">{{range list "3" "4" "5" "6" "7"}}<option {{if eq . (printf "%d" $v.Streak.WeeklyTarget)}}selected{{end}}>{{.}}</option>{{end}}</select></label>
+    <label class="field"><span>{{.T "timeZone"}}</span>
+      <select name="tz">{{range $v.TZs}}<option {{if eq . $v.P.TZ}}selected{{end}}>{{.}}</option>{{end}}</select></label>
+    <p class="dim small">{{.T "tzHelp"}}</p>
+    <button class="btn go">{{.T "save"}}</button>
+  </form>
+
+  <form id="notify" class="set-card" method="post">
+    <input type="hidden" name="section" value="notify">
+    <h2>{{.T "setNotify"}}</h2>
+    <p class="dim small">{{.T "notifyHelp"}}</p>
+    {{range $v.Kinds}}<label class="switch"><input type="checkbox" name="n_{{.}}" {{if not (index $s.Mute .)}}checked{{end}}><span>{{$p.T (printf "nk.%s" .)}}</span></label>{{end}}
+    <button class="btn go">{{.T "save"}}</button>
+  </form>
+
+  <section id="data" class="set-card">
+    <h2>{{.T "setData"}}</h2>
+    <p class="dim small">{{.T "exportHelp"}}</p>
+    <a class="btn" href="/{{.Lang}}/me/export" download>{{icon "download" 15}} {{.T "export"}}</a>
+    <details class="danger">
+      <summary>{{.T "deleteAccount"}}</summary>
+      <form method="post">
+        <input type="hidden" name="section" value="delete">
+        <p>{{.T "deleteHelp"}}</p>
+        <label class="field"><span>{{.T "deleteType" $v.P.Handle}}</span><input name="confirm" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+        <button class="btn danger">{{.T "deleteForever"}}</button>
+      </form>
+    </details>
+  </section>
+  </div>
+  </div>
+</div>
+{{end}}

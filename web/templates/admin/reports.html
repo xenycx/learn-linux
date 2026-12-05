@@ -1,0 +1,18 @@
+{{define "crumbs"}}<nav class="crumbs" aria-label="Breadcrumb"><a href="/admin">Admin</a></nav>{{end}}
+{{define "main"}}{{$d := .Data}}
+<div class="ahead"><div><h1>Reports <span class="count">{{len $d.Reports}}</span></h1><p class="sub">From learners and from the word filter. Open ones first.</p></div></div>
+<section class="panel">
+{{if $d.Reports}}
+<div class="twrap"><table class="atable">
+  <thead><tr><th>#</th><th>About</th><th>Reason</th><th>By</th><th>When</th><th>Status</th><th></th></tr></thead>
+  <tbody>{{range $d.Reports}}<tr>
+    <td class="mono">{{.ID}}</td>
+    <td>{{if .Handle}}<a href="/admin/users/{{.Target}}">{{or .TargetName .Handle}}</a> <span class="dim mono">@{{.Handle}}</span>{{else}}<span class="mono">{{.Kind}} {{.Target}}</span>{{end}}</td>
+    <td>{{.Reason}}</td><td class="mono dim">{{.Reporter}}</td><td class="mono dim">{{when .At}}</td>
+    <td>{{template "status" .Status}}</td>
+    <td class="r">{{if eq .Status "open"}}<form method="post" action="/admin/reports/{{.ID}}/close"><button class="btn small">Close</button></form>{{else}}<form method="post" action="/admin/reports/{{.ID}}/reopen"><button class="btn small">Reopen</button></form>{{end}}</td>
+  </tr>{{end}}</tbody>
+</table></div>
+{{else}}<div class="aempty">{{icon "check" 20}}<b>No reports.</b></div>{{end}}
+</section>
+{{end}}

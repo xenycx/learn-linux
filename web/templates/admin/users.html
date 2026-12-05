@@ -1,0 +1,21 @@
+{{define "crumbs"}}<nav class="crumbs" aria-label="Breadcrumb"><a href="/admin">Admin</a></nav>{{end}}
+{{define "main"}}{{$d := .Data}}
+<div class="ahead"><div><h1>Learners <span class="count">{{len $d.Users}}</span></h1><p class="sub">Most recently active first.</p></div>
+  <form method="get" class="asearch"><input name="q" value="{{$d.Q}}" placeholder="Email, name or handle" aria-label="Search learners"><button class="btn small">Search</button></form></div>
+<section class="panel">
+{{if $d.Users}}
+<div class="twrap"><table class="atable">
+  <thead><tr><th>Learner</th><th>Handle</th><th>Joined</th><th>Last active</th><th class="r">Days</th><th class="r">Exercises</th><th>Flags</th><th></th></tr></thead>
+  <tbody>{{range $d.Users}}<tr>
+    <td><a href="/admin/users/{{.ID}}">{{or .Name .Email}}</a><div class="dim small mono">{{.Email}}</div></td>
+    <td class="mono">{{with .Handle}}{{if $.User}}<a href="/en/u/{{.}}">@{{.}}</a>{{end}}{{end}}</td>
+    <td class="mono dim">{{when .Created}}</td>
+    <td class="mono dim">{{with .Last}}{{when .}}{{else}}never{{end}}</td>
+    <td class="mono r">{{.Days}}</td><td class="mono r">{{.Exercises}}</td>
+    <td>{{if .Flags}}<span class="st st-needs_review">{{.Flags}} open</span>{{end}}</td>
+    <td>{{if .Banned}}<span class="st st-failed">banned</span>{{end}}{{if .Public}}<span class="st st-published">public</span>{{end}}</td>
+  </tr>{{end}}</tbody>
+</table></div>
+{{else}}<div class="aempty"><b>No learners match.</b></div>{{end}}
+</section>
+{{end}}

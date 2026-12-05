@@ -1,0 +1,40 @@
+{{define "crumbs"}}<nav class="crumbs" aria-label="Breadcrumb"><a href="/admin">Admin</a> / <a href="/admin/users">Learners</a></nav>{{end}}
+{{define "main"}}{{$d := .Data}}{{$u := $d.P}}{{$base := printf "/admin/users/%s" $u.ID}}
+<div class="ahead"><div><h1>{{ava $u.Person 36}} {{dname $u.Person}}</h1>
+  <p class="sub mono">{{$u.Email}} · @{{$u.Handle}} · {{$u.TZ}} · joined {{when $u.Joined}}{{if $u.Banned}} · <span class="bad">social banned</span>{{end}}</p></div>
+  <div class="row-actions">
+    {{if $u.Settings.Profile}}<a class="btn small" href="/en/u/{{$u.Handle}}">Public profile</a>{{end}}
+    <button class="btn small icon-only" popovertarget="m-user" aria-label="Actions">{{template "dots"}}</button>
+    <div popover id="m-user" class="menu">
+      {{if $u.Banned}}<form method="post" action="{{$base}}/unban"><button>Lift social ban</button></form>{{else}}<form method="post" action="{{$base}}/ban"><button>Social ban <small>hides them from others</small></button></form>{{end}}
+      <form method="post" action="{{$base}}/hide-bio"><button>Clear bio and location</button></form>
+      <form method="post" action="{{$base}}/reset-name"><button>Reset name to handle</button></form>
+      <form method="post" action="{{$base}}/hide-profile"><button>Make profile private</button></form>
+      <form method="post" action="{{$base}}/reset-streak"><button>Reset streak</button></form>
+      <form method="post" action="{{$base}}/clear-flags"><button>Clear open flags</button></form>
+    </div>
+  </div></div>
+{{with $d.Flash}}{{template "flash" (printf "Done: %s" .)}}{{end}}
+<dl class="spend">
+  <div><dt>Streak</dt><dd>{{$d.Streak.Current}} <small>best {{$d.Streak.Longest}}</small></dd></div>
+  <div><dt>Exercises</dt><dd>{{$d.Stats.Exercises}}</dd></div>
+  <div><dt>Days</dt><dd>{{$d.Stats.Days}}</dd></div>
+  <div><dt>Courses</dt><dd>{{$d.Stats.Courses}}</dd></div>
+  <div><dt>Crew met</dt><dd>{{len $d.Stats.Met}}</dd></div>
+</dl>
+<section class="panel"><div class="phead"><h2>Flags <span class="count">{{len $d.Flags}}</span></h2></div>
+  {{if $d.Flags}}<div class="twrap"><table class="atable"><thead><tr><th>Kind</th><th>Course / day</th><th>Data</th><th>Status</th><th>When</th></tr></thead><tbody>
+  {{range $d.Flags}}<tr><td class="mono">{{.Kind}}</td><td class="mono">{{.CourseID}} / {{.DayID}}</td><td class="mono small">{{json .Data}}</td><td>{{template "status" .Status}}</td><td class="mono dim">{{when .At}}</td></tr>{{end}}
+  </tbody></table></div>{{else}}<p class="dim small">No flags. Flags come from very fast day finishes and similar signals; open flags hold certificates for review.</p>{{end}}
+</section>
+<section class="panel"><div class="phead"><h2>Certificates <span class="count">{{len $d.Certs}}</span></h2></div>
+  {{if $d.Certs}}<ul class="alist">{{range $d.Certs}}<li><a class="mono" href="/en/cert/{{.ID}}">{{.ID}}</a> {{pickm .Title "en"}} {{template "status" .Status}}{{if .RevokedAt}} <span class="st st-failed">revoked</span>{{end}}</li>{{end}}</ul>{{else}}<p class="dim small">None.</p>{{end}}
+</section>
+<section class="panel"><div class="phead"><h2>Badges <span class="count">{{len $d.Badges}}</span></h2></div>
+  {{if $d.Badges}}<div class="twrap"><table class="atable"><tbody>{{range $d.Badges}}<tr><td>{{.Name}}</td><td class="mono">tier {{.Tier}}</td><td class="mono dim">{{when .At}}</td>
+    <td class="r"><form method="post" action="{{$base}}/revoke-badge"><input type="hidden" name="badge" value="{{.ID}}"><button class="btn small">Revoke</button></form></td></tr>{{end}}</tbody></table></div>{{else}}<p class="dim small">None.</p>{{end}}
+</section>
+<section class="panel"><div class="phead"><h2>Activity</h2></div>
+  {{range $d.Feed}}<h3 class="small">{{.Label}}</h3><ul class="alist">{{range .Items}}<li>{{.Text}}{{if gt .Count 1}} <span class="dim">({{.Count}})</span>{{end}}</li>{{end}}</ul>{{else}}<p class="dim small">Nothing yet.</p>{{end}}
+</section>
+{{end}}

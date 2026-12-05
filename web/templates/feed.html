@@ -1,0 +1,19 @@
+{{define "main"}}{{$v := .Data}}{{$p := .}}
+<div class="page-wide prof">
+  {{template "me-tabs" .}}
+  <div class="prof-grid">
+    <div class="prof-main">
+      <header class="page-h"><h1>{{.T "feedTitle"}}</h1></header>
+      {{if not $v.Following}}<div class="guest-card"><p>{{.T "feedNoFollows"}}</p><a class="btn small go" href="/{{.Lang}}/people">{{icon "search" 15}} {{.T "findPeople"}}</a></div>
+      {{else}}{{template "feed-list" (dict "P" $p "Days" $v.Feed "Who" true)}}
+        {{if $v.More}}<p class="more"><a class="btn small plain" href="?before={{$v.More}}">{{.T "older"}} {{icon "arrow-right" 14}}</a></p>{{end}}{{end}}
+    </div>
+    <aside class="prof-side">
+      {{if $v.OnPath}}<section><div class="sec-head"><h2>{{.T "onYourPath"}}</h2></div>
+        <ul class="people">{{range $v.OnPath}}{{template "person" (dict "P" $p "X" (dict "Person" . "Handle" .Handle "ID" .ID "Following" false))}}{{end}}</ul></section>{{end}}
+      <section class="side-links"><a href="/{{.Lang}}/people">{{icon "users" 16}} {{.T "peopleTitle"}}</a><a href="/{{.Lang}}/boards">{{icon "trophy" 16}} {{.T "boardsTitle"}}</a></section>
+    </aside>
+  </div>
+</div>
+{{end}}
+{{define "scripts"}}<script type="module" src="{{call .Assets "profile.js"}}"></script>{{end}}

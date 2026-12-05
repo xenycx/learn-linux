@@ -6,6 +6,14 @@
 <meta name="theme-color" content="#0e0e12">
 <title>{{.Title}}</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+{{with .Meta}}<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{$.T "siteName"}}">
+<meta property="og:title" content="{{.Title}}">
+<meta property="og:description" content="{{.Description}}">
+<meta property="og:image" content="{{.Image}}">
+<meta property="og:url" content="{{.URL}}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="{{.Description}}">{{end}}
 {{range .Fonts}}<link rel="preload" href="{{.}}" as="font" type="font/woff2" crossorigin>
 {{end}}<link rel="stylesheet" href="{{call .Assets "app.css"}}">
 {{block "head" .}}{{end}}
@@ -20,6 +28,18 @@
     <a href="/ka{{.Path}}" hreflang="ka" lang="ka" {{if eq .Lang "ka"}}aria-current="true"{{end}}>ქარ</a>
     <a href="/en{{.Path}}" hreflang="en" lang="en" {{if eq .Lang "en"}}aria-current="true"{{end}}>EN</a>
   </nav>
+  {{with .Bar}}
+    <a class="streak-chip{{if .Done}} lit{{end}}{{if .RiskToday}} risk{{end}}" href="/{{$.Lang}}/me" title="{{if .Done}}{{$.T "chipDone" .Streak}}{{else if .Streak}}{{$.T "chipKeep" .Streak}}{{else}}{{$.T "chipStart"}}{{end}}">
+      <span class="streak-mark" aria-hidden="true">&gt;&gt;</span><span class="num">{{.Streak}}</span><span class="sr">{{$.T "statStreak"}}</span></a>
+    <div class="bell-wrap">
+      <button type="button" class="bell" popovertarget="bell-pop" aria-label="{{$.T "notesTitle"}}{{if .Unread}}, {{.Unread}}{{end}}" data-bell>
+        {{icon "bell" 19}}{{if .Unread}}<span class="dot num" data-bell-n>{{if gt .Unread 9}}9+{{else}}{{.Unread}}{{end}}</span>{{end}}</button>
+      <div popover id="bell-pop" class="bell-pop" data-lang="{{$.Lang}}">
+        <div class="bp-head"><b>{{$.T "notesTitle"}}</b><a href="/{{$.Lang}}/notifications">{{$.T "notesAll"}}</a></div>
+        <ul class="bp-list" data-bell-list><li class="dim small">…</li></ul>
+      </div>
+    </div>
+  {{end}}
   {{with .User}}
     <a class="who" href="/{{$.Lang}}/me">{{if .Avatar}}<img src="{{.Avatar}}" alt="" referrerpolicy="no-referrer">{{else}}{{icon "user" 20}}{{end}}<span>{{.LabName}}</span></a>
   {{else}}
@@ -27,6 +47,7 @@
   {{end}}
 </header>
 <main id="main">{{template "main" .}}</main>
+<div class="toasts" aria-live="polite" data-toasts></div>
 {{block "foot" .}}{{end}}
 <script type="module" src="{{call .Assets "site.js"}}"></script>
 {{block "scripts" .}}{{end}}

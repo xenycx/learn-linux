@@ -1,6 +1,7 @@
 package web
 
 import (
+	"github.com/jackc/pgx/v5"
 	"html/template"
 	"math/rand/v2"
 	"net/http"
@@ -137,7 +138,14 @@ func (s *Server) apiPlacement(w http.ResponseWriter, r *http.Request) {
 			ok = append(ok, p)
 		}
 	}
-	if err := s.Learn.SavePlacement(r.Context(), u.ID, ok); err != nil {
+	ctx := r.Context()
+	err = pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+		if err := s.Learn.SavePlacementQ(ctx, tx, u.ID, ok); err != nil {
+			return err
+		}
+		return s.recordPlacement(ctx, tx, u.ID, ok)
+	})
+	if err != nil {
 		s.fail(w, r, err)
 		return
 	}

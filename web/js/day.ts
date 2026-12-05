@@ -3,7 +3,8 @@
 // step switching, checks, the quiz and the crew moments.
 import { lab } from './lab';
 import { mountTerminal } from './terminal';
-import { guest, met, saveAttempt, saveDay } from './progress';
+import { guest, met, saveAttempt, saveCrew, saveDay, saveQuiz } from './progress';
+import { celebrate } from './celebrate';
 
 type Ex = { key: string; setupKey: string; setup: string; check: string; hints: number; concepts: string[]; passed: boolean; used: number };
 type Data = {
@@ -252,7 +253,9 @@ function meet(name: string) {
 		dockCrew.append(b);
 		hop(b);
 	}
-	if (met.add(name) || m.classList.contains('unmet')) {
+	const first = met.add(name);
+	if (first) void saveCrew(D.signedIn, name, D.dayId).then(celebrate).catch(() => {});
+	if (first || m.classList.contains('unmet')) {
 		m.classList.replace('unmet', 'lit');
 		hop(m);
 		const color = D.crew.find((c) => c.name === name)?.color ?? '#ffb547';
@@ -401,7 +404,7 @@ exEls.forEach((el, i) => {
 				for (const f of $$('.ex-head .face', el)) hop(f);
 				for (const c of ex.concepts) if (c.startsWith('cmd.')) meet(c.slice(4));
 			}
-			await saveAttempt(D.signedIn, ex.key, ok, ex.used, ex.concepts).catch(() => {});
+			celebrate(await saveAttempt(D.signedIn, ex.key, ok, ex.used, ex.concepts).catch(() => null));
 		} catch {
 			say('no', T.labError);
 		} finally {
@@ -448,6 +451,10 @@ function nextQ() {
 	const ratio = score / qs.length;
 	$('#quiz-word')!.textContent = ratio === 1 ? T.quizPerfect : ratio >= 0.6 ? T.quizGood : T.quizLow;
 	if (ratio === 1) for (const f of $$('#finish .face')) hop(f);
+	const review = D.review ? Number(D.prefix.replace('review-', '')) || 0 : 0;
+	void saveQuiz(D.signedIn, { dayId: D.review ? 0 : D.dayId, review, score, total: qs.length, answers: picked.map((p) => p ?? -1) })
+		.then(celebrate)
+		.catch(() => {});
 }
 qs.forEach((q, i) => {
 	for (const o of $$<HTMLButtonElement>('.opt', q)) o.addEventListener('click', () => answer(i, Number(o.dataset.opt)));
@@ -493,9 +500,16 @@ paintFinish();
 finishBtn?.addEventListener('click', async () => {
 	finishBtn.disabled = true;
 	try {
-		await saveDay(D.signedIn, D.dayId, D.courseId, 'completed');
+		const res = await saveDay(D.signedIn, D.dayId, D.courseId, 'completed');
 		D.completed = true;
 		paintFinish();
+		if (res?.summary && res.t?.summary) {
+			const p = document.createElement('p');
+			p.className = 'finish-sum';
+			p.textContent = res.t.summary;
+			$('#finish')!.append(p);
+		}
+		celebrate(res);
 		for (const f of $$('#finish .face')) hop(f);
 	} catch {
 		finishBtn.disabled = false;

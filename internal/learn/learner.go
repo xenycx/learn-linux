@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/xenycx/learn-linux/internal/db"
 )
 
 // Concept is a concept with the learner's strength (0..5).
@@ -95,8 +96,13 @@ func (s *Store) CreateReview(ctx context.Context, userID, lang string, concepts 
 
 // CourseDone: days and completion time of the last one, for the certificate.
 func (s *Store) CourseDone(ctx context.Context, userID string, courseID int) (total, done int, last time.Time, err error) {
+	return s.CourseDoneQ(ctx, s.DB, userID, courseID)
+}
+
+// CourseDoneQ is CourseDone in q.
+func (s *Store) CourseDoneQ(ctx context.Context, q db.Q, userID string, courseID int) (total, done int, last time.Time, err error) {
 	var at *time.Time
-	err = s.DB.QueryRow(ctx, `select count(*)::int, count(p.day_id) filter (where p.status = 'completed')::int, max(p.completed_at)
+	err = q.QueryRow(ctx, `select count(*)::int, count(p.day_id) filter (where p.status = 'completed')::int, max(p.completed_at)
 		from course_days d left join progress p on p.day_id = d.id and p.user_id = $1 where d.course_id = $2`, userID, courseID).Scan(&total, &done, &at)
 	if at != nil {
 		last = *at

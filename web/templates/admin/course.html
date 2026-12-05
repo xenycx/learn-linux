@@ -106,6 +106,19 @@
   {{else}}<p class="dim small">None yet. The autopilot writes one when the course has published days (about $0.01 to $0.03), or use the menu above.</p>{{end}}
 </section>
 
+<section class="panel" aria-labelledby="badge-h">
+  <div class="phead"><h2 id="badge-h">Course badge</h2></div>
+  <p class="dim small">Learners get it when they finish the course. The AI writes it with the plan; edit it here.</p>
+  <form method="post" action="{{$base}}/badge" class="badge-form">
+    <label>Name (en) <input name="name_en" value="{{index $d.Badge.Name "en"}}" maxlength="40"></label>
+    <label>Name (ka) <input name="name_ka" value="{{index $d.Badge.Name "ka"}}" maxlength="40"></label>
+    <label>Text (en) <input name="text_en" value="{{index $d.Badge.Text "en"}}" maxlength="160"></label>
+    <label>Text (ka) <input name="text_ka" value="{{index $d.Badge.Text "ka"}}" maxlength="160"></label>
+    <label>Crew face <select name="crew"><option value="">auto</option>{{range $d.CrewAll}}<option {{if eq .Name $d.Badge.Crew}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+    <button class="btn small go">Save badge</button>
+  </form>
+</section>
+
 <section class="panel" aria-labelledby="jobs-h">
   <h2 id="jobs-h">Jobs for this course</h2>
   {{template "jobs" $d.Jobs}}

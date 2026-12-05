@@ -2,9 +2,7 @@ package web
 
 import (
 	"net/http"
-	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/xenycx/learn-linux/internal/auth"
 	"github.com/xenycx/learn-linux/internal/crew"
@@ -61,44 +59,6 @@ type meData struct {
 	Queued    bool
 }
 
-func (s *Server) me(w http.ResponseWriter, r *http.Request, lang string) {
-	ctx := r.Context()
-	u := UserOf(r)
-	d := meData{SignedIn: u != nil, Placement: s.Learn.PlacementAvailable(ctx), Learned: map[string]bool{}, Queued: r.URL.Query().Get("review") == "queued"}
-	by := map[string][]crew.Member{}
-	for _, m := range crew.All() {
-		by[m.Family] = append(by[m.Family], m)
-		d.Total++
-	}
-	for _, f := range crew.FamilyOrder {
-		d.Families = append(d.Families, rosterFamily{f, crew.Families[f], by[f]})
-	}
-	if u != nil {
-		entries, err := s.Learn.PathCourses(ctx, u.ID)
-		if err != nil {
-			s.fail(w, r, err)
-			return
-		}
-		for _, e := range entries {
-			if e.Done > 0 || e.Passed {
-				d.Courses = append(d.Courses, meCourse{e, e.Title.Pick(lang)})
-			}
-			d.Passed = d.Passed || e.Passed
-		}
-		d.Known, _ = s.Learn.KnownConcepts(ctx, u.ID)
-		d.Weak, _ = s.Learn.WeakConcepts(ctx, u.ID)
-		d.Reviews, _ = s.Learn.ReviewsOf(ctx, u.ID)
-		d.CanReview = s.Learn.CanRequestReview(ctx, u.ID)
-		for _, c := range append(slices.Clone(d.Known), d.Weak...) {
-			if n, ok := strings.CutPrefix(c.ID, "cmd."); ok {
-				n, _, _ = strings.Cut(n, ".")
-				d.Learned[n] = true
-			}
-		}
-	}
-	s.render(w, r, 200, "me", Page{Lang: lang, Title: i18n.T(lang, "profile"), Path: "/me", Class: "me", Data: d})
-}
-
 func (s *Server) requestReview(w http.ResponseWriter, r *http.Request, lang string) {
 	ctx := r.Context()
 	u := UserOf(r)
@@ -132,45 +92,6 @@ func (s *Server) requestReview(w http.ResponseWriter, r *http.Request, lang stri
 		return
 	}
 	http.Redirect(w, r, "/"+lang+"/me?review=queued", http.StatusSeeOther)
-}
-
-// ---------- certificate ----------
-
-type certData struct {
-	Title, Name, Date string
-	Days              int
-	Crew              []string
-	Slug              string
-}
-
-func (s *Server) certificate(w http.ResponseWriter, r *http.Request, lang string) {
-	ctx := r.Context()
-	u := UserOf(r)
-	if u == nil {
-		http.Redirect(w, r, "/"+lang+"/login?next="+r.URL.Path, http.StatusSeeOther)
-		return
-	}
-	c, ok := s.loadCourse(ctx, r, r.PathValue("slug"))
-	if !ok {
-		s.notFound(w, r, lang)
-		return
-	}
-	total, done, last, err := s.Learn.CourseDone(ctx, u.ID, c.ID)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	if total == 0 || done < total {
-		http.Redirect(w, r, "/"+lang+"/c/"+c.Slug, http.StatusSeeOther)
-		return
-	}
-	crews, _ := s.courseCrews(ctx)
-	name := u.Name
-	if name == "" {
-		name = u.Email
-	}
-	d := certData{Title: c.Title.Pick(lang), Name: name, Date: last.Format("2006-01-02"), Days: total, Crew: crews[c.ID], Slug: c.Slug}
-	s.render(w, r, 200, "certificate", Page{Lang: lang, Title: i18n.T(lang, "certificate") + " · " + d.Title, Path: "/c/" + c.Slug + "/certificate", Class: "cert", Data: d})
 }
 
 // ---------- review workbooks ----------

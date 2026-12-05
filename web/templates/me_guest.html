@@ -1,0 +1,42 @@
+{{define "main"}}{{$d := .Data}}{{$lang := .Lang}}{{$p := .}}
+<div class="page-wide prof">
+  <header class="me-head">
+    <h1>{{.T "profile"}}</h1>
+  </header>
+  <section class="guest-card">
+    <p class="lead">{{.T "guestNote"}} {{.T "signInWhy"}}</p>
+    <ul class="guest-perks">
+      <li>{{icon "check" 16}} {{.T "perkStreak"}}</li>
+      <li>{{icon "check" 16}} {{.T "perkBadges"}}</li>
+      <li>{{icon "check" 16}} {{.T "perkCert"}}</li>
+      <li>{{icon "check" 16}} {{.T "perkProfile"}}</li>
+    </ul>
+    <a class="btn go" href="/{{.Lang}}/login?next=/{{.Lang}}/me">{{.T "signIn"}}</a>
+  </section>
+  <section class="roster" aria-labelledby="roster-h">
+    <div class="sec-head"><h2 id="roster-h">{{.T "rosterTitle"}} <span class="num dim small" id="roster-count"></span></h2></div>
+    <p class="dim">{{.T "rosterLead"}}</p>
+    {{range $d.Families}}
+      <h3 class="fam" style="--rib:{{.Color}}">{{$p.T (printf "fam.%s" .Name)}}</h3>
+      <div class="roster-grid">
+        {{range .Members}}{{template "member" (mem .Name $lang true)}}{{end}}
+      </div>
+    {{end}}
+  </section>
+  {{if $d.Placement}}
+  <section class="guest-card">
+    <div><h2>{{.T "placementTitle"}}</h2><p class="dim">{{.T "placementMeLead"}}</p></div>
+    <a class="btn" href="/{{.Lang}}/placement">{{.T "placementStart"}}</a>
+  </section>
+  {{end}}
+</div>
+{{end}}
+{{define "scripts"}}<script type="module">
+try {
+  const met = JSON.parse(localStorage.getItem('ll-crew-v1') ?? '{}');
+  const all = document.querySelectorAll('.roster .member');
+  for (const el of all) if (el.dataset.crew in met) el.classList.replace('unmet', 'lit');
+  const n = document.querySelectorAll('.roster .member:not(.unmet)').length;
+  document.getElementById('roster-count').textContent = n + ' / ' + all.length;
+} catch {}
+</script>{{end}}

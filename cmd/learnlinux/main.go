@@ -19,6 +19,7 @@ import (
 	"github.com/xenycx/learn-linux/internal/config"
 	"github.com/xenycx/learn-linux/internal/db"
 	"github.com/xenycx/learn-linux/internal/lab"
+	"github.com/xenycx/learn-linux/internal/social"
 	"github.com/xenycx/learn-linux/internal/web"
 )
 
@@ -59,6 +60,20 @@ func main() {
 		h.AI = &deps
 		if os.Getenv("JOBS") != "0" {
 			go h.Jobs.Run(ctx)
+			go func() {
+				// Old work into the activity log (once), then the nightly social chores.
+				social.BackfillOnce(ctx, pool)
+				t := time.NewTicker(time.Hour)
+				defer t.Stop()
+				for {
+					social.Nightly(ctx, pool)
+					select {
+					case <-ctx.Done():
+						return
+					case <-t.C:
+					}
+				}
+			}()
 			h.Pilot = web.PilotOf(autopilot.Start(ctx, pool, h.Jobs, cfg))
 		} else {
 			h.Pilot = web.PilotOf(autopilot.New(pool, h.Jobs, cfg))

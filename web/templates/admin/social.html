@@ -1,0 +1,20 @@
+{{define "crumbs"}}<nav class="crumbs" aria-label="Breadcrumb"><a href="/admin">Admin</a></nav>{{end}}
+{{define "main"}}{{$d := .Data}}
+<div class="ahead"><div><h1>Learners and social</h1><p class="sub">Do people come back? Numbers update on every load.</p></div></div>
+{{if or $d.OpenReports $d.Pending $d.Flags}}<section class="panel"><p>
+  {{if $d.OpenReports}}<a class="btn small" href="/admin/reports">{{$d.OpenReports}} open {{plural $d.OpenReports "report" "reports"}}</a>{{end}}
+  {{if $d.Pending}}<a class="btn small" href="/admin/certs">{{$d.Pending}} pending {{plural $d.Pending "certificate" "certificates"}}</a>{{end}}
+  {{if $d.Flags}}<a class="btn small" href="/admin/users">{{$d.Flags}} open {{plural $d.Flags "flag" "flags"}}</a>{{end}}
+</p></section>{{end}}
+<dl class="spend big">
+  <div><dt>Learners</dt><dd>{{$d.Users}}</dd></div>
+  <div><dt>Came back on day 2</dt><dd>{{if ge $d.D1 0}}{{$d.D1}}%{{else}}·{{end}} <small>of {{$d.C1}}</small></dd></div>
+  <div><dt>Active in week 1</dt><dd>{{if ge $d.D7 0}}{{$d.D7}}%{{else}}·{{end}} <small>of {{$d.C7}}</small></dd></div>
+  <div><dt>Active in days 7 to 30</dt><dd>{{if ge $d.D30 0}}{{$d.D30}}%{{else}}·{{end}} <small>of {{$d.C30}}</small></dd></div>
+  <div><dt>Streaks of 3+ alive</dt><dd>{{$d.Streak3}}</dd></div>
+  <div><dt>Public profiles</dt><dd>{{$d.Public}}</dd></div>
+  <div><dt>Certificates</dt><dd>{{$d.Certs}} <small>{{$d.CertViews}} views</small></dd></div>
+  <div><dt>Follows, 7 days</dt><dd>{{$d.Follows}}</dd></div>
+  <div><dt>Kudos, 7 days</dt><dd>{{$d.Kudos}}</dd></div>
+</dl>
+{{end}}

@@ -175,12 +175,21 @@ npm run dev                   # the built-in browser uses .claude/launch.json "l
 - The SvelteKit app in `src/` is now only the fallback. Make new changes in Go.
 - Local: `.claude/launch.json` "learn-go" on port 3100 (`DEV=1` reloads templates and assets). `JOBS=0` turns off the worker and autopilot.
 
+## Profiles and social (Go only, plan in `docs/plan-profiles-social.md`)
+- **Migration `0007_social`.** Activity log (`activity`) plus daily rollup (`activity_days`), `streaks`, `quiz_results`, `crew_met`, badges, certificates, follows, kudos, notifications, reports, flags. Every action calls `social.Record` in the same transaction.
+- **Code:** `internal/social/` (streaks, badges, certs, privacy, feed, follows, backfill), `internal/og/` (share PNGs, embedded Noto fonts), `internal/web/social_*.go`, `profile.go`, `admin_social.go`. Templates: `partials/social.html` plus one file per page. JS: `celebrate.ts` (toasts), `profile.ts`.
+- **Backfill:** on start, once per database (settings key `social_backfill`), replays old progress into the log. `social.Nightly` refreshes badge rarity after 03:00 Tbilisi.
+- **Private by default.** `/u/{handle}` is a 404 until the learner turns the profile on. Boards are opt-in.
+- **Certificates:** `LW-XXXX-XXXX`, HMAC signed with env `CERT_SECRET` (optional; else a random key kept in settings `cert_secret`). A learner with open flags (for example a too fast day) gets a pending certificate; approve it in `/admin/certs`.
+- **Admin:** `/admin/users`, `/admin/reports`, `/admin/certs`, `/admin/social`, and a badge editor on each course page.
+- **Strings:** `internal/i18n/i18n_test.go` fails on a key missing in one language or on a long dash.
+
 ## Not done yet / ideas
 - **Done in Go (2026-12-05):** Reject buttons for ideas and unwritten courses (the reason goes into the suggest prompt), and the live job card in `/admin` (progress, `[###---]` bar, latest log lines, every 2 s).
 - Learner-side loading (lab boot stages) could get the same live card treatment.
 - Internet in the lab (Wisp proxy) for real `dnf install`, curl and similar.
 - A Rocky 8 image, for RHEL 8 versus 9 differences.
 - Checker messages ("not yet") come from bash, so they are English even on Georgian pages.
-- Quiz answers are not saved to the server.
+- Phase 6 of the social plan (optional extras) is not started.
 - A RivetPanel-level fix to skip unchanged builds, in the separate repo `~/Projects/Personal/BotPanel` (the owner declined it for now).
 - Image size: 138 MB. It could be trimmed (locales, docs).

@@ -87,9 +87,10 @@ RULES
 - Do not introduce a concept listed in ALREADY KNOWN; reinforce it instead.
 - Set lab:"concept" only for days whose subject cannot run in the lab (systemd, SELinux, firewalld, LVM, xfs); otherwise "terminal".
 - Write titles, objectives, names and descriptions in English.
+- Also name the course badge a learner earns by finishing the course: a short, proud name (2 to 4 words, like "Permission Granted" for a permissions course), one line saying what it proves, both in English and in Georgian (informal "შენ"), and the one command (a crew member) the course is most about.
 ` + STYLE + `
 - Reply with JSON only:
-{"title": str, "summary": str, "days": [{"day": int, "title": str, "objectives": [str], "concepts_introduced": [{"id": str, "name": str, "description": str}], "concepts_reinforced": [conceptId], "lab": "terminal"|"concept", "estimated_minutes": int}]}`
+{"title": str, "summary": str, "badge": {"name_en": str, "name_ka": str, "text_en": str, "text_ka": str, "crew": command}, "days": [{"day": int, "title": str, "objectives": [str], "concepts_introduced": [{"id": str, "name": str, "description": str}], "concepts_reinforced": [conceptId], "lab": "terminal"|"concept", "estimated_minutes": int}]}`
 }
 
 // PlannerInput is what PlannerUser needs.

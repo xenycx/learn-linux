@@ -117,8 +117,17 @@ func (d Deps) PlanCourse(ctx context.Context, r Run, courseID int) (map[string]a
 				return err
 			}
 		}
-		_, err := tx.Exec(ctx, `update courses set status = 'planned', summary = $2::jsonb where id = $1`, courseID, js(summary))
-		return err
+		if _, err := tx.Exec(ctx, `update courses set status = 'planned', summary = $2::jsonb where id = $1`, courseID, js(summary)); err != nil {
+			return err
+		}
+		// The course badge: kept when the admin already wrote one.
+		if b := plan.Badge; b != nil && b.NameEn != "" {
+			cb := map[string]any{"name": map[string]string{"en": undash(b.NameEn), "ka": undash(b.NameKa)}, "text": map[string]string{"en": undash(b.TextEn), "ka": undash(b.TextKa)},
+				"crew": strings.TrimSpace(b.Crew)}
+			_, err := tx.Exec(ctx, `update courses set badge = $2::jsonb where id = $1 and badge is null`, courseID, js(cb))
+			return err
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err

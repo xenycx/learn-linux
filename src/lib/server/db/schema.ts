@@ -1,4 +1,5 @@
-import { pgTable, text, integer, timestamp, jsonb, boolean, primaryKey, serial, index, real } from 'drizzle-orm/pg-core';
+import { pgTable, text, integer, timestamp, jsonb, boolean, primaryKey, serial, index, real, bigserial, bigint, date, uniqueIndex } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 export type Lang = 'en' | 'ka';
 export type I18n = Partial<Record<Lang, string>>;
@@ -11,7 +12,19 @@ export const users = pgTable('users', {
 	avatar: text('avatar'),
 	role: text('role').$type<'admin' | 'learner'>().notNull().default('learner'),
 	lang: text('lang').$type<Lang>().notNull().default('ka'),
-	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+	// Profile and social (the Go server owns these; see docs/plan-profiles-social.md)
+	handle: text('handle').unique(),
+	bio: text('bio'),
+	location: text('location'),
+	goal: text('goal'),
+	favCommand: text('fav_command'),
+	tz: text('tz').notNull().default('Asia/Tbilisi'),
+	tzSetAt: timestamp('tz_set_at', { withTimezone: true }),
+	avatarKind: text('avatar_kind').notNull().default('oauth'),
+	handleChangedAt: timestamp('handle_changed_at', { withTimezone: true }),
+	socialBanned: boolean('social_banned').notNull().default(false),
+	invitedBy: text('invited_by')
 });
 
 export const oauthAccounts = pgTable(
@@ -50,6 +63,7 @@ export const courses = pgTable('courses', {
 	published: boolean('published').notNull().default(false),
 	position: integer('position').notNull().default(0),
 	ideaId: integer('idea_id'), // the course idea it was made from, if any
+	badge: jsonb('badge').$type<Record<string, unknown>>(), // the AI-written course badge
 	createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 });
 
@@ -267,4 +281,227 @@ export const coursePasses = pgTable(
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 	},
 	(t) => [primaryKey({ columns: [t.userId, t.courseId] })]
+);
+
+// ---------- profiles and the social side (Go server only) ----------
+
+const uref = () => text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' });
+const tsz = (n: string) => timestamp(n, { withTimezone: true });
+
+export const userSettings = pgTable('user_settings', {
+	userId: text('user_id')
+		.primaryKey()
+		.references(() => users.id, { onDelete: 'cascade' }),
+	value: jsonb('value').$type<Record<string, unknown>>().notNull().default({}),
+	updatedAt: tsz('updated_at').notNull().defaultNow()
+});
+
+// One row per thing a learner did. Streaks, badges, feeds and stats read it.
+export const activity = pgTable(
+	'activity',
+	{
+		id: bigserial('id', { mode: 'number' }).primaryKey(),
+		userId: uref(),
+		kind: text('kind').notNull(),
+		at: tsz('at').notNull().defaultNow(),
+		dayLocal: date('day_local').notNull(),
+		courseId: integer('course_id'),
+		dayId: integer('day_id'),
+		ref: text('ref'),
+		data: jsonb('data').$type<Record<string, unknown>>().notNull().default({}),
+		public: boolean('public').notNull().default(false),
+		kudos: integer('kudos').notNull().default(0)
+	},
+	(t) => [
+		index('activity_user_at').on(t.userId, t.at.desc()),
+		index('activity_user_day').on(t.userId, t.dayLocal),
+		index('activity_kind_at').on(t.kind, t.at.desc()),
+		index('activity_public_at').on(t.at.desc()).where(sql`public`)
+	]
+);
+
+export const activityDays = pgTable(
+	'activity_days',
+	{
+		userId: uref(),
+		dayLocal: date('day_local').notNull(),
+		exercises: integer('exercises').notNull().default(0),
+		daysDone: integer('days_done').notNull().default(0),
+		quizzes: integer('quizzes').notNull().default(0),
+		points: integer('points').notNull().default(0)
+	},
+	(t) => [primaryKey({ columns: [t.userId, t.dayLocal] })]
+);
+
+export const streaks = pgTable('streaks', {
+	userId: text('user_id')
+		.primaryKey()
+		.references(() => users.id, { onDelete: 'cascade' }),
+	current: integer('current').notNull().default(0),
+	longest: integer('longest').notNull().default(0),
+	lastDay: date('last_day'),
+	freezes: integer('freezes').notNull().default(0),
+	freezesUsed: integer('freezes_used').notNull().default(0),
+	goalKind: text('goal_kind').notNull().default('daily'),
+	weeklyTarget: integer('weekly_target').notNull().default(3),
+	weekCurrent: integer('week_current').notNull().default(0),
+	weekLongest: integer('week_longest').notNull().default(0),
+	lastWeek: date('last_week'),
+	brokenLen: integer('broken_len').notNull().default(0), // length of the last broken streak, for repair
+	brokenDay: date('broken_day'),
+	repairedAt: tsz('repaired_at'),
+	updatedAt: tsz('updated_at').notNull().defaultNow()
+});
+
+export const quizResults = pgTable(
+	'quiz_results',
+	{
+		id: serial('id').primaryKey(),
+		userId: uref(),
+		dayId: integer('day_id').notNull(),
+		score: integer('score').notNull(),
+		total: integer('total').notNull(),
+		answers: jsonb('answers').$type<number[]>().notNull().default([]),
+		at: tsz('at').notNull().defaultNow()
+	},
+	(t) => [index('quiz_results_user').on(t.userId, t.dayId)]
+);
+
+export const crewMet = pgTable(
+	'crew_met',
+	{
+		userId: uref(),
+		crew: text('crew').notNull(),
+		firstAt: tsz('first_at').notNull().defaultNow(),
+		dayId: integer('day_id')
+	},
+	(t) => [primaryKey({ columns: [t.userId, t.crew] })]
+);
+
+export const userBadges = pgTable(
+	'user_badges',
+	{
+		userId: uref(),
+		badgeId: text('badge_id').notNull(),
+		tier: integer('tier').notNull().default(0),
+		earnedAt: tsz('earned_at').notNull().defaultNow(),
+		eventId: bigint('event_id', { mode: 'number' }),
+		pinned: boolean('pinned').notNull().default(false),
+		seen: boolean('seen').notNull().default(false)
+	},
+	(t) => [primaryKey({ columns: [t.userId, t.badgeId] }), index('user_badges_badge').on(t.badgeId, t.earnedAt.desc())]
+);
+
+export const badgeStats = pgTable(
+	'badge_stats',
+	{
+		badgeId: text('badge_id').notNull(),
+		tier: integer('tier').notNull(),
+		holders: integer('holders').notNull().default(0),
+		rarity: real('rarity').notNull().default(0)
+	},
+	(t) => [primaryKey({ columns: [t.badgeId, t.tier] })]
+);
+
+export const certificates = pgTable(
+	'certificates',
+	{
+		id: text('id').primaryKey(),
+		userId: uref(),
+		kind: text('kind').notNull(),
+		courseId: integer('course_id').notNull().default(0),
+		pathId: text('path_id').notNull().default(''),
+		titleSnapshot: jsonb('title_snapshot').$type<Record<string, string>>().notNull(),
+		nameSnapshot: text('name_snapshot').notNull(),
+		lang: text('lang').notNull().default('ka'),
+		days: integer('days').notNull().default(0),
+		exercises: integer('exercises').notNull().default(0),
+		hoursEst: real('hours_est').notNull().default(0),
+		score: jsonb('score').$type<Record<string, unknown>>().notNull().default({}),
+		outline: jsonb('outline').$type<Record<string, string[]>>().notNull().default({}),
+		issuedAt: tsz('issued_at').notNull().defaultNow(),
+		status: text('status').notNull().default('issued'),
+		renamed: boolean('renamed').notNull().default(false),
+		revokedAt: tsz('revoked_at'),
+		revokeReason: text('revoke_reason'),
+		views: integer('views').notNull().default(0),
+		sig: text('sig').notNull()
+	},
+	(t) => [index('certificates_user').on(t.userId), uniqueIndex('certificates_user_course').on(t.userId, t.kind, t.courseId, t.pathId)]
+);
+
+export const follows = pgTable(
+	'follows',
+	{
+		followerId: text('follower_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+		followeeId: text('followee_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+		createdAt: tsz('created_at').notNull().defaultNow()
+	},
+	(t) => [primaryKey({ columns: [t.followerId, t.followeeId] }), index('follows_followee').on(t.followeeId)]
+);
+
+export const blocks = pgTable(
+	'blocks',
+	{
+		blocker: text('blocker').notNull().references(() => users.id, { onDelete: 'cascade' }),
+		blocked: text('blocked').notNull().references(() => users.id, { onDelete: 'cascade' }),
+		createdAt: tsz('created_at').notNull().defaultNow()
+	},
+	(t) => [primaryKey({ columns: [t.blocker, t.blocked] })]
+);
+
+export const kudos = pgTable(
+	'kudos',
+	{
+		fromUser: text('from_user').notNull().references(() => users.id, { onDelete: 'cascade' }),
+		activityId: bigint('activity_id', { mode: 'number' })
+			.notNull()
+			.references(() => activity.id, { onDelete: 'cascade' }),
+		createdAt: tsz('created_at').notNull().defaultNow()
+	},
+	(t) => [primaryKey({ columns: [t.fromUser, t.activityId] })]
+);
+
+export const notifications = pgTable(
+	'notifications',
+	{
+		id: bigserial('id', { mode: 'number' }).primaryKey(),
+		userId: uref(),
+		kind: text('kind').notNull(),
+		data: jsonb('data').$type<Record<string, unknown>>().notNull().default({}),
+		readAt: tsz('read_at'),
+		createdAt: tsz('created_at').notNull().defaultNow()
+	},
+	(t) => [index('notifications_user').on(t.userId, t.createdAt.desc())]
+);
+
+export const handleHistory = pgTable('handle_history', {
+	handle: text('handle').primaryKey(),
+	userId: uref(),
+	until: tsz('until').notNull()
+});
+
+export const reports = pgTable('reports', {
+	id: serial('id').primaryKey(),
+	reporter: text('reporter').references(() => users.id, { onDelete: 'set null' }),
+	targetKind: text('target_kind').notNull(),
+	targetId: text('target_id').notNull(),
+	reason: text('reason').notNull().default(''),
+	status: text('status').notNull().default('open'),
+	createdAt: tsz('created_at').notNull().defaultNow()
+});
+
+export const flags = pgTable(
+	'flags',
+	{
+		id: serial('id').primaryKey(),
+		userId: uref(),
+		kind: text('kind').notNull(),
+		courseId: integer('course_id'),
+		dayId: integer('day_id'),
+		data: jsonb('data').$type<Record<string, unknown>>().notNull().default({}),
+		status: text('status').notNull().default('open'),
+		createdAt: tsz('created_at').notNull().defaultNow()
+	},
+	(t) => [index('flags_user').on(t.userId)]
 );

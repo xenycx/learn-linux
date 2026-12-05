@@ -1,0 +1,21 @@
+{{define "main"}}{{$v := .Data}}{{$p := .}}
+<div class="page-wide prof">
+  <header class="page-h"><h1>{{.T "peopleTitle"}}</h1></header>
+  <form class="search" role="search" method="get">
+    <label class="sr" for="pq">{{.T "searchPeople"}}</label>
+    {{icon "search" 16}}<input id="pq" name="q" value="{{$v.Q}}" placeholder="{{.T "searchPeople"}}" maxlength="40" autocomplete="off">
+    <button class="btn small">{{.T "search"}}</button>
+  </form>
+  {{if $v.Q}}
+    <ul class="people grid">{{range $v.People}}{{template "person" (dict "P" $p "X" .)}}{{else}}<li class="dim">{{.T "noPeople"}}</li>{{end}}</ul>
+  {{else}}
+    {{if $v.OnPath}}<section><div class="sec-head"><h2>{{.T "onYourPath"}}</h2></div>
+      <ul class="people grid">{{range $v.OnPath}}{{template "person" (dict "P" $p "X" .)}}{{end}}</ul></section>{{end}}
+    {{if $v.People}}<section><div class="sec-head"><h2>{{.T "newPeople"}}</h2></div>
+      <ul class="people grid">{{range $v.People}}{{template "person" (dict "P" $p "X" .)}}{{end}}</ul></section>{{end}}
+    {{if not (or $v.OnPath $v.People)}}<p class="dim">{{.T "noPeopleYet"}}</p>{{end}}
+  {{end}}
+  <p class="dim small">{{.T "peopleNote"}}</p>
+</div>
+{{end}}
+{{define "scripts"}}<script type="module" src="{{call .Assets "profile.js"}}"></script>{{end}}

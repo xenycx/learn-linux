@@ -33,6 +33,21 @@ type Page struct {
 	Assets  func(string) string
 	Fonts   []string
 	DevMode bool
+	Bar     *barInfo // streak chip and bell, signed in only
+	Meta    *ogMeta  // share preview tags
+}
+
+type barInfo struct {
+	Streak    int
+	Done      bool
+	Unread    int
+	Handle    string
+	Freezes   int
+	RiskToday bool // evening, streak alive, nothing done today
+}
+
+type ogMeta struct {
+	Title, Description, Image, URL string
 }
 
 func (p Page) T(key string, args ...any) string { return i18n.T(p.Lang, key, args...) }
@@ -108,6 +123,26 @@ func funcs() template.FuncMap {
 		},
 		"letter": func(i int) string { return string(rune('A' + i)) },
 		"icon":   icon,
+		"dict": func(kv ...any) map[string]any {
+			m := map[string]any{}
+			for i := 0; i+1 < len(kv); i += 2 {
+				k, _ := kv[i].(string)
+				m[k] = kv[i+1]
+			}
+			return m
+		},
+		"ava":    avatar,
+		"dname":  displayName,
+		"sdate":  shortDate,
+		"ymd":    func(t time.Time) string { return t.Format("2006-01-02") },
+		"ym":     func(t time.Time) string { return t.Format("2006-01") },
+		"pickm":  pickMap,
+		"cellx":  func(x int) int { return x*14 + 30 },
+		"celly":  func(y int) int { return y*14 + 18 },
+		"heatw":  func(w int) int { return w*14 + 34 },
+		"hour":   func(h int) string { return fmt.Sprintf("%02d:00", h) },
+		"lvl":    func(l any) string { return fmt.Sprint(l) },
+		"mul":    func(a, b int) int { return a * b },
 		"mem": func(name, lang string, unmet bool) map[string]any {
 			return map[string]any{"Name": name, "Lang": lang, "Unmet": unmet}
 		},
@@ -163,6 +198,9 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 		}
 	}
 	p.User = UserOf(r)
+	if p.User != nil {
+		p.Bar = s.barOf(r.Context(), p.User.ID)
+	}
 	p.Assets = s.Assets.URL
 	p.Fonts = s.Assets.Fonts()
 	p.DevMode = s.Dev

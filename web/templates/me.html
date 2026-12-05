@@ -1,77 +1,68 @@
-{{define "main"}}{{$d := .Data}}{{$p := .}}{{$lang := .Lang}}
-<div class="page-wide">
-  <header class="me-head">
-    <h1>{{.T "profile"}}</h1>
-    {{with .User}}<p class="lead">[<b>{{.LabName}}</b>@rocky9 ~]$</p>
-    <form method="post" action="/auth/logout"><button class="btn small plain">{{$p.T "signOut"}}</button></form>{{end}}
-  </header>
+{{define "main"}}{{$v := .Data}}{{$p := .}}{{$lang := .Lang}}{{$d := $v.Me}}
+<div class="page-wide prof">
+  {{template "me-tabs" .}}
+  {{template "prof-head" .}}
 
-  {{if not $d.SignedIn}}
-    <p class="lead">{{.T "guestNote"}} {{.T "signInWhy"}}</p>
-    <a class="btn go" href="/{{.Lang}}/login?next=/{{.Lang}}/me">{{.T "signIn"}}</a>
-  {{else}}
-    <section class="me-courses">
-      {{if not $d.Courses}}<p class="lead">{{.T "noProgress"}}</p>{{end}}
-      <ul class="days">
-      {{range $d.Courses}}
-        <li><a href="/{{$lang}}/c/{{.Slug}}">
-          <span class="dn num">{{.Done}}</span>
-          <div><div class="t">{{.Title}}</div>
-            <div class="m"><span class="num">{{$p.T "courseProgress" .Done .Total}}</span>{{if .Passed}}<span style="color:var(--ok)">{{$p.T "passedByTest"}}</span>{{end}}</div></div>
-          <span class="st">{{if and .Total (ge .Done .Total)}}{{icon "check" 16}} {{$p.T "completed"}}{{else}}{{icon "arrow-right" 16}}{{end}}</span>
-        </a></li>
+  {{if $v.Backfill}}<div class="note-banner">{{icon "spark" 18}} <span>{{.T "backfillBanner" $v.Backfill}}</span> <a class="btn small" href="/{{.Lang}}/badges?show=earned">{{.T "seeBadges"}}</a></div>{{end}}
+  {{if not $v.P.Settings.Profile}}<p class="private-note dim small">{{icon "eye" 14}} {{.T "privateNote"}} <a href="/{{.Lang}}/me/settings#privacy">{{.T "makePublic"}}</a></p>{{end}}
+
+  {{template "stat-strip" .}}
+  <div class="prof-grid">
+    <div class="prof-main">
+      {{template "streak-panel" .}}
+      {{template "heatmap" .}}
+      {{template "path-map" .}}
+      {{template "badge-case" .}}
+      {{template "cert-cards" .}}
+      {{if $v.Feed}}<section aria-labelledby="recent-h"><div class="sec-head"><h2 id="recent-h">{{.T "recentTitle"}}</h2><a class="btn small plain" href="/{{.Lang}}/me/activity">{{.T "tabActivity"}} {{icon "arrow-right" 14}}</a></div>
+        {{template "feed-list" (dict "P" $p "Days" $v.Feed "Who" false)}}</section>{{end}}
+    </div>
+    <aside class="prof-side">
+      {{template "close-to" .}}
+      {{with $v.Private}}<section class="private-stats" aria-labelledby="ps-h">
+        <div class="sec-head"><h2 id="ps-h">{{$p.T "onlyYou"}}</h2></div>
+        <dl>
+          <div><dt>{{$p.T "psHours"}}</dt><dd class="num">{{.Hours}}</dd></div>
+          <div><dt>{{$p.T "psFirstTry"}}</dt><dd class="num">{{.FirstTry}}%</dd></div>
+          <div><dt>{{$p.T "psHints"}}</dt><dd class="num">{{.Hints}}</dd></div>
+          {{if ge .QuizAvg 0}}<div><dt>{{$p.T "psQuiz"}}</dt><dd class="num">{{.QuizAvg}}%</dd></div>{{end}}
+          {{if ge .BestHour 0}}<div><dt>{{$p.T "psBestHour"}}</dt><dd class="num">{{hour .BestHour}}</dd></div>{{end}}
+          {{with .Weakest}}<div><dt>{{$p.T "psWeakest"}}</dt><dd>{{.}}</dd></div>{{end}}
+        </dl>
+      </section>{{end}}
+      {{template "skills" .}}
+      {{if $d}}
+      <section aria-labelledby="known-h">
+        <div class="sec-head"><h2 id="known-h">{{.T "knownConcepts"}} <span class="num dim small">{{len $d.Known}}</span></h2></div>
+        <div class="concepts">{{range $d.Known}}<span class="concept" title="{{.ID}}">{{.Name}}</span>{{end}}</div>
+        {{if $d.Weak}}<h3 class="small-h">{{.T "weakConcepts"}}</h3>
+        <div class="concepts">{{range $d.Weak}}<span class="concept weak" title="{{.ID}}">{{.Name}}</span>{{end}}</div>{{end}}
+      </section>
+      <section aria-labelledby="rev-h">
+        <div class="sec-head"><h2 id="rev-h">{{.T "reviewWorkbook"}}</h2></div>
+        <p class="dim small">{{if or $d.Known $d.Weak}}{{.T "reviewLead"}}{{else}}{{.T "reviewNone"}}{{end}}</p>
+        <form method="post" action="/{{.Lang}}/me/review"><button class="btn small go" {{if or (not $d.CanReview) (not (or $d.Known $d.Weak))}}disabled{{end}}>{{.T "makeReview"}}</button></form>
+        {{if $d.Queued}}<p class="dim small">{{.T "reviewQueued"}}</p>{{end}}
+        <ul class="reviews">
+          {{range $d.Reviews}}<li>{{if eq .Status "ready"}}<a href="/{{$lang}}/review/{{.ID}}">#{{.ID}}</a>{{else}}<span>#{{.ID}}</span>{{end}} <span class="pill {{.Status}}">{{.Status}}</span> <code>{{range $i, $c := .Concepts}}{{if $i}}, {{end}}{{$c}}{{end}}</code></li>{{end}}
+        </ul>
+      </section>
+      {{if $d.Placement}}<section aria-labelledby="pl-h">
+        <div class="sec-head"><h2 id="pl-h">{{.T "placementTitle"}}</h2></div>
+        <p class="dim small">{{if $d.Passed}}{{.T "placementMeTaken"}}{{else}}{{.T "placementMeLead"}}{{end}}</p>
+        <a class="btn small{{if not $d.Passed}} go{{end}}" href="/{{.Lang}}/placement">{{if $d.Passed}}{{.T "placementRetake"}}{{else}}{{.T "placementStart"}}{{end}}</a>
+      </section>{{end}}
       {{end}}
-      </ul>
-    </section>
-  {{end}}
-
-  <section class="roster" aria-labelledby="roster-h">
-    <div class="path-head"><h2 id="roster-h">{{.T "rosterTitle"}} <span class="num" id="roster-count" style="color:var(--faint);font-size:.6em"></span></h2><p>{{.T "rosterLead"}}</p></div>
-    {{range $d.Families}}
-      <h3 class="fam" style="--rib:{{.Color}}">{{$p.T (printf "fam.%s" .Name)}}</h3>
-      <div class="roster-grid">
-        {{range .Members}}{{template "member" (mem .Name $lang (not (index $d.Learned .Name)))}}{{end}}
-      </div>
-    {{end}}
-  </section>
-
-  {{if $d.SignedIn}}
-  <div class="links">
-    <section>
-      <h2>{{.T "knownConcepts"}} <span class="num">{{len $d.Known}}</span></h2>
-      <div class="concepts">{{range $d.Known}}<span class="concept" title="{{.ID}}">{{.Name}}</span>{{end}}</div>
-      <h2 style="margin-top:1.4rem">{{.T "weakConcepts"}}</h2>
-      <div class="concepts">{{range $d.Weak}}<span class="concept weak" title="{{.ID}}">{{.Name}}</span>{{end}}</div>
-    </section>
-    <section>
-      <h2>{{.T "reviewWorkbook"}}</h2>
-      <p class="lead" style="font-size:.95rem">{{if or $d.Known $d.Weak}}{{.T "reviewLead"}}{{else}}{{.T "reviewNone"}}{{end}}</p>
-      <form method="post" action="/{{.Lang}}/me/review"><button class="btn go" {{if or (not $d.CanReview) (not (or $d.Known $d.Weak))}}disabled{{end}}>{{.T "makeReview"}}</button></form>
-      {{if $d.Queued}}<p class="lead" style="font-size:.9rem">{{.T "reviewQueued"}}</p>{{end}}
-      <ul class="reviews">
-        {{range $d.Reviews}}<li>{{if eq .Status "ready"}}<a href="/{{$lang}}/review/{{.ID}}">#{{.ID}}</a>{{else}}<span>#{{.ID}}</span>{{end}} <span class="pill {{.Status}}">{{.Status}}</span> <code>{{range $i, $c := .Concepts}}{{if $i}}, {{end}}{{$c}}{{end}}</code></li>{{end}}
-      </ul>
-    </section>
+      <section class="side-links">
+        <a href="/{{.Lang}}/people">{{icon "users" 16}} {{.T "peopleTitle"}}</a>
+        <a href="/{{.Lang}}/boards">{{icon "trophy" 16}} {{.T "boardsTitle"}}</a>
+        <button type="button" class="linkish" data-copy="/{{.Lang}}/i/{{$v.P.Handle}}" data-t-copied="{{.T "copied"}}">{{icon "link" 16}} {{.T "inviteLink"}}</button>
+        <form method="post" action="/auth/logout"><button class="linkish">{{icon "external" 16}} {{.T "signOut"}}</button></form>
+      </section>
+    </aside>
   </div>
-  {{end}}
-
-  {{if $d.Placement}}
-  <section class="links" style="grid-template-columns:1fr">
-    <section style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap">
-      <div><h2>{{.T "placementTitle"}}</h2><p class="lead" style="font-size:.95rem;margin:.3rem 0 0">{{if $d.Passed}}{{.T "placementMeTaken"}}{{else}}{{.T "placementMeLead"}}{{end}}</p></div>
-      <a class="btn{{if not $d.Passed}} go{{end}}" href="/{{.Lang}}/placement">{{if $d.Passed}}{{.T "placementRetake"}}{{else}}{{.T "placementStart"}}{{end}}</a>
-    </section>
-  </section>
-  {{end}}
+  {{template "crew-wall" .}}
 </div>
 {{end}}
-{{define "scripts"}}<script type="module">
-try {
-  const met = JSON.parse(localStorage.getItem('ll-crew-v1') ?? '{}');
-  const all = document.querySelectorAll('.roster .member');
-  for (const el of all) if (el.dataset.crew in met) el.classList.replace('unmet', 'lit');
-  const n = document.querySelectorAll('.roster .member:not(.unmet)').length;
-  document.getElementById('roster-count').textContent = n + ' / ' + all.length;
-} catch {}
-{{if .Data.Reviews}}{{range .Data.Reviews}}{{if or (eq .Status "queued") (eq .Status "generating")}}setTimeout(() => location.reload(), 8000);{{break}}{{end}}{{end}}{{end}}
-</script>{{end}}
+{{define "scripts"}}<script type="module" src="{{call .Assets "profile.js"}}"></script>
+{{if .Data.Me}}{{range .Data.Me.Reviews}}{{if or (eq .Status "queued") (eq .Status "generating")}}<script>setTimeout(() => location.reload(), 8000)</script>{{break}}{{end}}{{end}}{{end}}{{end}}

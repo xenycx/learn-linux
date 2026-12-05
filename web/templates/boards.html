@@ -1,0 +1,25 @@
+{{define "main"}}{{$v := .Data}}{{$p := .}}
+<div class="page-wide prof">
+  <header class="sec-head page-h"><h1>{{.T "boardsTitle"}}</h1>
+    <nav class="chips" aria-label="{{.T "boardsTitle"}}">
+      <a href="?tab=week" {{if eq $v.Tab "week"}}aria-current="true"{{end}}>{{.T "boardWeek"}}</a>
+      {{if $v.Signed}}<a href="?tab=friends" {{if eq $v.Tab "friends"}}aria-current="true"{{end}}>{{.T "boardFriends"}}</a>{{end}}
+      <a href="?tab=courses" {{if eq $v.Tab "courses"}}aria-current="true"{{end}}>{{.T "boardCourses"}}</a>
+    </nav>
+  </header>
+  {{if and $v.Signed (not $v.OptIn)}}<p class="note-banner">{{icon "eye" 16}} <span>{{.T "boardsOptIn"}}</span> <a class="btn small" href="/{{.Lang}}/me/settings#privacy">{{.T "settings"}}</a></p>{{end}}
+  {{if eq $v.Tab "courses"}}
+    <p class="dim">{{.T "boardCoursesLead"}}</p>
+    {{range $v.Course}}{{$cb := .}}<section class="cboard"><h2><a href="/{{$p.Lang}}/c/{{.Slug}}">{{.Title}}</a></h2>
+      <ul class="faces">{{range $i, $x := .People}}<li><a href="/{{$p.Lang}}/u/{{$x.Handle}}" title="{{dname $x}} · {{ymd (index $cb.Dates $i)}}">{{ava $x 36}}</a></li>{{end}}</ul></section>
+    {{else}}<p class="dim">{{.T "boardEmpty"}}</p>{{end}}
+  {{else}}
+    <p class="dim">{{.T "boardWeekLead"}}</p>
+    <ol class="board">
+      {{range $v.Lines}}<li class="{{if .Me}}me{{end}}"><span class="rk num">{{.Rank}}</span><a href="/{{$p.Lang}}/u/{{.Person.Handle}}">{{ava .Person 32}} <span>{{dname .Person}}</span></a><span class="pts num">{{$p.T "points" .Points}}</span></li>
+      {{else}}<li class="dim">{{.T "boardEmpty"}}</li>{{end}}
+    </ol>
+    {{with $v.Mine}}{{if gt .Rank 50}}<p class="board-me num">{{$p.T "yourRank" .Rank .Points}}</p>{{end}}{{end}}
+  {{end}}
+</div>
+{{end}}

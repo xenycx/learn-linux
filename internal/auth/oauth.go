@@ -97,7 +97,7 @@ func (s *Store) Callback(w http.ResponseWriter, r *http.Request, name string) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	userID, err := s.UpsertOAuthUser(r.Context(), name, p)
+	userID, err := s.signIn(r, name, p)
 	if err != nil {
 		http.Error(w, "Sign-in failed", http.StatusInternalServerError)
 		return
@@ -201,7 +201,7 @@ func (s *Store) DevLogin(w http.ResponseWriter, r *http.Request) {
 	if len(s.Cfg.AdminEmails) > 0 {
 		email = s.Cfg.AdminEmails[0]
 	}
-	id, err := s.UpsertOAuthUser(r.Context(), "dev", Profile{ID: email, Email: email, Name: "Dev Admin", Login: "devadmin"})
+	id, err := s.signIn(r, "dev", Profile{ID: email, Email: email, Name: "Dev Admin", Login: "devadmin"})
 	if err == nil {
 		err = s.CreateSession(r.Context(), w, id)
 	}

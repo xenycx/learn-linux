@@ -1,0 +1,214 @@
+{{/* Profile pieces shared by /me and /u/{handle}. Each takes the Page. */}}
+
+{{define "prof-head"}}{{$v := .Data}}{{$p := .}}{{$u := $v.P}}
+<header class="login-card" style="--rib:{{if $u.Fav}}{{(crew $u.Fav).Color}}{{else}}var(--nav){{end}}">
+  <div class="lc-term">
+    <p class="lc-last num">{{.T "memberSince" (ym $u.Joined)}}</p>
+    <p class="lc-cmd">[<b>{{$u.Handle}}</b>@rocky9 ~]$ whoami</p>
+  </div>
+  <div class="lc-body">
+    <div class="lc-ava">{{ava $u.Person 88}}</div>
+    <div class="lc-who">
+      <h1>{{dname $u.Person}}</h1>
+      <p class="lc-meta"><span class="handle">@{{$u.Handle}}</span>{{with $u.Location}}<span>{{.}}</span>{{end}}{{if and $u.GitHub $u.Settings.GitHub}}<a href="https://github.com/{{$u.GitHub}}" rel="nofollow noopener" target="_blank">GitHub {{icon "external" 12}}</a>{{end}}</p>
+      {{with $u.Bio}}<p class="lc-bio">{{.}}</p>{{end}}
+      <div class="lc-tags">
+        {{with $v.GoalName}}<span class="goal-tag">{{icon "flag" 14}} {{.}}</span>{{end}}
+        {{with $u.Fav}}<span class="fav-tag" style="--rib:{{(crew .).Color}}">{{$p.T "favCommand"}}: <code>{{.}}</code></span>{{end}}
+        <span class="follow-n num"><b id="followers-n">{{$v.Follow.Followers}}</b> {{.T "followers"}} · <b>{{$v.Follow.FollowingN}}</b> {{.T "following"}}</span>
+      </div>
+    </div>
+    <div class="lc-actions">
+      {{if $v.Own}}
+        <a class="btn small" href="/{{.Lang}}/me/settings">{{icon "gear" 15}} {{.T "settings"}}</a>
+        {{if $u.Settings.Profile}}<a class="btn small plain" href="/{{.Lang}}/u/{{$u.Handle}}?as=public">{{icon "eye" 15}} {{.T "previewPublic"}}</a>
+        <button type="button" class="btn small plain" data-share="{{$v.URL}}" data-share-title="{{dname $u.Person}}" data-share-img="/og/u/{{$u.Handle}}.png?lang={{.Lang}}">{{icon "share" 15}} {{.T "share"}}</button>
+        {{else}}<a class="btn small plain" href="/{{.Lang}}/me/settings#privacy">{{icon "eye" 15}} {{.T "makePublic"}}</a>{{end}}
+      {{else if $v.Preview}}
+        <span class="preview-tag">{{icon "eye" 15}} {{.T "previewNote"}}</span>
+        <a class="btn small" href="/{{.Lang}}/me">{{.T "backToMe"}}</a>
+      {{else}}
+        {{if $v.CanFollow}}<button type="button" class="btn small{{if not $v.Follow.Following}} go{{end}}" data-follow="{{$u.ID}}" data-on="{{if $v.Follow.Following}}1{{end}}"
+          data-t-follow="{{.T "follow"}}" data-t-unfollow="{{.T "unfollow"}}">{{if $v.Follow.Following}}{{.T "unfollow"}}{{else}}{{.T "follow"}}{{end}}</button>
+          {{if $v.Follow.FollowsYou}}<span class="dim small">{{.T "followsYou"}}</span>{{end}}{{end}}
+        {{if not .User}}<a class="btn small go" href="/{{.Lang}}/login?next=/{{.Lang}}/u/{{$u.Handle}}">{{.T "follow"}}</a>{{end}}
+        <button type="button" class="btn small plain" data-share="{{$v.URL}}" data-share-title="{{dname $u.Person}}" data-share-img="/og/u/{{$u.Handle}}.png?lang={{.Lang}}">{{icon "share" 15}} {{.T "share"}}</button>
+        {{if .User}}<button type="button" class="btn small plain icon-only" popovertarget="prof-more" aria-label="{{.T "more"}}">···</button>
+        <div popover id="prof-more" class="pop-menu">
+          <button type="button" data-block="{{$u.ID}}" data-on="{{if $v.Follow.Blocked}}1{{end}}">{{if $v.Follow.Blocked}}{{.T "unblock"}}{{else}}{{.T "block"}}{{end}}</button>
+          <button type="button" data-report="profile" data-id="{{$u.ID}}" data-ask="{{.T "reportAsk"}}" data-thanks="{{.T "reportThanks"}}">{{icon "flag" 14}} {{.T "report"}}</button>
+        </div>{{end}}
+      {{end}}
+    </div>
+  </div>
+</header>
+{{end}}
+
+{{define "stat-strip"}}{{$v := .Data}}{{$s := $v.Stats}}
+<dl class="stat-strip" aria-label="{{.T "statsLabel"}}">
+  {{if or $v.Own (index $v.Show "heatmap")}}
+  <div class="st-streak{{if $v.Streak.DoneToday}} lit{{end}}"><dt>{{.T "statStreak"}}</dt><dd class="num"><span class="streak-mark" aria-hidden="true">&gt;&gt;</span>{{$s.Streak}}</dd></div>
+  <div><dt>{{.T "statLongest"}}</dt><dd class="num">{{$s.Longest}}</dd></div>{{end}}
+  <div><dt>{{.T "statDays"}}</dt><dd class="num">{{$s.Days}}</dd></div>
+  <div><dt>{{.T "statExercises"}}</dt><dd class="num">{{$s.Exercises}}</dd></div>
+  {{if or $v.Own (index $v.Show "courses")}}<div><dt>{{.T "statCourses"}}</dt><dd class="num">{{$s.Courses}}</dd></div>{{end}}
+  {{if or $v.Own (index $v.Show "crew")}}<div><dt>{{.T "statCrew"}}</dt><dd class="num">{{$s.Met}}<small>/{{$s.CrewTotal}}</small></dd></div>{{end}}
+</dl>
+{{end}}
+
+{{define "streak-panel"}}{{$v := .Data}}{{$k := $v.Streak}}
+<section class="streak-panel" aria-labelledby="streak-h">
+  <div class="sp-big">
+    <h2 id="streak-h" class="sr">{{.T "streakTitle"}}</h2>
+    <span class="sp-num num">{{if eq $k.GoalKind "weekly"}}{{$k.WeekCurrent}}{{else}}{{$k.Current}}{{end}}</span>
+    <span class="sp-label">{{if eq $k.GoalKind "weekly"}}{{.T "weekStreakLabel" $k.WeeklyTarget}}{{else}}{{.T "dayStreakLabel"}}{{end}}</span>
+    <span class="sp-sub">{{if eq $k.GoalKind "weekly"}}{{.T "dayStreakSmall" $k.Current}}{{else}}{{.T "weekStreakSmall" $k.WeekCurrent}}{{end}} · {{.T "statLongest"}} <b class="num">{{$k.Longest}}</b></span>
+  </div>
+  <div class="sp-dots" role="img" aria-label="{{.T "last14"}}">
+    {{range $i, $d := $k.Last14}}<i class="{{if $d}}on{{end}}{{if eq $i 13}} today{{end}}"></i>{{end}}
+  </div>
+  <div class="sp-side">
+    <span class="ice" title="{{.T "freezesTitle"}}">{{range seq 2}}<i class="{{if lt . $k.Freezes}}have{{end}}"></i>{{end}} <span>{{.T "freezes" $k.Freezes}}</span></span>
+    <span class="dim small">{{if $k.DoneToday}}{{.T "streakDoneToday"}}{{else if $k.Current}}{{.T "streakKeep" $k.Current}}{{else}}{{.T "streakStart"}}{{end}}</span>
+    {{if eq $k.GoalKind "weekly"}}<span class="dim small">{{.T "weekProgress" $k.ThisWeek $k.WeeklyTarget}}</span>{{end}}
+  </div>
+  {{if $k.RepairOpen}}<div class="repair">{{icon "retry" 16}} <span>{{.T "repairOffer" $k.RepairLen}}</span></div>{{end}}
+</section>
+{{end}}
+
+{{define "heatmap"}}{{$h := .Data.Heat}}{{$p := .}}
+{{with $h}}
+<section class="heat" aria-labelledby="heat-h">
+  <div class="sec-head"><h2 id="heat-h">{{$p.T "heatTitle"}}</h2><span class="dim small num">{{$p.T "heatActiveDays" .Total}}</span></div>
+  <div class="heat-scroll">
+  <svg class="heatmap" viewBox="0 0 {{heatw .Width}} 120" width="{{heatw .Width}}" height="120" role="grid" aria-label="{{$p.T "heatTitle"}}" tabindex="0">
+    {{range .Months}}<text x="{{cellx .X}}" y="11" class="hm-month">{{.Name}}</text>{{end}}
+    <text x="0" y="{{celly 0 | add 10}}" class="hm-day">{{$p.T "dowMon"}}</text>
+    <text x="0" y="{{celly 2 | add 10}}" class="hm-day">{{$p.T "dowWed"}}</text>
+    <text x="0" y="{{celly 4 | add 10}}" class="hm-day">{{$p.T "dowFri"}}</text>
+    {{range .Cells}}<rect x="{{cellx .X}}" y="{{celly .Y}}" width="11" height="11" rx="2" class="l{{.Level}}" data-x="{{.X}}" data-y="{{.Y}}" data-label="{{.Label}}"><title>{{.Label}}</title></rect>{{end}}
+  </svg>
+  </div>
+  <div class="heat-foot"><span id="heat-read" class="dim small" aria-live="polite"></span>
+    <span class="heat-key dim small">{{$p.T "less"}} <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> {{$p.T "more"}}</span></div>
+  <details class="sr-table"><summary class="dim small">{{$p.T "heatTable"}}</summary>
+    <ul class="heat-list">{{range .Active}}<li>{{.Label}}</li>{{else}}<li>{{$p.T "heatNone"}}</li>{{end}}</ul>
+  </details>
+</section>
+{{end}}
+{{end}}
+
+{{define "path-map"}}{{$v := .Data}}{{$p := .}}
+{{if $v.Path}}
+<section class="path-map-sec" aria-labelledby="pm-h">
+  <div class="sec-head"><h2 id="pm-h">{{.T "pathTitle"}}</h2></div>
+  <ol class="path-map">
+    {{range $v.Path}}<li class="pm {{.State}}" style="--rib:{{.Color}}"><a href="/{{$p.Lang}}/c/{{.Slug}}" title="{{.Title}}">
+      <span class="pm-dot num">{{if eq .State "done"}}{{icon "check" 14}}{{else if eq .State "tested"}}T{{else}}{{.Index}}{{end}}</span>
+      <span class="pm-t">{{.Title}}</span>
+      <span class="pm-s">{{$p.T (printf "pm.%s" .State)}}</span></a></li>{{end}}
+  </ol>
+</section>
+{{end}}
+{{end}}
+
+{{define "badge-case"}}{{$v := .Data}}{{$p := .}}
+<section class="badge-case" aria-labelledby="bc-h">
+  <div class="sec-head"><h2 id="bc-h">{{.T "badgesTitle"}} <span class="dim num small">{{.T "badgeCount" $v.BadgeN $v.BadgeAll}}</span></h2>
+    {{if $v.Own}}<a class="btn small plain" href="/{{.Lang}}/badges">{{.T "allBadges"}} {{icon "arrow-right" 14}}</a>{{else if $v.P.Handle}}<a class="btn small plain" href="/{{.Lang}}/u/{{$v.P.Handle}}/badges">{{.T "allBadges"}} {{icon "arrow-right" 14}}</a>{{end}}</div>
+  {{if $v.Badges}}
+  <ul class="keys">
+    {{range $i, $b := $v.Badges}}{{if lt $i 18}}<li class="key{{if .Pinned}} pinned{{end}}" style="--rim:{{.Color}}">
+      <a href="/{{$p.Lang}}/badges/{{.ID}}" title="{{.Text}}">{{.SVG}}<span class="key-n">{{.Name}}</span>{{with .TierName}}<span class="key-t">{{.}}</span>{{end}}</a>
+      {{if $v.Own}}<button type="button" class="pin" data-pin="{{.ID}}" data-on="{{if .Pinned}}1{{end}}" aria-pressed="{{if .Pinned}}true{{else}}false{{end}}" title="{{$p.T "pinBadge"}}">{{if .Pinned}}{{$p.T "unpin"}}{{else}}{{$p.T "pin"}}{{end}}</button>{{end}}
+    </li>{{end}}{{end}}
+  </ul>
+  {{else}}<p class="dim">{{if $v.Own}}{{.T "noBadgesOwn"}}{{else}}{{.T "noBadges"}}{{end}}</p>{{end}}
+</section>
+{{end}}
+
+{{define "close-to"}}{{$v := .Data}}{{$p := .}}
+{{if $v.Close}}
+<section class="close-to" aria-labelledby="ct-h">
+  <div class="sec-head"><h2 id="ct-h">{{.T "closeTo"}}</h2></div>
+  <ul>
+    {{range $v.Close}}<li><a href="/{{$p.Lang}}/badges/{{.ID}}">{{.SVG}}<div><b>{{.Name}}{{with .TierName}} · {{.}}{{end}}</b><span class="dim small">{{.Text}}</span>
+      <span class="ct-bar" role="img" aria-label="{{.Have}} / {{.Need}}"><i style="--p:{{pct .Have .Need}}%;--rim:{{.Color}}"></i></span><span class="num small">{{.Have}} / {{.Need}}</span></div></a></li>{{end}}
+  </ul>
+</section>
+{{end}}
+{{end}}
+
+{{define "cert-cards"}}{{$v := .Data}}{{$p := .}}
+{{if $v.Certs}}
+<section class="cert-cards" aria-labelledby="cc-h">
+  <div class="sec-head"><h2 id="cc-h">{{.T "certsTitle"}}</h2></div>
+  <ul>
+    {{range $v.Certs}}<li class="{{.Status}}"><a href="/{{$p.Lang}}/cert/{{.ID}}">
+      {{icon "shield" 22}}<div><b>{{pickm .Title $p.Lang}}</b>
+      <span class="dim small num">{{.ID}} · {{ymd .IssuedAt}}{{if eq .Status "pending"}} · {{$p.T "certPendingShort"}}{{end}}</span></div>
+      <span class="verify">{{$p.T "verify"}} {{icon "arrow-right" 14}}</span></a></li>{{end}}
+  </ul>
+</section>
+{{end}}
+{{end}}
+
+{{define "crew-wall"}}{{$v := .Data}}{{$p := .}}
+{{if $v.Families}}
+<section class="roster" aria-labelledby="roster-h">
+  <div class="sec-head"><h2 id="roster-h">{{.T "rosterTitle"}} <span class="num dim small">{{$v.Stats.Met}} / {{$v.Stats.CrewTotal}}</span></h2></div>
+  {{if $v.Own}}<p class="dim">{{.T "rosterLead"}}</p>{{end}}
+  {{range $v.Families}}{{$fam := .}}
+    <h3 class="fam" style="--rib:{{.Color}}">{{$p.T (printf "fam.%s" .Name)}} <span class="num dim small">{{template "famcount" (dict "M" $v.Met "F" .Members)}}</span></h3>
+    <div class="roster-grid">
+      {{range .Members}}{{template "member" (mem .Name $p.Lang (not (index $v.Met .Name)))}}{{end}}
+    </div>
+  {{end}}
+</section>
+{{end}}
+{{end}}
+
+{{define "famcount"}}{{$n := 0}}{{range .F}}{{if index $.M .Name}}{{$n = add $n 1}}{{end}}{{end}}{{$n}} / {{len .F}}{{end}}
+
+{{define "skills"}}{{$v := .Data}}
+{{if $v.Skills}}
+<section class="skills" aria-labelledby="sk-h">
+  <div class="sec-head"><h2 id="sk-h">{{.T "skillsTitle"}}</h2></div>
+  <ul class="skill-bars">{{range $v.Skills}}<li style="--rib:{{.Color}}"><span>{{.Name}}</span><span class="sb"><i style="--p:{{.Pct}}%"></i></span><span class="num dim small">{{.Pct}}%</span></li>{{end}}</ul>
+</section>
+{{end}}
+{{end}}
+
+{{define "feed-list"}}{{$p := .P}}{{$who := .Who}}
+<div class="feed">
+  {{range .Days}}
+  <section class="feed-day">
+    <h3>{{.Label}}</h3>
+    <ul>
+      {{range .Items}}<li class="fi k-{{.Kind}}">
+        {{if $who}}<a class="fi-who" href="/{{$p.Lang}}/u/{{.Who.Handle}}">{{ava .Who 28}}</a>{{end}}
+        <span class="fi-g">{{if .Glyph}}{{.Glyph}}{{else if .Count}}<span class="ex-count num">{{.Count}}</span>{{end}}</span>
+        <span class="fi-t">{{if $who}}<a class="fi-name" href="/{{$p.Lang}}/u/{{.Who.Handle}}">{{dname .Who}}</a> {{end}}{{if .Href}}<a href="{{.Href}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}</span>
+        {{if or .CanKudos .Kudos}}<button type="button" class="kudos{{if .Mine}} on{{end}}" {{if .CanKudos}}data-kudos="{{.ID}}"{{else}}disabled{{end}} aria-pressed="{{if .Mine}}true{{else}}false{{end}}" title="{{$p.T "kudosTitle"}}"><span class="bell-g">\a</span> <span class="num">{{.Kudos}}</span></button>{{end}}
+      </li>{{end}}
+    </ul>
+  </section>
+  {{else}}<p class="dim">{{$p.T "feedEmpty"}}</p>{{end}}
+</div>
+{{end}}
+
+{{define "person"}}{{$p := .P}}{{$x := .X}}
+<li class="person"><a href="/{{$p.Lang}}/u/{{$x.Handle}}">{{ava $x.Person 40}}<span><b>{{dname $x.Person}}</b><span class="dim small">@{{$x.Handle}}</span></span></a>
+  {{if $p.User}}<button type="button" class="btn small{{if not $x.Following}} go{{end}}" data-follow="{{$x.ID}}" data-on="{{if $x.Following}}1{{end}}" data-t-follow="{{$p.T "follow"}}" data-t-unfollow="{{$p.T "unfollow"}}">{{if $x.Following}}{{$p.T "unfollow"}}{{else}}{{$p.T "follow"}}{{end}}</button>{{end}}
+</li>
+{{end}}
+
+{{define "me-tabs"}}{{$t := .Path}}
+<nav class="me-tabs" aria-label="{{.T "profile"}}">
+  <a href="/{{.Lang}}/me" {{if eq $t "/me"}}aria-current="page"{{end}}>{{.T "tabOverview"}}</a>
+  <a href="/{{.Lang}}/me/activity" {{if eq $t "/me/activity"}}aria-current="page"{{end}}>{{.T "tabActivity"}}</a>
+  <a href="/{{.Lang}}/badges" {{if eq $t "/badges"}}aria-current="page"{{end}}>{{.T "badgesTitle"}}</a>
+  <a href="/{{.Lang}}/feed" {{if eq $t "/feed"}}aria-current="page"{{end}}>{{.T "feedTitle"}}</a>
+  <a href="/{{.Lang}}/me/settings" {{if eq $t "/me/settings"}}aria-current="page"{{end}}>{{.T "settings"}}</a>
+</nav>
+{{end}}

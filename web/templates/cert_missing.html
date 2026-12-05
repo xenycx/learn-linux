@@ -1,0 +1,13 @@
+{{define "main"}}{{$d := .Data}}
+<div class="page-narrow">
+  <section class="guest-card">
+    <h1>{{icon "shield" 22}} {{.T "certNotYet"}}</h1>
+    <p class="lead">{{.T "certNotYetLead" $d.Title}}</p>
+    <ul class="missing">
+      {{if $d.Days}}<li>{{.T "certMissDays" $d.Days}}</li>{{end}}
+      {{if $d.Exercises}}<li>{{.T "certMissEx" $d.Exercises}}</li>{{end}}
+    </ul>
+    <a class="btn go" href="/{{.Lang}}/c/{{$d.Slug}}">{{.T "backToCourse"}}</a>
+  </section>
+</div>
+{{end}}

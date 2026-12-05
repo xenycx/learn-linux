@@ -47,9 +47,19 @@ type DayPlan struct {
 
 // CoursePlan is what the planner returns.
 type CoursePlan struct {
-	Title   string    `json:"title"`
-	Summary string    `json:"summary"`
-	Days    []DayPlan `json:"days"`
+	Title   string     `json:"title"`
+	Summary string     `json:"summary"`
+	Badge   *PlanBadge `json:"badge,omitempty"`
+	Days    []DayPlan  `json:"days"`
+}
+
+// PlanBadge is the course badge the planner names.
+type PlanBadge struct {
+	NameEn string `json:"name_en"`
+	NameKa string `json:"name_ka"`
+	TextEn string `json:"text_en"`
+	TextKa string `json:"text_ka"`
+	Crew   string `json:"crew"`
 }
 
 // has reports which of keys are present in a JSON object.

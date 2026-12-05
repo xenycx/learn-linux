@@ -1,0 +1,54 @@
+{{define "main"}}{{$v := .Data}}{{$p := .}}
+{{if $v.Removed}}
+<div class="page-narrow"><section class="guest-card"><h1>{{icon "shield" 22}} {{.T "certRemoved"}}</h1><p class="lead">{{.T "certRemovedLead"}}</p></section></div>
+{{else}}{{$c := $v.C}}
+<div class="cert-page">
+  <section class="verify-line {{if $c.RevokedAt}}bad{{else if eq $c.Status "pending"}}wait{{else if $v.Valid}}ok{{else}}bad{{end}}" role="status">
+    <code>$ verify {{$c.ID}}</code>
+    {{if $c.RevokedAt}}<b>{{icon "x" 16}} {{.T "certRevoked"}}</b>{{with $c.Reason}} <span class="dim">{{.}}</span>{{end}}
+    {{else if eq $c.Status "pending"}}<b>{{icon "clock" 16}} {{.T "certPending"}}</b>
+    {{else if $v.Valid}}<b>{{icon "check" 16}} {{.T "certOK"}}</b>
+    {{else}}<b>{{icon "x" 16}} {{.T "certBad"}}</b>{{end}}
+  </section>
+
+  <article class="cert" lang="{{$v.Lang}}">
+    {{if $v.Crew}}<div class="cert-crew">{{range $i, $n := $v.Crew}}{{if lt $i 10}}{{face $n 40}}{{end}}{{end}}</div>{{end}}
+    <p class="cert-kind">{{if eq $c.Kind "path"}}{{$p.T "certPathKind"}}{{else}}{{$p.T "certificate"}}{{end}}</p>
+    <p class="cert-name">{{$c.Name}}</p>
+    <p class="cert-text">{{.T "certFinished"}}</p>
+    <h1 class="cert-title">{{$v.Title}}</h1>
+    <dl class="cert-facts num">
+      {{if $c.Days}}<div><dt>{{.T "certDays"}}</dt><dd>{{$c.Days}}</dd></div>{{end}}
+      <div><dt>{{.T "certExercises"}}</dt><dd>{{$c.Exercises}}</dd></div>
+      {{if $c.HoursEst}}<div><dt>{{.T "certHours"}}</dt><dd>{{$c.HoursEst}}</dd></div>{{end}}
+      <div><dt>{{.T "certIssued"}}</dt><dd>{{ymd $c.IssuedAt}}</dd></div>
+    </dl>
+    {{if $v.Outline}}<details class="cert-outline" open><summary>{{.T "certCovered"}}</summary><ol>{{range $v.Outline}}<li>{{.}}</li>{{end}}</ol></details>{{end}}
+    <div class="cert-foot">
+      <div><p class="cert-issuer">{{$v.Issuer}}</p><p class="cert-id num">ID {{$c.ID}}<br>{{$v.URL}}</p>
+        <p class="dim small">{{.T "certExercisesChecked" $c.Exercises}}</p></div>
+      <div class="cert-qr" aria-label="{{.T "certQR"}}">{{$v.QR}}</div>
+    </div>
+  </article>
+
+  <div class="cert-actions no-print">
+    <nav class="chips" aria-label="{{.T "language"}}"><a href="?in=ka" {{if eq $v.Lang "ka"}}aria-current="true"{{end}}>ქართ.</a><a href="?in=en" {{if eq $v.Lang "en"}}aria-current="true"{{end}}>English</a></nav>
+    <button class="btn" type="button" onclick="print()">{{icon "download" 15}} {{.T "printPDF"}}</button>
+    {{if $v.Own}}{{if eq $c.Status "issued"}}
+      <a class="btn" href="{{$v.LinkedIn}}" target="_blank" rel="noopener">{{.T "addLinkedIn"}} {{icon "external" 13}}</a>
+      <button type="button" class="btn plain" data-share="{{$v.URL}}" data-share-title="{{$v.Title}}" data-share-img="/og/cert/{{$c.ID}}.png?lang={{.Lang}}">{{icon "share" 15}} {{.T "share"}}</button>
+      <button type="button" class="btn plain" data-copy="{{$v.URL}}" data-t-copied="{{.T "copied"}}">{{icon "link" 15}} {{.T "copyLink"}}</button>
+    {{end}}{{end}}
+    {{if and $v.Public $v.Owner $v.Owner.Settings.Profile}}<a class="btn plain" href="/{{.Lang}}/u/{{$v.Owner.Handle}}">{{ava $v.Owner.Person 20}} {{dname $v.Owner.Person}}</a>{{end}}
+  </div>
+  {{if and $v.Own (not $c.Renamed) (eq $c.Status "issued")}}
+  <details class="set-card no-print"><summary>{{.T "certRename"}}</summary>
+    <form method="post"><p class="dim small">{{.T "certRenameHelp"}}</p>
+      <label class="field"><span>{{.T "fName"}}</span><input name="name" value="{{$c.Name}}" maxlength="60" required></label>
+      <button class="btn">{{.T "save"}}</button></form></details>
+  {{end}}
+  {{if $v.Own}}<p class="dim small no-print">{{.T "certViews" $c.Views}}</p>{{end}}
+</div>
+{{end}}
+{{end}}
+{{define "scripts"}}<script type="module" src="{{call .Assets "profile.js"}}"></script>{{end}}

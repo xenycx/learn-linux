@@ -1,0 +1,27 @@
+{{define "main"}}{{$v := .Data}}{{$p := .}}{{$c := $v.Card}}
+<div class="page-narrow badge-page" style="--rim:{{$c.Color}}">
+  <p class="crumb"><a href="/{{.Lang}}/badges">{{icon "arrow-left" 14}} {{.T "badgesTitle"}}</a></p>
+  <section class="badge-hero">
+    <div class="bh-key">{{$v.Big}}</div>
+    <div>
+      <h1>{{$c.Name}}</h1>
+      {{with $c.TierName}}<p class="key-t">{{.}}</p>{{end}}
+      <p class="lead">{{$c.Text}}</p>
+      <p class="dim small num">{{if $c.Earned}}{{.T "earnedOn" (ymd $c.At)}} · {{end}}{{.T "holders" $v.Holders}}{{if ge $c.Rarity 0}} · {{.T "rarity" $c.Rarity}}{{end}}</p>
+      {{if and $c.Earned .Bar}}<button type="button" class="btn small plain" data-share="{{if .Bar.Handle}}/{{.Lang}}/u/{{.Bar.Handle}}/badges{{else}}/{{.Lang}}/badges/{{$c.ID}}{{end}}" data-share-title="{{$c.Name}}" data-share-img="/og/badge/{{.Bar.Handle}}/{{$c.ID}}.png?lang={{.Lang}}">{{icon "share" 15}} {{.T "share"}}</button>{{end}}
+    </div>
+  </section>
+  {{if $v.Tiers}}
+  <table class="tiers">
+    <thead><tr><th>{{.T "tier"}}</th><th>{{.T "need"}}</th><th>{{.T "holdersShort"}}</th></tr></thead>
+    <tbody>{{range $v.Tiers}}<tr class="{{if .Mine}}mine{{end}}"><th scope="row">{{if .Mine}}{{icon "check" 14}} {{end}}{{.Name}}</th><td class="num">{{.Need}}</td><td class="num">{{if ge .Rarity 0}}{{.Rarity}}%{{else}}·{{end}}</td></tr>{{end}}</tbody>
+  </table>
+  {{end}}
+  {{if $v.Recent}}
+  <section><h2>{{.T "recentlyEarned"}}</h2>
+    <ul class="faces">{{range $v.Recent}}<li><a href="/{{$p.Lang}}/u/{{.Handle}}" title="{{dname .}}">{{ava . 36}}</a></li>{{end}}</ul>
+  </section>
+  {{end}}
+</div>
+{{end}}
+{{define "scripts"}}<script type="module" src="{{call .Assets "profile.js"}}"></script>{{end}}

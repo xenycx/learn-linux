@@ -170,41 +170,65 @@ func (s *Store) UserProgress(ctx context.Context, userID string, dayIDs []int) (
 }
 
 func (s *Store) SetDayStatus(ctx context.Context, userID string, dayID int, status string) error {
-	if status == "completed" {
-		_, err := s.DB.Exec(ctx, `insert into progress (user_id, day_id, status, completed_at) values ($1, $2, 'completed', now())
-			on conflict (user_id, day_id) do update set status = 'completed', completed_at = coalesce(progress.completed_at, now()), updated_at = now()`, userID, dayID)
-		return err
-	}
-	_, err := s.DB.Exec(ctx, `insert into progress (user_id, day_id, status) values ($1, $2, 'started')
-		on conflict (user_id, day_id) do update set updated_at = now()`, userID, dayID)
+	_, err := s.SetDayStatusQ(ctx, s.DB, userID, dayID, status)
 	return err
+}
+
+// SetDayStatusQ also says whether the day was just completed for the first time.
+func (s *Store) SetDayStatusQ(ctx context.Context, q db.Q, userID string, dayID int, status string) (bool, error) {
+	if status == "completed" {
+		var first bool
+		err := q.QueryRow(ctx, `with old as (select completed_at from progress where user_id = $1 and day_id = $2)
+			insert into progress (user_id, day_id, status, completed_at) values ($1, $2, 'completed', now())
+			on conflict (user_id, day_id) do update set status = 'completed', completed_at = coalesce(progress.completed_at, now()), updated_at = now()
+			returning (select completed_at from old) is null`, userID, dayID).Scan(&first)
+		return first, err
+	}
+	_, err := q.Exec(ctx, `insert into progress (user_id, day_id, status) values ($1, $2, 'started')
+		on conflict (user_id, day_id) do update set updated_at = now()`, userID, dayID)
+	return false, err
 }
 
 // RecordAttempt stores a check and moves concept strength: first pass +1
 // (less with hints), each failed check -0.25, clamped 0..5.
 func (s *Store) RecordAttempt(ctx context.Context, userID, key string, passed bool, hints int, concepts []string) error {
+	_, err := s.RecordAttemptQ(ctx, s.DB, userID, key, passed, hints, concepts)
+	return err
+}
+
+// AttemptOutcome: what one check did.
+type AttemptOutcome struct {
+	FirstPass bool // passed now and never before
+	Attempts  int  // checks so far, this one included
+	Hints     int
+}
+
+// RecordAttemptQ is RecordAttempt in q (a transaction).
+func (s *Store) RecordAttemptQ(ctx context.Context, q db.Q, userID, key string, passed bool, hints int, concepts []string) (AttemptOutcome, error) {
+	var out AttemptOutcome
 	var prev bool
-	err := s.DB.QueryRow(ctx, `select passed from exercise_attempts where user_id = $1 and key = $2`, userID, key).Scan(&prev)
+	err := q.QueryRow(ctx, `select passed from exercise_attempts where user_id = $1 and key = $2 for update`, userID, key).Scan(&prev)
 	if err != nil && !db.NotFound(err) {
-		return err
+		return out, err
 	}
-	if _, err := s.DB.Exec(ctx, `insert into exercise_attempts (user_id, key, passed, attempts, hints_used, last_at) values ($1, $2, $3, 1, $4, now())
+	if err := q.QueryRow(ctx, `insert into exercise_attempts (user_id, key, passed, attempts, hints_used, last_at) values ($1, $2, $3, 1, $4, now())
 		on conflict (user_id, key) do update set passed = exercise_attempts.passed or $3, attempts = exercise_attempts.attempts + 1,
-		hints_used = greatest(exercise_attempts.hints_used, $4), last_at = now()`, userID, key, passed, hints); err != nil {
-		return err
+		hints_used = greatest(exercise_attempts.hints_used, $4), last_at = now() returning attempts, hints_used`, userID, key, passed, hints).Scan(&out.Attempts, &out.Hints); err != nil {
+		return out, err
 	}
+	out.FirstPass = passed && !prev
 	if prev || len(concepts) == 0 {
-		return nil
+		return out, nil
 	}
 	delta := -0.25
 	if passed {
 		delta = math.Max(0.4, 1-float64(hints)*0.2)
 	}
-	_, err = s.DB.Exec(ctx, `insert into user_concepts (user_id, concept_id, strength)
+	_, err = q.Exec(ctx, `insert into user_concepts (user_id, concept_id, strength)
 		select $1, c.id, greatest(0, $3::real) from concepts c where c.id = any($2)
 		on conflict (user_id, concept_id) do update set strength = least(5, greatest(0, user_concepts.strength + $3::real)), updated_at = now()`,
 		userID, concepts, delta)
-	return err
+	return out, err
 }
 
 type Attempt struct {
@@ -266,26 +290,31 @@ type Pass struct {
 
 // SavePlacement replaces the learner's last placement result.
 func (s *Store) SavePlacement(ctx context.Context, userID string, passed []Pass) error {
-	return pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `delete from course_passes where user_id = $1 and via = 'placement'`, userID); err != nil {
+	return pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error { return s.SavePlacementQ(ctx, tx, userID, passed) })
+}
+
+// SavePlacementQ is SavePlacement in a transaction.
+func (s *Store) SavePlacementQ(ctx context.Context, tx db.Q, userID string, passed []Pass) error {
+	if _, err := tx.Exec(ctx, `delete from course_passes where user_id = $1 and via = 'placement'`, userID); err != nil {
+		return err
+	}
+	for _, p := range passed {
+		if _, err := tx.Exec(ctx, `insert into course_passes (user_id, course_id, via, score) values ($1, $2, 'placement', $3)`, userID, p.CourseID, cleanScore(p.Score)); err != nil {
 			return err
 		}
-		for _, p := range passed {
-			if _, err := tx.Exec(ctx, `insert into course_passes (user_id, course_id, via, score) values ($1, $2, 'placement', $3)`, userID, p.CourseID, cleanScore(p.Score)); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	}
+	return nil
 }
 
 // GuestData is what a guest kept in localStorage (key ll-guest-progress-v1).
 type GuestData struct {
 	Days map[string]struct {
-		Status string `json:"status"`
+		Status string  `json:"status"`
+		At     float64 `json:"at"` // ms
 	} `json:"days"`
 	Attempts map[string]struct {
 		Passed   bool     `json:"passed"`
+		Attempts float64  `json:"attempts"`
 		Hints    float64  `json:"hints"`
 		Concepts []string `json:"concepts"`
 	} `json:"attempts"`
@@ -299,17 +328,40 @@ var attemptKeyRe = regexp.MustCompile(`^[\w:-]{1,120}$`)
 // ValidAttemptKey: <dayId>:<exId> or review-<id>:<exId>.
 func ValidAttemptKey(k string) bool { return attemptKeyRe.MatchString(k) }
 
-// MergeGuest moves a guest's progress into their account. The account's own placement result wins.
-func (s *Store) MergeGuest(ctx context.Context, userID string, g GuestData) error {
+// Merged is one piece of guest progress that became the account's.
+type Merged struct {
+	Kind     string // day, attempt, pass
+	DayID    int
+	CourseID int
+	Key      string
+	At       time.Time
+	Attempts int
+	Hints    int
+}
+
+// MergeGuest moves a guest's progress into their account. The account's own
+// placement result wins. hook is told about every newly done thing.
+func (s *Store) MergeGuest(ctx context.Context, q db.Q, userID string, g GuestData, hook func(Merged) error) error {
 	for id, d := range g.Days {
 		n, err := strconv.Atoi(id)
 		if err != nil || (d.Status != "started" && d.Status != "completed") {
 			continue
 		}
 		var ok bool
-		_ = s.DB.QueryRow(ctx, `select exists(select 1 from course_days where id = $1)`, n).Scan(&ok)
-		if ok {
-			if err := s.SetDayStatus(ctx, userID, n, d.Status); err != nil {
+		_ = q.QueryRow(ctx, `select exists(select 1 from course_days where id = $1)`, n).Scan(&ok)
+		if !ok {
+			continue
+		}
+		first, err := s.SetDayStatusQ(ctx, q, userID, n, d.Status)
+		if err != nil {
+			return err
+		}
+		if first {
+			at := time.UnixMilli(int64(d.At))
+			if d.At <= 0 || at.After(time.Now()) {
+				at = time.Now()
+			}
+			if err := hook(Merged{Kind: "day", DayID: n, At: at}); err != nil {
 				return err
 			}
 		}
@@ -319,9 +371,15 @@ func (s *Store) MergeGuest(ctx context.Context, userID string, g GuestData) erro
 		if err != nil || n <= 0 {
 			continue
 		}
-		if _, err := s.DB.Exec(ctx, `insert into course_passes (user_id, course_id, via, score) select $1, id, 'placement', $3 from courses where id = $2 on conflict do nothing`,
-			userID, n, cleanScore(p.Score)); err != nil {
+		tag, err := q.Exec(ctx, `insert into course_passes (user_id, course_id, via, score) select $1, id, 'placement', $3 from courses where id = $2 on conflict do nothing`,
+			userID, n, cleanScore(p.Score))
+		if err != nil {
 			return err
+		}
+		if tag.RowsAffected() > 0 {
+			if err := hook(Merged{Kind: "pass", CourseID: n, At: time.Now()}); err != nil {
+				return err
+			}
 		}
 	}
 	i := 0
@@ -336,8 +394,14 @@ func (s *Store) MergeGuest(ctx context.Context, userID string, g GuestData) erro
 		if len(c) > 20 {
 			c = c[:20]
 		}
-		if err := s.RecordAttempt(ctx, userID, k, a.Passed, int(a.Hints), c); err != nil {
+		out, err := s.RecordAttemptQ(ctx, q, userID, k, a.Passed, int(a.Hints), c)
+		if err != nil {
 			return err
+		}
+		if out.FirstPass {
+			if err := hook(Merged{Kind: "attempt", Key: k, At: time.Now(), Attempts: max(1, int(a.Attempts)), Hints: int(a.Hints)}); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

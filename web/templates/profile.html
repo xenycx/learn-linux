@@ -1,0 +1,25 @@
+{{define "main"}}{{$v := .Data}}{{$p := .}}
+<div class="page-wide prof">
+  {{template "prof-head" .}}
+  {{if $v.P.Banned}}{{else}}
+  {{template "stat-strip" .}}
+  <div class="prof-grid">
+    <div class="prof-main">
+      {{if index $v.Show "heatmap"}}{{template "streak-panel" .}}{{end}}
+      {{template "heatmap" .}}
+      {{template "path-map" .}}
+      {{if index $v.Show "badges"}}{{template "badge-case" .}}{{end}}
+      {{template "cert-cards" .}}
+      {{if $v.Feed}}<section aria-labelledby="recent-h"><div class="sec-head"><h2 id="recent-h">{{.T "recentTitle"}}</h2></div>
+        {{template "feed-list" (dict "P" $p "Days" $v.Feed "Who" false)}}</section>{{end}}
+    </div>
+    <aside class="prof-side">
+      {{template "skills" .}}
+      {{if not .User}}<section class="guest-card small-card"><p>{{.T "joinToo"}}</p><a class="btn small go" href="/{{.Lang}}">{{.T "startLearning"}}</a></section>{{end}}
+    </aside>
+  </div>
+  {{template "crew-wall" .}}
+  {{end}}
+</div>
+{{end}}
+{{define "scripts"}}<script type="module" src="{{call .Assets "profile.js"}}"></script>{{end}}
