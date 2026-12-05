@@ -124,7 +124,7 @@
         <div class="qn num">{{$p.T "question" (add $i 1) $n}}</div>
         <div class="question prose">{{md $q.Question}}</div>
         <ul class="options">
-          {{range $j, $o := $q.Options}}<li><button type="button" class="opt" data-opt="{{$j}}"><span class="k">{{letter $j}}</span><span class="prose">{{md $o}}</span></button></li>{{end}}
+          {{range $j, $o := $q.Options}}<li><button type="button" class="opt" data-opt="{{$j}}"><span class="k">{{letter $j}}</span><span class="prose">{{mdopt $o}}</span></button></li>{{end}}
         </ul>
         <div class="quiz-why prose" hidden>{{md $q.Explanation}}</div>
         <div class="quiz-foot"><span>{{$p.T "quizKeys"}}</span><button type="button" class="btn go" data-next hidden>{{if eq (add $i 1) $n}}{{$p.T "seeResults"}}{{else}}{{$p.T "nextQuestion"}}{{end}} {{icon "arrow-right" 16}}</button></div>

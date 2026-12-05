@@ -50,12 +50,13 @@ var (
 
 func funcs() template.FuncMap {
 	return template.FuncMap{
-		"face": func(name string, size int) template.HTML { return crew.Face(name, size) },
-		"crew": crew.Get,
-		"md":   markdown,
-		"pick": func(t learn.I18n, lang string) string { return t.Pick(lang) },
-		"json": func(v any) (template.JS, error) { b, err := json.Marshal(v); return template.JS(b), err },
-		"add":  func(a, b int) int { return a + b },
+		"face":  func(name string, size int) template.HTML { return crew.Face(name, size) },
+		"crew":  crew.Get,
+		"md":    markdown,
+		"mdopt": markdownStatic,
+		"pick":  func(t learn.I18n, lang string) string { return t.Pick(lang) },
+		"json":  func(v any) (template.JS, error) { b, err := json.Marshal(v); return template.JS(b), err },
+		"add":   func(a, b int) int { return a + b },
 		"seq": func(n int) []int {
 			s := make([]int, n)
 			for i := range s {

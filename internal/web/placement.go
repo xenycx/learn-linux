@@ -83,7 +83,7 @@ func (s *Server) placement(w http.ResponseWriter, r *http.Request, lang string) 
 		for _, q := range qs[:min(quizPerBlock, len(qs))] {
 			pq := pQuiz{Question: markdown(q.Question), Answer: q.Answer, Explanation: markdown(q.Explanation)}
 			for _, o := range q.Options {
-				pq.Options = append(pq.Options, markdown(o))
+				pq.Options = append(pq.Options, markdownStatic(o))
 			}
 			b.Quizzes = append(b.Quizzes, pq)
 		}

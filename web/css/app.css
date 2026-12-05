@@ -448,6 +448,9 @@ kbd {
 	font-size: 0.85em;
 	color: color-mix(in oklab, var(--rib) 60%, var(--text));
 }
+span.chip {
+	cursor: inherit;
+}
 .chip:hover {
 	border-color: var(--rib);
 	background: color-mix(in oklab, var(--rib) 16%, var(--raised));
@@ -460,6 +463,9 @@ kbd {
 }
 .prose > :first-child {
 	margin-top: 0;
+}
+.prose > :last-child {
+	margin-bottom: 0;
 }
 .prose p,
 .prose ul,
@@ -955,7 +961,7 @@ kbd {
 }
 .opt {
 	display: flex;
-	align-items: flex-start;
+	align-items: center;
 	gap: 0.8rem;
 	width: 100%;
 	padding: 0.75rem 0.9rem;
@@ -972,6 +978,10 @@ kbd {
 }
 .opt:hover:not(:disabled) {
 	border-color: var(--accent);
+}
+.opt .prose {
+	min-width: 0;
+	line-height: 1.45;
 }
 .opt .k {
 	display: grid;
