@@ -6,3 +6,4 @@ out/
 build/
 static/vm/
 /vm/
+/bin/
