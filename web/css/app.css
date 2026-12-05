@@ -1573,7 +1573,7 @@ span.chip {
 	color: var(--faint);
 	font-size: 0.9rem;
 }
-.course-top .go {
+.course-top > .go {
 	display: grid;
 	justify-items: end;
 	gap: 0.6rem;
@@ -1757,7 +1757,7 @@ footer.foot {
 	.course-top {
 		grid-template-columns: minmax(0, 1fr);
 	}
-	.course-top .go {
+	.course-top > .go {
 		justify-items: start;
 	}
 }
