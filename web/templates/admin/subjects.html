@@ -1,0 +1,26 @@
+{{define "crumbs"}}<nav class="crumbs" aria-label="Breadcrumb"><a href="/admin">Admin</a></nav>{{end}}
+{{define "main"}}{{$d := .Data}}
+<div class="ahead"><div><h1>Subjects <span class="count">{{len $d.Subjects}}</span></h1><p class="sub">Each subject has its own learning path, AI pack and autopilot settings. Drag the dots to change the order learners see.</p></div>
+  <div class="row-actions"><a class="btn small go" href="/admin/subjects/new">{{icon "spark" 14}} New subject</a></div></div>
+{{template "flash" $d.Flash}}
+<section class="panel">
+{{if $d.Subjects}}
+<div class="twrap"><table class="atable subj">
+  <thead><tr><th></th><th>Subject</th><th>Status</th><th>Practice</th><th>Pack</th><th>Autopilot</th><th class="r">Courses</th><th class="r">Published</th><th class="r">Ideas</th><th class="r">Cast</th><th class="r">Position</th><th></th></tr></thead>
+  <tbody data-subject-rows>{{range $d.Subjects}}<tr data-id="{{.ID}}">
+    <td class="nowrap"><button type="button" class="bc-grip" aria-label="Move {{.Title.Pick "en"}} (arrow keys)" title="Drag to reorder">⋮⋮</button> <span class="sglyph mono" style="--sa: {{.Colour}}" aria-hidden="true">{{.Glyph}}</span></td>
+    <td><a class="sname" href="/admin/subjects/{{.ID}}"><b>{{.Title.Pick "en"}}</b></a>{{if ne (index .Title "ka") (.Title.Pick "en")}} <span class="dim">{{index .Title "ka"}}</span>{{end}}<div class="dim small mono">{{.ID}}</div></td>
+    <td><span class="st st-s-{{.Status}}">{{.Status}}</span></td>
+    <td class="mono">{{.Practice}}</td>
+    <td class="mono">{{.Pack}}</td>
+    <td>{{if .Settings.Autopilot}}<span class="st st-published">on</span>{{else}}<span class="st">off</span>{{end}}</td>
+    <td class="mono r"><a href="/admin?subject={{.ID}}">{{.Stats.Courses}}</a></td><td class="mono r">{{.Stats.Published}}</td><td class="mono r">{{.Stats.Ideas}}</td>
+    <td class="mono r"><a href="/admin/subjects/{{.ID}}/cast">{{if eq .Pack "linux"}}crew{{else if .Cast}}{{.Cast}}{{else}}none{{end}}</a></td>
+    <td class="mono r" data-pos>{{.Pos}}</td>
+    <td class="r"><a class="btn small" href="/admin/subjects/{{.ID}}">Edit</a></td>
+  </tr>{{end}}</tbody>
+</table></div>
+{{else}}<div class="aempty"><b>No subjects yet.</b></div>{{end}}
+</section>
+<div class="btoast" data-toast hidden role="status"><span data-toast-text></span><button type="button" class="btn small" data-undo>Undo</button></div>
+{{end}}

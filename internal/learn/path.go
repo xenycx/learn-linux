@@ -72,22 +72,60 @@ func Depths[T PathCourse](courses []T) map[int]int {
 	return memo
 }
 
-// OrderPath sorts by depth, then level, then position, then id.
+// OrderPath puts courses in path order: prerequisites first, then the admin's
+// order (position, 0 = not placed), then level, then id.
 func OrderPath[T PathCourse](courses []T) []T {
-	d := Depths(courses)
-	out := slices.Clone(courses)
-	slices.SortStableFunc(out, func(a, b T) int {
-		if x := d[a.CourseID()] - d[b.CourseID()]; x != 0 {
-			return x
+	// Prerequisites always come first. Among the courses that are ready
+	// (all their prerequisites placed), the admin's order (position) wins,
+	// then level, then age. Position 0 means "not placed by hand": it sorts
+	// after the placed ones, so a new course never jumps the queue.
+	less := func(a, b T) bool {
+		pa, pb := a.Position(), b.Position()
+		if (pa == 0) != (pb == 0) {
+			return pb == 0
+		}
+		if pa != pb {
+			return pa < pb
 		}
 		if x := rank(a.Level()) - rank(b.Level()); x != 0 {
-			return x
+			return x < 0
 		}
-		if x := a.Position() - b.Position(); x != 0 {
-			return x
+		return a.CourseID() < b.CourseID()
+	}
+	byID := map[int]bool{}
+	for _, c := range courses {
+		byID[c.CourseID()] = true
+	}
+	placed := map[int]bool{}
+	ready := func(c T) bool {
+		for _, p := range c.Prereqs() {
+			if p != c.CourseID() && byID[p] && !placed[p] {
+				return false
+			}
 		}
-		return a.CourseID() - b.CourseID()
-	})
+		return true
+	}
+	left := slices.Clone(courses)
+	out := make([]T, 0, len(courses))
+	for len(left) > 0 {
+		best := -1
+		for i, c := range left {
+			if ready(c) && (best < 0 || less(c, left[best])) {
+				best = i
+			}
+		}
+		if best < 0 { // a prerequisite loop: take the smallest and go on
+			best = 0
+			for i, c := range left {
+				if less(c, left[best]) {
+					best = i
+				}
+			}
+		}
+		placed[left[best].CourseID()] = true
+		out = append(out, left[best])
+		left = slices.Delete(left, best, best+1)
+	}
 	return out
 }
 

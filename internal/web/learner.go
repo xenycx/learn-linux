@@ -42,6 +42,7 @@ type rosterFamily struct {
 	Name    string
 	Color   string
 	Members []crew.Member
+	Label   string // a subject cast family's title ("" for Linux: fam.<Name>)
 }
 
 type meData struct {
@@ -125,16 +126,17 @@ func (s *Server) review(w http.ResponseWriter, r *http.Request, lang string) {
 	prefix := "review-" + strconv.Itoa(rv.ID)
 	attempts, _ := s.Learn.AttemptsFor(ctx, u.ID, prefix+":")
 	base := "/" + lang + "/review/" + strconv.Itoa(rv.ID)
-	d := dayData{WB: wb, Translated: true, Step: step, Base: base, Review: rv.ID, Unlock: learn.Open, CourseTitle: i18n.T(lang, "reviewWorkbook")}
+	d := dayData{WB: wb, Translated: true, Step: step, Base: base, Review: rv.ID, Unlock: learn.Open, CourseTitle: i18n.T(lang, "reviewWorkbook"), Subject: rv.SubjectID}
 	cex, cexample, answers := s.fillLesson(&d, wb, prefix, attempts)
 	d.Client = map[string]any{
 		"lang": lang, "dayId": 0, "courseId": 0, "signedIn": true, "base": base, "step": step, "review": true,
 		"release": "all", "prevDayIds": []int{}, "completed": true, "concept": false, "prefix": prefix,
 		"exercises": cex, "examples": cexample, "answers": answers,
-		"user": map[string]any{"username": u.LabName(), "displayName": u.Name, "greeting": []string{i18n.T("en", "labHello", u.Name, u.LabName()), i18n.T("en", "labHelloSub")}},
-		"crew": crewClient(d.Crew, lang),
-		"met":  s.metNames(ctx, u.ID),
-		"t":    clientStrings(lang),
+		"user":    map[string]any{"username": u.LabName(), "displayName": u.Name, "greeting": []string{i18n.T("en", "labHello", u.Name, u.LabName()), i18n.T("en", "labHelloSub")}},
+		"crew":    crewClient(d.Crew, lang),
+		"subject": d.Subject,
+		"met":     s.metNames(ctx, u.ID),
+		"t":       clientStrings(lang),
 	}
 	s.render(w, r, 200, "day", Page{Lang: lang, Title: wb.Title + " · " + d.CourseTitle, Path: "/review/" + strconv.Itoa(rv.ID) + stepSuffix(step), Class: "day", Data: d})
 }

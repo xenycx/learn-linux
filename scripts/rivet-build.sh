@@ -18,7 +18,7 @@ else
 	echo "$lock" > node_modules/.lockhash
 fi
 
-src=$(find src static scripts drizzle package.json package-lock.json svelte.config.js vite.config.ts tsconfig.json vm.lock.json \
+src=$(find src static scripts package.json package-lock.json svelte.config.js vite.config.ts tsconfig.json vm.lock.json \
 	-type f ! -path 'static/vm/*' 2>/dev/null | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -c1-16)
 if [ -f build/.srchash ] && [ "$(cat build/.srchash)" = "$src" ] && [ -f build/index.js ]; then
 	echo "build: sources unchanged, skipping vite build"

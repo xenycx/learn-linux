@@ -51,6 +51,10 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
+		// Subject casts (the Linux crew is built in).
+		if err := h.Learn.LoadCasts(ctx); err != nil {
+			log.Printf("casts: %v", err)
+		}
 		// The AI pipeline, the job worker and the autopilot. The lab helper
 		// (node lab/server.mjs) starts on first use.
 		labc := lab.New(cfg)

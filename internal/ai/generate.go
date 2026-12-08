@@ -29,9 +29,11 @@ func isSchema(err error) bool {
 	return errors.As(err, &s)
 }
 
-func (d Deps) upsertConcepts(ctx context.Context, list []Concept) error {
+// upsertConcepts adds new concepts to the catalog. A new concept belongs to
+// subjectID; an existing one keeps its subject.
+func (d Deps) upsertConcepts(ctx context.Context, list []Concept, subjectID string) error {
 	for _, c := range list {
-		if _, err := d.DB.Exec(ctx, `insert into concepts (id, name, description) values ($1, $2, $3) on conflict do nothing`, c.ID, c.Name, c.Description); err != nil {
+		if _, err := d.DB.Exec(ctx, `insert into concepts (id, name, description, subject_id) values ($1, $2, $3, $4) on conflict do nothing`, c.ID, c.Name, c.Description, subjectID); err != nil {
 			return err
 		}
 	}
@@ -66,7 +68,9 @@ func (d Deps) PlanCourse(ctx context.Context, r Run, courseID int) (map[string]a
 	if err != nil {
 		return nil, err
 	}
-	rows, err := d.DB.Query(ctx, `select id from concepts limit 800`)
+	// The catalog: this subject's concepts plus what the prerequisites teach.
+	subjectID, pack := d.subjectOfCourse(ctx, courseID)
+	rows, err := d.DB.Query(ctx, `select id from concepts where subject_id = $1 or id = any($2) limit 800`, subjectID, known)
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +81,7 @@ func (d Deps) PlanCourse(ctx context.Context, r Run, courseID int) (map[string]a
 	title := pick(c.Title, "", "en", "ka")
 	r.Log("Planning %q (%d days, %d known concepts)…", title, c.Brief.Days, len(known))
 	msgs := []Msg{
-		{"system", PlannerSystem()},
+		{"system", pack.PlannerSystem()},
 		{"user", PlannerUser(PlannerInput{Title: title, Goal: c.Brief.Goal, Level: c.Brief.Level, Days: c.Brief.Days, Notes: c.Brief.Notes, Known: known, Catalog: catalog})},
 	}
 	var plan *CoursePlan
@@ -250,6 +254,7 @@ func (d Deps) WriteDay(ctx context.Context, r Run, dayID int) (map[string]any, e
 		r.Progress("write", 0, 1, fmt.Sprintf("Writing day %d", day.Day))
 	}
 	lang := c.PrimaryLang
+	subjectID, pack := d.subjectOfCourse(ctx, c.ID)
 	known, recent, err := d.memoryFor(ctx, c.ID, day.Day, c.PrereqIDs)
 	if err != nil {
 		return nil, err
@@ -264,7 +269,7 @@ func (d Deps) WriteDay(ctx context.Context, r Run, dayID int) (map[string]any, e
 		note = *day.Note
 	}
 	msgs := []Msg{
-		{"system", WriterSystem(lang)},
+		{"system", pack.WriterSystem(lang)},
 		{"user", WriterUser(WriterInput{
 			CourseTitle: pick(c.Title, "", "en", "ka"), CourseSummary: pick(c.Summary, "", "en"),
 			Days: plans, Day: day.Plan, Known: known, Recent: recent, Note: note,
@@ -307,7 +312,7 @@ func (d Deps) WriteDay(ctx context.Context, r Run, dayID int) (map[string]any, e
 			return nil, err
 		}
 		r.Progress("write", 0, 1, fmt.Sprintf("Repairing day %d", day.Day))
-		msgs = append(msgs, Msg{"assistant", string(raw)}, Msg{"user", RepairUser(result.Failures)})
+		msgs = append(msgs, Msg{"assistant", string(raw)}, Msg{"user", pack.RepairUser(result.Failures)})
 		if raw, err = d.AI.ChatJSON(ctx, msgs, Opts{Label: fmt.Sprintf("repair d%d", day.Day), JobID: r.JobID}); err != nil {
 			return nil, err
 		}
@@ -338,7 +343,7 @@ func (d Deps) WriteDay(ctx context.Context, r Run, dayID int) (map[string]any, e
 			ups = append(ups, Concept{ID: id, Name: strings.Join(parts[1:], " ")})
 		}
 	}
-	if err := d.upsertConcepts(ctx, ups); err != nil {
+	if err := d.upsertConcepts(ctx, ups, subjectID); err != nil {
 		return nil, err
 	}
 	if _, err := d.DB.Exec(ctx, `delete from day_concepts where day_id = $1`, dayID); err != nil {
@@ -442,13 +447,14 @@ func (d Deps) TranslateDay(ctx context.Context, r Run, dayID int) error {
 	}
 	r.Progress("translate", 0, 1, fmt.Sprintf("Translating day %d", day.Day))
 	r.Log("  translating Day %d to %s…", day.Day, LangName(to))
-	gl, err := d.glossary(ctx)
+	subjectID, pack := d.subjectOfCourse(ctx, c.ID)
+	gl, err := d.glossary(ctx, subjectID)
 	if err != nil {
 		return err
 	}
 	prose := src.Prose()
 	var out map[string]any
-	if err := d.AI.chatInto(ctx, []Msg{{"system", TranslateSystem(from, to, gl)}, {"user", js(prose)}},
+	if err := d.AI.chatInto(ctx, []Msg{{"system", pack.TranslateSystem(from, to, gl)}, {"user", js(prose)}},
 		Opts{Label: fmt.Sprintf("translate d%d", day.Day), JobID: r.JobID}, &out); err != nil {
 		return err
 	}
@@ -479,7 +485,7 @@ func (d Deps) TranslateDay(ctx context.Context, r Run, dayID int) error {
 	if c.Title[to] == "" || c.Summary[to] == "" {
 		var t map[string]any
 		in := map[string]string{"title": pick(c.Title, "", from), "summary": pick(c.Summary, "", from)}
-		if err := d.AI.chatInto(ctx, []Msg{{"system", TranslateSystem(from, to, gl)}, {"user", js(in)}},
+		if err := d.AI.chatInto(ctx, []Msg{{"system", pack.TranslateSystem(from, to, gl)}, {"user", js(in)}},
 			Opts{Label: "translate course", JobID: r.JobID, MaxTokens: 4000}, &t); err != nil {
 			return err
 		}
@@ -568,10 +574,19 @@ func jsString(v any) string {
 	return fmt.Sprint(v)
 }
 
-// SuggestCourses asks the AI for new course ideas that continue the path.
-func (d Deps) SuggestCourses(ctx context.Context, r Run) (map[string]any, error) {
+// SuggestCourses asks the AI for new course ideas that continue the path of
+// one subject ("" means linux). Ideas get that subject.
+func (d Deps) SuggestCourses(ctx context.Context, r Run, subjectID string) (map[string]any, error) {
+	if subjectID == "" {
+		subjectID = learn.DefaultSubject
+	}
 	r.Progress("suggest", 0, 1, "Asking the AI for course ideas")
-	rows, err := d.DB.Query(ctx, `select id, title::text, brief::text, prereq_course_ids::text, position from courses`)
+	pack := LinuxPack
+	if sub := d.subjectByID(ctx, subjectID); sub != nil {
+		pack = PackFor(sub)
+	}
+	// All courses: titles of other subjects still count as taken and as prereq names.
+	rows, err := d.DB.Query(ctx, `select id, title::text, brief::text, prereq_course_ids::text, position, subject_id from courses`)
 	if err != nil {
 		return nil, err
 	}
@@ -581,11 +596,12 @@ func (d Deps) SuggestCourses(ctx context.Context, r Run) (map[string]any, error)
 		brief   brief
 		prereqs []int
 		pos     int
+		subject string
 	}
 	existing, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (ex, error) {
 		var e ex
 		var t, b, p string
-		err := row.Scan(&e.id, &t, &b, &p, &e.pos)
+		err := row.Scan(&e.id, &t, &b, &p, &e.pos, &e.subject)
 		_ = json.Unmarshal([]byte(t), &e.title)
 		_ = json.Unmarshal([]byte(b), &e.brief)
 		_ = json.Unmarshal([]byte(p), &e.prereqs)
@@ -596,7 +612,8 @@ func (d Deps) SuggestCourses(ctx context.Context, r Run) (map[string]any, error)
 	}
 	// What each course teaches (introduced concepts), so the AI builds on it.
 	rows, err = d.DB.Query(ctx, `select cd.course_id, dc.concept_id from day_concepts dc
-		join course_days cd on cd.id = dc.day_id where dc.kind = 'introduced'`)
+		join course_days cd on cd.id = dc.day_id join courses c on c.id = cd.course_id
+		where dc.kind = 'introduced' and c.subject_id = $1`, subjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -613,10 +630,12 @@ func (d Deps) SuggestCourses(ctx context.Context, r Run) (map[string]any, error)
 		return nil, err
 	}
 	byID := map[int]ex{}
-	pcs := make([]pathCourse, len(existing))
-	for i, e := range existing {
+	var pcs []pathCourse
+	for _, e := range existing {
 		byID[e.id] = e
-		pcs[i] = pathCourse{e.id, e.prereqs, e.brief.Level, e.pos}
+		if e.subject == subjectID {
+			pcs = append(pcs, pathCourse{e.id, e.prereqs, e.brief.Level, e.pos})
+		}
 	}
 	titleOf := func(id int) string {
 		e, ok := byID[id]
@@ -659,7 +678,7 @@ func (d Deps) SuggestCourses(ctx context.Context, r Run) (map[string]any, error)
 		pathText = strings.Join(lines, "\n")
 	}
 	// Used ideas too (created or dismissed), so the AI does not offer them again.
-	rows, err = d.DB.Query(ctx, `select title from course_ideas where not rejected order by id desc limit 300`)
+	rows, err = d.DB.Query(ctx, `select title from course_ideas where not rejected and subject_id = $1 order by id desc limit 300`, subjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -668,7 +687,7 @@ func (d Deps) SuggestCourses(ctx context.Context, r Run) (map[string]any, error)
 		return nil, err
 	}
 	// Rejected ideas, with the admin's reason: never offer anything like them.
-	rows, err = d.DB.Query(ctx, `select title, coalesce(reject_reason, '') from course_ideas where rejected order by id desc limit 100`)
+	rows, err = d.DB.Query(ctx, `select title, coalesce(reject_reason, '') from course_ideas where rejected and subject_id = $1 order by id desc limit 100`, subjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -690,10 +709,14 @@ func (d Deps) SuggestCourses(ctx context.Context, r Run) (map[string]any, error)
 	if ideaText == "" {
 		ideaText = "none"
 	}
+	others, err := d.otherSubjects(ctx, subjectID)
+	if err != nil {
+		return nil, err
+	}
 	var res struct {
 		Ideas []map[string]any `json:"ideas"`
 	}
-	if err := d.AI.chatInto(ctx, []Msg{{"system", SuggestSystem()}, {"user", SuggestUser(pathText, ideaText, strings.Join(rejected, "; "))}},
+	if err := d.AI.chatInto(ctx, []Msg{{"system", pack.SuggestSystem()}, {"user", SuggestUserOthers(pathText, ideaText, strings.Join(rejected, "; "), others)}},
 		Opts{Label: "suggest courses", JobID: r.JobID, MaxTokens: 8000}, &res); err != nil {
 		return nil, err
 	}
@@ -752,8 +775,8 @@ func (d Deps) SuggestCourses(ctx context.Context, r Run) (map[string]any, error)
 				prereqs = prereqs[:5]
 			}
 		}
-		if _, err := d.DB.Exec(ctx, `insert into course_ideas (title, goal, level, days, rationale, prereqs) values ($1, $2, $3, $4, $5, $6::jsonb)`,
-			jsString(i["title"]), jsString(i["goal"]), level, int(days), rationale, js(prereqs)); err != nil {
+		if _, err := d.DB.Exec(ctx, `insert into course_ideas (title, goal, level, days, rationale, prereqs, subject_id) values ($1, $2, $3, $4, $5, $6::jsonb, $7)`,
+			jsString(i["title"]), jsString(i["goal"]), level, int(days), rationale, js(prereqs), subjectID); err != nil {
 			return nil, err
 		}
 	}
@@ -766,10 +789,20 @@ func (d Deps) SuggestCourses(ctx context.Context, r Run) (map[string]any, error)
 	return map[string]any{"count": len(list)}, nil
 }
 
+// otherSubjects are the English titles of the site's other subjects (archived ones left out).
+func (d Deps) otherSubjects(ctx context.Context, subjectID string) ([]string, error) {
+	rows, err := d.DB.Query(ctx, `select coalesce(nullif(title->>'en', ''), nullif(title->>'ka', ''), id) from subjects
+		where id <> $1 and status <> 'archived' order by position, id`, subjectID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
 // WriteReview writes a personal review workbook for a learner's weak concepts.
 func (d Deps) WriteReview(ctx context.Context, r Run, reviewID int) error {
-	var userID, lang, conceptsText string
-	err := d.DB.QueryRow(ctx, `select user_id, lang, concepts::text from review_workbooks where id = $1`, reviewID).Scan(&userID, &lang, &conceptsText)
+	var userID, lang, conceptsText, subjectID string
+	err := d.DB.QueryRow(ctx, `select user_id, lang, concepts::text, subject_id from review_workbooks where id = $1`, reviewID).Scan(&userID, &lang, &conceptsText, &subjectID)
 	if err != nil {
 		return errors.New("review not found")
 	}
@@ -799,7 +832,11 @@ func (d Deps) WriteReview(ctx context.Context, r Run, reviewID int) error {
 	if err != nil {
 		return err
 	}
-	msgs := []Msg{{"system", ReviewSystem(lang)}, {"user", ReviewUser(weak, known)}}
+	pack := LinuxPack
+	if sub := d.subjectByID(ctx, subjectID); sub != nil {
+		pack = PackFor(sub)
+	}
+	msgs := []Msg{{"system", pack.ReviewSystem(lang)}, {"user", ReviewUser(weak, known)}}
 	weakIDs := make([]string, len(weak))
 	for i, w := range weak {
 		weakIDs[i] = w.ID
@@ -834,7 +871,7 @@ func (d Deps) WriteReview(ctx context.Context, r Run, reviewID int) error {
 			_, _ = d.DB.Exec(ctx, `update review_workbooks set status = 'failed' where id = $1`, reviewID)
 			return errors.New("review workbook did not verify")
 		}
-		msgs = append(msgs, Msg{"assistant", string(raw)}, Msg{"user", RepairUser(res.Failures)})
+		msgs = append(msgs, Msg{"assistant", string(raw)}, Msg{"user", pack.RepairUser(res.Failures)})
 		if raw, err = d.AI.ChatJSON(ctx, msgs, Opts{Label: "review repair", JobID: r.JobID}); err != nil {
 			return err
 		}
@@ -952,6 +989,7 @@ func (d Deps) WritePlacementBank(ctx context.Context, r Run, courseID int) (map[
 	r.Progress("placement", 0, 1, "Writing placement test")
 
 	lang := c.PrimaryLang
+	subjectID, pack := d.subjectOfCourse(ctx, courseID)
 	title := pick(c.Title, "", lang, "en", "ka")
 	known, err := d.prereqConcepts(ctx, c.PrereqIDs)
 	if err != nil {
@@ -988,7 +1026,7 @@ func (d Deps) WritePlacementBank(ctx context.Context, r Run, courseID int) (map[
 	}
 	r.Log("Placement test for %q (%d days, in %s)", title, len(days), LangName(lang))
 	msgs := []Msg{
-		{"system", PlacementSystem(lang)},
+		{"system", pack.PlacementSystem(lang)},
 		{"user", PlacementUser(PlacementInput{Title: title, Summary: pick(c.Summary, "", lang, "en"), Known: known, Days: dayText})},
 	}
 	raw, err := d.AI.ChatJSON(ctx, msgs, Opts{Label: "placement", JobID: r.JobID})
@@ -1028,7 +1066,7 @@ func (d Deps) WritePlacementBank(ctx context.Context, r Run, courseID int) (map[
 			break
 		}
 		r.Log("  %d task(s) failing, asking the AI to repair", len(res.Failures))
-		msgs = append(msgs, Msg{"assistant", string(raw)}, Msg{"user", PlacementRepairUser(res.Failures)})
+		msgs = append(msgs, Msg{"assistant", string(raw)}, Msg{"user", pack.PlacementRepairUser(res.Failures)})
 		if raw, err = d.AI.ChatJSON(ctx, msgs, Opts{Label: "placement repair", JobID: r.JobID}); err != nil {
 			return nil, err
 		}
@@ -1069,13 +1107,13 @@ func (d Deps) WritePlacementBank(ctx context.Context, r Run, courseID int) (map[
 	if c.Settings.Translate {
 		to := OtherLang(lang)
 		r.Log("  translating to %s…", LangName(to))
-		gl, err := d.glossary(ctx)
+		gl, err := d.glossary(ctx, subjectID)
 		if err != nil {
 			return nil, err
 		}
 		prose := BankProse(bank)
 		var out map[string]any
-		if err := d.AI.chatInto(ctx, []Msg{{"system", TranslateSystem(lang, to, gl)}, {"user", js(prose)}},
+		if err := d.AI.chatInto(ctx, []Msg{{"system", pack.TranslateSystem(lang, to, gl)}, {"user", js(prose)}},
 			Opts{Label: "translate placement", JobID: r.JobID}, &out); err != nil {
 			return nil, err
 		}

@@ -2,6 +2,7 @@
 // buttons that show their own pending state after a click.
 
 import { wireConfirms, wireFolds, wireSidebars } from './ui';
+import './board';
 
 wireConfirms();
 wireSidebars();
@@ -23,7 +24,8 @@ const names: Record<string, string> = {
 	suggest_courses: 'Asking the AI for ideas',
 	write_review: 'Writing a review workbook',
 	placement_bank: 'Writing a placement test',
-	recheck_days: 'Re-checking days in the lab'
+	recheck_days: 'Re-checking days in the lab',
+	draft_cast: 'Drafting a subject cast'
 };
 
 const bar = (a: number, b: number, w = 20) => {
@@ -148,5 +150,29 @@ document.addEventListener('click', (e) => {
 const auto = document.querySelector<HTMLDialogElement>('dialog[data-autoopen]');
 if (auto) {
 	auto.showModal();
-	history.replaceState(null, '', location.pathname);
+	const u = new URL(location.href);
+	u.searchParams.delete('idea');
+	u.searchParams.delete('new');
+	history.replaceState(null, '', u.pathname + u.search);
+}
+
+// New course form: prereqs from another subject than the chosen one get a tag.
+for (const sel of document.querySelectorAll<HTMLSelectElement>('select[data-subj-select]')) {
+	const sync = () =>
+		sel.form?.querySelectorAll<HTMLElement>('.stag[data-subj]').forEach((t) => (t.hidden = t.dataset.subj === sel.value));
+	sel.addEventListener('change', sync);
+}
+
+// Subject form: the glyph preview follows the glyph and accent fields.
+const preview = document.querySelector<HTMLElement>('[data-glyph-preview]');
+if (preview) {
+	const form = preview.closest('form')!;
+	const glyph = form.querySelector<HTMLInputElement>('input[name=glyph]')!;
+	const sync = () => {
+		preview.textContent = glyph.value || '?';
+		const c = form.querySelector<HTMLInputElement>('input[name=accent]:checked');
+		if (c) preview.style.setProperty('--sa', c.value);
+	};
+	form.addEventListener('input', sync);
+	form.addEventListener('change', sync);
 }

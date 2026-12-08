@@ -20,6 +20,7 @@ import (
 	"github.com/xenycx/learn-linux/internal/crew"
 	"github.com/xenycx/learn-linux/internal/i18n"
 	"github.com/xenycx/learn-linux/internal/learn"
+	"github.com/xenycx/learn-linux/internal/social"
 )
 
 // Page is what every template gets.
@@ -36,6 +37,9 @@ type Page struct {
 	Bar     *barInfo  // streak chip and bell, signed in only
 	Meta    *ogMeta   // share preview tags
 	ANav    *adminNav // admin sidebar counts, admin pages only
+
+	Backdrop string // a profile page background name
+	Rib      string // the profile's accent colour, for the background
 }
 
 // adminNav is what the admin sidebar counts.
@@ -79,9 +83,14 @@ func funcs() template.FuncMap {
 		"crew":  crew.Get,
 		"md":    markdown,
 		"mdopt": markdownStatic,
-		"pick":  func(t learn.I18n, lang string) string { return t.Pick(lang) },
-		"json":  func(v any) (template.JS, error) { b, err := json.Marshal(v); return template.JS(b), err },
-		"add":   func(a, b int) int { return a + b },
+		// mdin and mdoptin take a subject: chips come from its cast.
+		"mdin":     markdownIn,
+		"mdoptin":  markdownStaticIn,
+		"cname":    crew.NameOf,
+		"crewWord": crewWord,
+		"pick":     func(t learn.I18n, lang string) string { return t.Pick(lang) },
+		"json":     func(v any) (template.JS, error) { b, err := json.Marshal(v); return template.JS(b), err },
+		"add":      func(a, b int) int { return a + b },
 		"seq": func(n int) []int {
 			s := make([]int, n)
 			for i := range s {
@@ -154,10 +163,33 @@ func funcs() template.FuncMap {
 		"hour":  func(h int) string { return fmt.Sprintf("%02d:00", h) },
 		"lvl":   func(l any) string { return fmt.Sprint(l) },
 		"mul":   func(a, b int) int { return a * b },
+		"rib":   ribOf,
+		"site":  social.SiteName,
+		"interest": func(lang, s string) string {
+			if social.IsPresetInterest(s) {
+				return i18n.T(lang, "int."+s)
+			}
+			return s
+		},
 		"mem": func(name, lang string, unmet bool) map[string]any {
 			return map[string]any{"Name": name, "Lang": lang, "Unmet": unmet}
 		},
 	}
+}
+
+// crewWord swaps a Linux crew string ("N new commands") for its plain
+// version when the subject has a cast of its own.
+func crewWord(subject, key string) string {
+	if subject == "" || subject == crew.Linux {
+		return key
+	}
+	switch key {
+	case "newCrew":
+		return "newCast"
+	case "crewNone":
+		return "crewNoneCast"
+	}
+	return key
 }
 
 // loadTemplates parses web/templates: base.html and partials/*.html are

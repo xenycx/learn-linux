@@ -49,6 +49,16 @@ func ShopCatalog() []Item {
 	for _, f := range crew.FamilyOrder {
 		out = append(out, Item{ID: "frame-" + f, Group: "frame", Price: PriceFrame, Color: crew.Families[f]})
 	}
+	for _, b := range Banners {
+		if b.Price > 0 {
+			out = append(out, Item{ID: "banner-" + b.Name, Group: "banner", Price: b.Price, Color: "#ffb547"})
+		}
+	}
+	for _, b := range Backdrops {
+		if b.Price > 0 {
+			out = append(out, Item{ID: "backdrop-" + b.Name, Group: "backdrop", Price: b.Price, Color: "#ffb547"})
+		}
+	}
 	return out
 }
 
@@ -213,14 +223,16 @@ func Owned(ctx context.Context, q db.Q, userID string) map[string]bool {
 	return out
 }
 
-// Equip wears an owned look, or takes a group off ("term-" or "frame-" with no name).
+// Equip wears an owned (or free) look, or takes a group off ("term-",
+// "frame-", "banner-" or "backdrop-" with no name).
 func Equip(ctx context.Context, q db.Q, userID, item string) error {
 	col, val := "", ""
 	switch {
-	case item == "term-":
-		col = "term"
-	case item == "frame-":
-		col = "frame"
+	case item == "term-", item == "frame-", item == "banner-", item == "backdrop-":
+		col = strings.TrimSuffix(item, "-")
+	case FreeLook(item):
+		col, _, _ = strings.Cut(item, "-")
+		val = item
 	default:
 		it, ok := ItemByID(item)
 		if !ok || it.Group == "streak" {
@@ -235,8 +247,8 @@ func Equip(ctx context.Context, q db.Q, userID, item string) error {
 		}
 		col, val = it.Group, item
 	}
-	if col == "term" {
-		val = strings.TrimPrefix(val, "term-")
+	if col != "frame" {
+		val = strings.TrimPrefix(val, col+"-")
 	}
 	_, err := q.Exec(ctx, `insert into wallets (user_id, `+col+`) values ($1, $2) on conflict (user_id) do update set `+col+` = $2, updated_at = now()`, userID, val)
 	return err

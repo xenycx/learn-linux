@@ -21,6 +21,7 @@ import (
 	"github.com/xenycx/learn-linux/internal/ai"
 	"github.com/xenycx/learn-linux/internal/config"
 	"github.com/xenycx/learn-linux/internal/jobs"
+	"github.com/xenycx/learn-linux/internal/learn"
 )
 
 const (
@@ -142,7 +143,7 @@ func (a *Autopilot) Spent24h(ctx context.Context) (float64, error) {
 }
 
 // logLine writes an activity line. A "wait" line equal to the newest line only bumps its count and time.
-func (a *Autopilot) logLine(ctx context.Context, kind, message string, courseID int) error {
+func (a *Autopilot) logLine(ctx context.Context, kind, message string, courseID int, subjectID string) error {
 	if kind == "wait" {
 		var id, count int
 		var k, m string
@@ -156,7 +157,11 @@ func (a *Autopilot) logLine(ctx context.Context, kind, message string, courseID 
 	if courseID != 0 {
 		cid = courseID
 	}
-	_, err := a.DB.Exec(ctx, `insert into autopilot_log (kind, message, course_id) values ($1, $2, $3)`, kind, message, cid)
+	var sid any
+	if subjectID != "" {
+		sid = subjectID
+	}
+	_, err := a.DB.Exec(ctx, `insert into autopilot_log (kind, message, course_id, subject_id) values ($1, $2, $3, $4)`, kind, message, cid, sid)
 	return err
 }
 
@@ -167,14 +172,16 @@ func (a *Autopilot) Snapshot(ctx context.Context, force bool) (Snapshot, error) 
 	if s.Settings, err = a.effective(ctx); err != nil {
 		return s, err
 	}
-	rows, err := a.DB.Query(ctx, `select id, title::text, status, published from courses order by created_at, id`)
+	rows, err := a.DB.Query(ctx, `select id, title::text, status, published, subject_id from courses order by created_at, id`)
 	if err != nil {
 		return s, err
 	}
+	courseSubject := map[int]string{}
 	courses, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (CourseSnap, error) {
 		var c CourseSnap
-		var title string
-		err := r.Scan(&c.ID, &title, &c.Status, &c.Published)
+		var title, sid string
+		err := r.Scan(&c.ID, &title, &c.Status, &c.Published, &sid)
+		courseSubject[c.ID] = sid
 		var t map[string]string
 		_ = json.Unmarshal([]byte(title), &t)
 		for _, l := range []string{"en", "ka"} {
@@ -259,15 +266,18 @@ func (a *Autopilot) Snapshot(ctx context.Context, force bool) (Snapshot, error) 
 		Scan(&s.BusyJobs, &s.Suggests24h, &s.RecheckFails24h); err != nil {
 		return s, err
 	}
-	rows, err = a.DB.Query(ctx, `select id, title, goal, level, days, prereqs::text from course_ideas where not used order by id`)
+	rows, err = a.DB.Query(ctx, `select id, title, goal, level, days, prereqs::text, subject_id from course_ideas where not used order by id`)
 	if err != nil {
 		return s, err
 	}
+	ideaSubject := map[int]string{}
 	s.Ideas, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (IdeaSnap, error) {
 		var i IdeaSnap
 		var days int
 		var pre *string
-		err := r.Scan(&i.ID, &i.Title, &i.Goal, &i.Level, &days, &pre)
+		var sid string
+		err := r.Scan(&i.ID, &i.Title, &i.Goal, &i.Level, &days, &pre, &sid)
+		ideaSubject[i.ID] = sid
 		i.Days = float64(days)
 		i.Prereqs = []string{}
 		if pre != nil {
@@ -278,8 +288,107 @@ func (a *Autopilot) Snapshot(ctx context.Context, force bool) (Snapshot, error) 
 	if err != nil {
 		return s, err
 	}
-	s.Spent24h, err = a.Spent24h(ctx)
+	if s.Spent24h, err = a.Spent24h(ctx); err != nil {
+		return s, err
+	}
+	s.Subjects, err = a.subjects(ctx, s.Courses, courseSubject, s.Ideas, ideaSubject)
 	return s, err
+}
+
+// subjects groups the courses and ideas by subject and reads each subject's
+// settings, 24 h spend and suggestion runs. Jobs without a subject are linux.
+func (a *Autopilot) subjects(ctx context.Context, courses []CourseSnap, courseSubject map[int]string, ideas []IdeaSnap, ideaSubject map[int]string) ([]SubjectSnap, error) {
+	rows, err := a.DB.Query(ctx, `select id, pack, status, position, settings::text from subjects order by position, id`)
+	if err != nil {
+		return nil, err
+	}
+	subs, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (SubjectSnap, error) {
+		var x SubjectSnap
+		var raw string
+		err := r.Scan(&x.ID, &x.Pack, &x.Status, &x.Position, &raw)
+		_ = json.Unmarshal([]byte(raw), &x.Settings)
+		return x, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	index := map[string]int{}
+	for i, x := range subs {
+		index[x.ID] = i
+	}
+	for _, c := range courses {
+		if i, ok := index[courseSubject[c.ID]]; ok {
+			subs[i].Courses = append(subs[i].Courses, c)
+		}
+	}
+	for _, x := range ideas {
+		if i, ok := index[ideaSubject[x.ID]]; ok {
+			subs[i].Ideas = append(subs[i].Ideas, x)
+		}
+	}
+	rows, err = a.DB.Query(ctx, `select coalesce(j.payload->>'subjectId', co.subject_id, 'linux'), coalesce(sum(a.cost_usd), 0)::float
+		from ai_calls a
+		left join jobs j on j.id = a.job_id
+		left join courses co on co.id = case when j.payload->>'courseId' ~ '^[0-9]+$' then (j.payload->>'courseId')::int end
+		where a.created_at > now() - interval '24 hours'
+		group by 1`)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var id string
+		var v float64
+		if err := rows.Scan(&id, &v); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if i, ok := index[id]; ok {
+			subs[i].Spent24h = v
+		}
+	}
+	rows.Close()
+	rows, err = a.DB.Query(ctx, `select coalesce(payload->>'subjectId', 'linux'), count(*)::int from jobs
+		where type = 'suggest_courses' and created_at > now() - interval '24 hours' group by 1`)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var id string
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if i, ok := index[id]; ok {
+			subs[i].Suggests24h = n
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// Casts: members per subject, and failed drafts in 24 h.
+	rows, err = a.DB.Query(ctx, `select subject_id, count(*)::int, 0 from cast_members group by 1
+		union all
+		select coalesce(payload->>'subjectId', ''), 0, count(*)::int from jobs
+		where type = 'draft_cast' and status = 'failed' and created_at > now() - interval '24 hours' group by 1`)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var id string
+		var members, fails int
+		if err := rows.Scan(&id, &members, &fails); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if i, ok := index[id]; ok {
+			subs[i].CastMembers += members
+			subs[i].CastFails24h += fails
+		}
+	}
+	rows.Close()
+	return subs, rows.Err()
 }
 
 // retryNote is the regeneration note for a day that failed the lab check, from its verifier report.
@@ -307,19 +416,19 @@ func retryNote(verification []byte) string {
 func (a *Autopilot) run(ctx context.Context, x Action, st Settings) (string, error) {
 	switch x.Kind {
 	case KindWait:
-		return x.Reason, a.logLine(ctx, "wait", x.Reason, 0)
+		return x.Reason, a.logLine(ctx, "wait", x.Reason, 0, x.SubjectID)
 	case KindPublish:
 		if _, err := a.DB.Exec(ctx, `update courses set published = true where id = $1`, x.CourseID); err != nil {
 			return "", err
 		}
 		m := fmt.Sprintf("Published %q (it has a ready day)", x.Title)
-		return m, a.logLine(ctx, "publish", m, x.CourseID)
+		return m, a.logLine(ctx, "publish", m, x.CourseID, x.SubjectID)
 	case KindPlan:
-		if _, err := a.Q.Enqueue(ctx, jobs.PlanCourse, map[string]any{"courseId": x.CourseID, "autopilot": true}, by); err != nil {
+		if _, err := a.Q.Enqueue(ctx, jobs.PlanCourse, withSubject(map[string]any{"courseId": x.CourseID, "autopilot": true}, x.SubjectID), by); err != nil {
 			return "", err
 		}
 		m := fmt.Sprintf("Planning %q (attempt %d)", x.Title, x.Attempt)
-		return m, a.logLine(ctx, "plan", m, x.CourseID)
+		return m, a.logLine(ctx, "plan", m, x.CourseID, x.SubjectID)
 	case KindGenerate:
 		if x.Approve {
 			if _, err := a.DB.Exec(ctx, `update courses set status = 'approved' where id = $1`, x.CourseID); err != nil {
@@ -363,7 +472,7 @@ func (a *Autopilot) run(ctx context.Context, x Action, st Settings) (string, err
 		if _, err := a.DB.Exec(ctx, `update course_days set status = 'queued' where id = any($1) and status <> 'published'`, x.DayIDs); err != nil {
 			return "", err
 		}
-		if _, err := a.Q.Enqueue(ctx, jobs.GenerateCourse, map[string]any{"courseId": x.CourseID, "dayIds": x.DayIDs, "autopilot": true}, by); err != nil {
+		if _, err := a.Q.Enqueue(ctx, jobs.GenerateCourse, withSubject(map[string]any{"courseId": x.CourseID, "dayIds": x.DayIDs, "autopilot": true}, x.SubjectID), by); err != nil {
 			return "", err
 		}
 		verb := "Writing"
@@ -376,11 +485,11 @@ func (a *Autopilot) run(ctx context.Context, x Action, st Settings) (string, err
 			m += fmt.Sprintf(" (%d retried)", len(x.RetryDayIDs))
 			kind = "retry"
 		}
-		return m, a.logLine(ctx, kind, m, x.CourseID)
+		return m, a.logLine(ctx, kind, m, x.CourseID, x.SubjectID)
 	case KindCreate:
 		id, err := ai.CreateCourse(ctx, a.DB, ai.NewCourse{
 			Title: x.Title, Goal: x.Goal, Level: x.Level, Days: x.Days, PrimaryLang: st.PrimaryLang,
-			Release: st.Release, Translate: st.Translate, Prereqs: x.PrereqIDs, IdeaID: x.IdeaID,
+			Release: st.Release, Translate: st.Translate, Prereqs: x.PrereqIDs, IdeaID: x.IdeaID, SubjectID: x.SubjectID,
 		})
 		if err != nil {
 			return "", err
@@ -390,39 +499,52 @@ func (a *Autopilot) run(ctx context.Context, x Action, st Settings) (string, err
 			extra = fmt.Sprintf(", %d %s", n, plural(n, "prerequisite"))
 		}
 		m := fmt.Sprintf("Created course %q (%s, %d days%s)", x.Title, x.Level, x.Days, extra)
-		if err := a.logLine(ctx, "create", m, id); err != nil {
+		if err := a.logLine(ctx, "create", m, id, x.SubjectID); err != nil {
 			return "", err
 		}
-		_, err = a.run(ctx, Action{Kind: KindPlan, CourseID: id, Title: x.Title, Attempt: 1}, st)
+		_, err = a.run(ctx, Action{Kind: KindPlan, CourseID: id, Title: x.Title, Attempt: 1, SubjectID: x.SubjectID}, st)
 		return m, err
 	case KindDismissIdea:
 		if _, err := a.DB.Exec(ctx, `update course_ideas set used = true where id = $1`, x.IdeaID); err != nil {
 			return "", err
 		}
 		m := fmt.Sprintf("Skipped idea %q: %s", x.Title, x.Reason)
-		return m, a.logLine(ctx, "dismiss", m, 0)
+		return m, a.logLine(ctx, "dismiss", m, 0, x.SubjectID)
 	case KindPlacementBank:
 		if _, err := a.DB.Exec(ctx, `insert into placement_banks (course_id, status) values ($1, 'queued')
 			on conflict (course_id) do update set status = 'queued', updated_at = now()`, x.CourseID); err != nil {
 			return "", err
 		}
-		if _, err := a.Q.Enqueue(ctx, jobs.PlacementBank, map[string]any{"courseId": x.CourseID, "autopilot": true}, by); err != nil {
+		if _, err := a.Q.Enqueue(ctx, jobs.PlacementBank, withSubject(map[string]any{"courseId": x.CourseID, "autopilot": true}, x.SubjectID), by); err != nil {
 			return "", err
 		}
 		m := fmt.Sprintf("Writing the placement test for %q (attempt %d)", x.Title, x.Attempt)
-		return m, a.logLine(ctx, "placement", m, x.CourseID)
+		return m, a.logLine(ctx, "placement", m, x.CourseID, x.SubjectID)
+	case KindDraftCast:
+		if _, err := a.Q.Enqueue(ctx, jobs.DraftCast, map[string]any{"autopilot": true, "subjectId": x.SubjectID}, by); err != nil {
+			return "", err
+		}
+		m := fmt.Sprintf("Drafting the cast of characters for %s (attempt %d)", x.Title, x.Attempt)
+		return m, a.logLine(ctx, "cast", m, 0, x.SubjectID)
 	case KindRecheck:
 		if _, err := a.Q.Enqueue(ctx, jobs.RecheckDays, map[string]any{"autopilot": true}, by); err != nil {
 			return "", err
 		}
 		m := fmt.Sprintf("Re-checking %d published %s with the new lab rules", x.Days, plural(x.Days, "day"))
-		return m, a.logLine(ctx, "recheck", m, 0)
+		return m, a.logLine(ctx, "recheck", m, 0, "")
 	case KindSuggest:
-		if _, err := a.Q.Enqueue(ctx, jobs.SuggestCourses, map[string]any{"autopilot": true}, by); err != nil {
+		sid := x.SubjectID
+		if sid == "" {
+			sid = learn.DefaultSubject
+		}
+		if _, err := a.Q.Enqueue(ctx, jobs.SuggestCourses, map[string]any{"autopilot": true, "subjectId": sid}, by); err != nil {
 			return "", err
 		}
 		m := "Asking the AI for new course ideas"
-		return m, a.logLine(ctx, "suggest", m, 0)
+		if sid != learn.DefaultSubject {
+			m += " for " + sid
+		}
+		return m, a.logLine(ctx, "suggest", m, 0, sid)
 	}
 	return "", fmt.Errorf("unknown action %s", x.Kind)
 }
@@ -487,7 +609,7 @@ func (a *Autopilot) tick(ctx context.Context, force bool) ([]string, error) {
 		if err != nil {
 			m = fmt.Sprintf("Error on %s: %v", x.Kind, err)
 			log.Printf("autopilot: %s", m)
-			_ = a.logLine(ctx, "error", cutStr(m, 1000), 0)
+			_ = a.logLine(ctx, "error", cutStr(m, 1000), 0, x.SubjectID)
 		}
 		done = append(done, m)
 	}
@@ -495,6 +617,14 @@ func (a *Autopilot) tick(ctx context.Context, force bool) ([]string, error) {
 		return nil, err
 	}
 	return done, tx.Commit(ctx)
+}
+
+// withSubject adds "subjectId" to a job payload (for logs; the AI finds the subject from the course).
+func withSubject(p map[string]any, subjectID string) map[string]any {
+	if subjectID != "" {
+		p["subjectId"] = subjectID
+	}
+	return p
 }
 
 func cutStr(s string, n int) string {
@@ -530,12 +660,13 @@ type Counts struct {
 
 // LogLine is one line of the activity log.
 type LogLine struct {
-	ID       int       `json:"id"`
-	At       time.Time `json:"at"`
-	Kind     string    `json:"kind"`
-	Message  string    `json:"message"`
-	Count    int       `json:"count"`
-	CourseID *int      `json:"courseId"`
+	ID        int       `json:"id"`
+	At        time.Time `json:"at"`
+	Kind      string    `json:"kind"`
+	Message   string    `json:"message"`
+	Count     int       `json:"count"`
+	CourseID  *int      `json:"courseId"`
+	SubjectID *string   `json:"subjectId"`
 }
 
 // Status is what the Autopilot panel shows.
@@ -596,13 +727,13 @@ func (a *Autopilot) Status(ctx context.Context) (Status, error) {
 			s.Counts.Active++
 		}
 	}
-	rows, err := a.DB.Query(ctx, `select id, at, kind, message, count, course_id from autopilot_log order by id desc limit 25`)
+	rows, err := a.DB.Query(ctx, `select id, at, kind, message, count, course_id, subject_id from autopilot_log order by id desc limit 25`)
 	if err != nil {
 		return s, err
 	}
 	s.Log, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (LogLine, error) {
 		var l LogLine
-		err := r.Scan(&l.ID, &l.At, &l.Kind, &l.Message, &l.Count, &l.CourseID)
+		err := r.Scan(&l.ID, &l.At, &l.Kind, &l.Message, &l.Count, &l.CourseID, &l.SubjectID)
 		return l, err
 	})
 	if s.Log == nil {

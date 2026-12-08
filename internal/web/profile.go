@@ -116,6 +116,8 @@ type profileView struct {
 	BadgeAll  int
 	Certs     []*social.Cert
 	Families  []rosterFamily
+	Casts     []wallCast // subject casts the learner has met someone from
+	LinuxMet  [2]int     // met and total of the Linux crew, for its wall heading
 	Met       map[string]bool
 	Feed      []feedDay
 	Skills    []skillBar
@@ -387,7 +389,7 @@ func (s *Server) feedDays(ctx context.Context, lang string, rows []social.Row, p
 			if gi, ok := groups[key]; ok {
 				g := &out[di].Items[gi]
 				if r.Kind == social.CrewMet {
-					g.Text = g.Text + ", " + r.Ref
+					g.Text = g.Text + ", " + crew.NameOf(r.Ref)
 				} else {
 					g.Count++
 					n := g.Count - 1
@@ -401,7 +403,7 @@ func (s *Server) feedDays(ctx context.Context, lang string, rows []social.Row, p
 				continue
 			}
 			if r.Kind == social.CrewMet {
-				it.Text = r.Ref
+				it.Text = crew.NameOf(r.Ref)
 				it.Glyph = crew.Face(r.Ref, 22)
 				it.CanKudos = false
 			} else {
@@ -500,6 +502,96 @@ func pickMap(m map[string]string, lang string) string {
 
 // ---------- the profile ----------
 
+// wallCast is one subject cast on the crew wall.
+type wallCast struct {
+	Subject, Title string
+	Families       []rosterFamily
+	Met, Total     int
+}
+
+// metIn counts the subject's members on stage and how many of them are met.
+func metIn(subject string, met map[string]bool) (have, all int) {
+	for _, m := range crew.Cast(subject) {
+		all++
+		if met[m.Key()] {
+			have++
+		}
+	}
+	return
+}
+
+// metSubjects are the subjects (not Linux) with a cast member in met.
+func metSubjects(met map[string]bool) map[string]bool {
+	out := map[string]bool{}
+	for k := range met {
+		if sub := crew.SubjectOf(k); sub != crew.Linux && crew.Known(k) {
+			out[sub] = true
+		}
+	}
+	return out
+}
+
+// crewCount is "met X of Y" on the profile: the Linux crew, plus every
+// subject cast the learner has met at least one member of.
+func crewCount(met map[string]bool) (have, all int) {
+	have, all = metIn(crew.Linux, met)
+	for sub := range metSubjects(met) {
+		h, a := metIn(sub, met)
+		have, all = have+h, all+a
+	}
+	return
+}
+
+// wallCasts are the subject casts for the crew wall, in subject order:
+// only subjects where the learner met someone.
+func (s *Server) wallCasts(ctx context.Context, lang string, met map[string]bool) []wallCast {
+	subs := metSubjects(met)
+	if len(subs) == 0 {
+		return nil
+	}
+	all, _ := s.Learn.Subjects(ctx, false)
+	titles := map[string]string{}
+	var order []string
+	for _, sb := range all {
+		if subs[sb.ID] {
+			titles[sb.ID] = sb.Title.Pick(lang)
+			order = append(order, sb.ID)
+		}
+	}
+	var rest []string // a subject missing from the table still shows
+	for sub := range subs {
+		if _, ok := titles[sub]; !ok {
+			titles[sub] = sub
+			rest = append(rest, sub)
+		}
+	}
+	slices.Sort(rest)
+	order = append(order, rest...)
+	var out []wallCast
+	for _, sub := range order {
+		g := wallCast{Subject: sub, Title: titles[sub]}
+		g.Met, g.Total = metIn(sub, met)
+		by := map[string][]crew.Member{}
+		for _, m := range crew.Cast(sub) {
+			by[m.Family] = append(by[m.Family], m)
+		}
+		for _, f := range crew.FamiliesOf(sub) {
+			if len(by[f.Key]) > 0 {
+				g.Families = append(g.Families, rosterFamily{Name: f.Key, Color: f.Colour, Members: by[f.Key], Label: f.Label(lang)})
+				delete(by, f.Key)
+			}
+		}
+		for _, m := range crew.Cast(sub) { // members whose family is gone
+			if ms := by[m.Family]; len(ms) > 0 {
+				g.Families = append(g.Families, rosterFamily{Name: m.Family, Color: ms[0].Color(), Members: ms, Label: m.Family})
+				delete(by, m.Family)
+			}
+		}
+		out = append(out, g)
+	}
+	return out
+}
+
 // buildProfile gathers everything one profile page shows. rel decides what
 // is visible; Own adds private parts.
 func (s *Server) buildProfile(ctx context.Context, lang string, viewer *auth.User, p *social.Profile, rel social.Relation, preview bool) (*profileView, error) {
@@ -542,7 +634,8 @@ func (s *Server) buildProfile(ctx context.Context, lang string, viewer *auth.Use
 			v.Streak.ThisWeek++
 		}
 	}
-	v.Stats = statStrip{Streak: v.Streak.Current, Longest: v.Streak.Longest, Days: st.Days, Exercises: st.Exercises, Courses: st.Courses, Met: len(st.Met), CrewTotal: len(crew.All())}
+	met, total := crewCount(st.Met)
+	v.Stats = statStrip{Streak: v.Streak.Current, Longest: v.Streak.Longest, Days: st.Days, Exercises: st.Exercises, Courses: st.Courses, Met: met, CrewTotal: total}
 	if v.Show["heatmap"] {
 		v.Heat = buildHeatmap(lang, heat, today)
 	}
@@ -599,8 +692,10 @@ func (s *Server) buildProfile(ctx context.Context, lang string, viewer *auth.Use
 			by[m.Family] = append(by[m.Family], m)
 		}
 		for _, f := range crew.FamilyOrder {
-			v.Families = append(v.Families, rosterFamily{f, crew.Families[f], by[f]})
+			v.Families = append(v.Families, rosterFamily{Name: f, Color: crew.Families[f], Members: by[f]})
 		}
+		v.Casts = s.wallCasts(ctx, lang, st.Met)
+		v.LinuxMet[0], v.LinuxMet[1] = metIn(crew.Linux, st.Met)
 	}
 	// Recent activity.
 	if v.Show["feed"] {
@@ -762,7 +857,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request, lang string) {
 		return
 	}
 	v.Me = md
-	s.render(w, r, 200, "me", Page{Lang: lang, Title: i18n.T(lang, "profile"), Path: "/me", Class: "me", Data: v})
+	s.render(w, r, 200, "me", Page{Lang: lang, Title: i18n.T(lang, "profile"), Path: "/me", Class: "me", Data: v, Backdrop: p.Backdrop, Rib: ribOf(p)})
 }
 
 // meExtras: the private learning tools that were on /me before.
@@ -791,7 +886,7 @@ func (s *Server) meGuest(w http.ResponseWriter, r *http.Request, lang string) {
 		d.Total++
 	}
 	for _, f := range crew.FamilyOrder {
-		d.Families = append(d.Families, rosterFamily{f, crew.Families[f], by[f]})
+		d.Families = append(d.Families, rosterFamily{Name: f, Color: crew.Families[f], Members: by[f]})
 	}
 	s.render(w, r, 200, "me_guest", Page{Lang: lang, Title: i18n.T(lang, "profile"), Path: "/me", Class: "me", Data: d})
 }
@@ -895,5 +990,17 @@ func (s *Server) publicProfile(w http.ResponseWriter, r *http.Request, lang stri
 	desc := i18n.T(lang, "ogProfile", v.Stats.Streak, v.Stats.Exercises, v.Stats.Courses)
 	pg := Page{Lang: lang, Title: displayName(p.Person) + " (@" + p.Handle + ")", Path: "/u/" + p.Handle, Class: "me profile", Data: v,
 		Meta: &ogMeta{Title: displayName(p.Person) + " · " + i18n.T(lang, "siteName"), Description: desc, Image: s.Cfg.Origin + "/og/u/" + p.Handle + ".png", URL: v.URL}}
+	if !p.Banned {
+		pg.Backdrop, pg.Rib = p.Backdrop, ribOf(p)
+	}
 	s.render(w, r, 200, tmpl, pg)
+}
+
+// ribOf is a profile's accent colour.
+func ribOf(p *social.Profile) string {
+	fav := ""
+	if p.Fav != "" {
+		fav = crew.Get(p.Fav).Color()
+	}
+	return p.Rib(fav)
 }

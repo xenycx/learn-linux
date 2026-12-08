@@ -49,8 +49,17 @@ type placementData struct {
 // The placement test walks the published courses in path order. Each course
 // with a bank is one block: 3 random questions and 1 random task.
 func (s *Server) placement(w http.ResponseWriter, r *http.Request, lang string) {
+	s.placementIn(w, r, lang, nil)
+}
+
+// placementIn is the placement test over all courses (sub nil) or one subject's.
+func (s *Server) placementIn(w http.ResponseWriter, r *http.Request, lang string, sub *learn.Subject) {
 	ctx := r.Context()
-	entries, err := s.Learn.PathCourses(ctx, userID(r))
+	subID, path := "", "/placement"
+	if sub != nil {
+		subID, path = sub.ID, "/"+sub.ID+"/placement"
+	}
+	entries, err := s.Learn.PathCoursesIn(ctx, userID(r), subID)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -108,10 +117,10 @@ func (s *Server) placement(w http.ResponseWriter, r *http.Request, lang string) 
 		name, display = u.LabName(), u.Name
 	}
 	d := placementData{Blocks: len(blocks), Client: map[string]any{
-		"lang": lang, "signedIn": UserOf(r) != nil, "blocks": blocks, "courses": courses, "t": t,
+		"lang": lang, "signedIn": UserOf(r) != nil, "retake": "/" + lang + path, "blocks": blocks, "courses": courses, "t": t,
 		"user": map[string]any{"username": name, "displayName": display, "greeting": []string{i18n.T("en", "labHello", display, name), i18n.T("en", "labHelloSub")}},
 	}}
-	s.render(w, r, 200, "placement", Page{Lang: lang, Title: i18n.T(lang, "placementTitle"), Path: "/placement", Class: "placement", Data: d})
+	s.render(w, r, 200, "placement", Page{Lang: lang, Title: i18n.T(lang, "placementTitle"), Path: path, Class: "placement", Data: d})
 }
 
 func (s *Server) apiPlacement(w http.ResponseWriter, r *http.Request) {

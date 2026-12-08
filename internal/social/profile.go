@@ -38,6 +38,23 @@ type Profile struct {
 	Banned   bool
 	GitHub   string // the GitHub login, when signed in with GitHub
 	Settings Settings
+
+	Links     []Link
+	Interests []string
+	Accent    string // accent key, "" for the favourite command's colour
+	Banner    string // worn banner name, "" for none
+	Backdrop  string // worn page background name, "" for none
+}
+
+// Rib is the profile's accent colour as CSS.
+func (p *Profile) Rib(favColor string) string {
+	if c := AccentColor(p.Accent); c != "" {
+		return c
+	}
+	if favColor != "" {
+		return favColor
+	}
+	return "var(--nav)"
 }
 
 const personCols = `u.id, coalesce(u.handle, ''), u.name, coalesce(u.avatar, ''), u.avatar_kind, coalesce(u.fav_command, ''),
@@ -66,13 +83,16 @@ func ProfileByHandle(ctx context.Context, q db.Q, handle string) (*Profile, erro
 func loadProfile(ctx context.Context, q db.Q, where string, arg any) (*Profile, error) {
 	p := &Profile{}
 	var gh bool
+	var links []byte
 	err := q.QueryRow(ctx, `select `+personCols+`, u.email, coalesce(u.username, ''), coalesce(u.bio, ''), coalesce(u.location, ''), coalesce(u.goal, ''),
-		u.tz, u.created_at, u.handle_changed_at, u.social_banned, exists(select 1 from oauth_accounts o where o.user_id = u.id and o.provider = 'github')
-		from users u where `+where, arg).Scan(&p.ID, &p.Handle, &p.Name, &p.Avatar, &p.AvatarKind, &p.Fav, &p.Frame, &p.Email, &p.Username, &p.Bio, &p.Location, &p.Goal,
-		&p.TZ, &p.Joined, &p.HandleAt, &p.Banned, &gh)
+		u.tz, u.created_at, u.handle_changed_at, u.social_banned, exists(select 1 from oauth_accounts o where o.user_id = u.id and o.provider = 'github'),
+		u.links, u.interests, u.accent, coalesce(w.banner, ''), coalesce(w.backdrop, '')
+		from users u left join wallets w on w.user_id = u.id where `+where, arg).Scan(&p.ID, &p.Handle, &p.Name, &p.Avatar, &p.AvatarKind, &p.Fav, &p.Frame, &p.Email, &p.Username, &p.Bio, &p.Location, &p.Goal,
+		&p.TZ, &p.Joined, &p.HandleAt, &p.Banned, &gh, &links, &p.Interests, &p.Accent, &p.Banner, &p.Backdrop)
 	if err != nil {
 		return nil, err
 	}
+	p.Links = decodeLinks(links)
 	if gh {
 		p.GitHub = p.Username
 	}

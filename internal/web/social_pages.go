@@ -62,6 +62,7 @@ type settingsView struct {
 	Streak   social.Streak
 	Goals    []string
 	Crew     []crew.Member
+	Casts    []wallCast // subject casts the learner met someone from (fav picker)
 	Levels   []social.Level
 	Parts    []settingPart
 	Kinds    []string
@@ -71,6 +72,29 @@ type settingsView struct {
 	NextName string
 	TZs      []string
 	Tab      string
+
+	Banners   []lookOpt
+	Backdrops []lookOpt
+	Accents   []social.Accent
+	Interests []string // preset keys
+	LinkRows  []string // MaxLinks rows, empty ones at the end
+	OwnWords  string   // own interests, comma separated
+}
+
+// lookOpt is one banner or background in the settings picker.
+type lookOpt struct {
+	Name  string
+	Price int
+	Have  bool // free or owned
+	On    bool
+}
+
+func lookOpts(list []social.Look, group, worn string, owned map[string]bool) []lookOpt {
+	out := []lookOpt{{Name: "", Have: true, On: worn == ""}}
+	for _, l := range list {
+		out = append(out, lookOpt{Name: l.Name, Price: l.Price, Have: l.Price == 0 || owned[group+"-"+l.Name], On: worn == l.Name})
+	}
+	return out
 }
 
 type settingPart struct {
@@ -103,9 +127,33 @@ func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request, lang strin
 	if p.HandleAt != nil {
 		v.NextName = p.HandleAt.Add(30 * 24 * time.Hour).Format("2006-01-02")
 	}
+	met := map[string]bool{}
+	for _, k := range s.metNames(ctx, u.ID) {
+		met[k] = true
+	}
+	if p.Fav != "" {
+		met[p.Fav] = true // the current pick stays on the list
+	}
+	v.Casts = s.wallCasts(ctx, lang, met)
 	if !contains(v.TZs, p.TZ) {
 		v.TZs = append([]string{p.TZ}, v.TZs...)
 	}
+	owned := social.Owned(ctx, s.DB, u.ID)
+	v.Banners, v.Backdrops = lookOpts(social.Banners, "banner", p.Banner, owned), lookOpts(social.Backdrops, "backdrop", p.Backdrop, owned)
+	v.Accents, v.Interests = social.Accents, social.Interests
+	for _, l := range p.Links {
+		v.LinkRows = append(v.LinkRows, l.URL)
+	}
+	for len(v.LinkRows) < social.MaxLinks {
+		v.LinkRows = append(v.LinkRows, "")
+	}
+	var own []string
+	for _, w := range p.Interests {
+		if !social.IsPresetInterest(w) {
+			own = append(own, w)
+		}
+	}
+	v.OwnWords = strings.Join(own, ", ")
 	st := p.Settings
 	v.Parts = []settingPart{{"courses", st.Courses}, {"badges", st.Badges}, {"certs", st.Certs}, {"heatmap", st.Heatmap}, {"feed", st.Feed}, {"crew", st.Crew}, {"skills", st.Skills}}
 	s.render(w, r, 200, "settings", Page{Lang: lang, Title: i18n.T(lang, "settings"), Path: "/me/settings", Class: "me", Data: v})
@@ -160,8 +208,16 @@ func (s *Server) settingsPost(w http.ResponseWriter, r *http.Request, lang strin
 				fl.Location = ""
 			}
 		}
+		links, badL := social.CleanLinks(f["link"])
+		interests, badI := social.CleanInterests(f["interest"], f.Get("interest_own"))
+		if badL+badI > 0 {
+			_, _ = s.DB.Exec(ctx, `insert into reports (reporter, target_kind, target_id, reason) values (null, 'profile', $1, 'word filter')`, u.ID)
+		}
 		err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
 			if err := social.SaveFields(ctx, tx, u.ID, fl); err != nil {
+				return err
+			}
+			if err := social.SaveExtras(ctx, tx, u.ID, links, interests); err != nil {
 				return err
 			}
 			_, err := social.Evaluate(ctx, tx, u.ID, social.Event{Kind: "profile"}, 0, false)
@@ -172,6 +228,19 @@ func (s *Server) settingsPost(w http.ResponseWriter, r *http.Request, lang strin
 			return
 		}
 		back("saved=profile#profile")
+	case "looks":
+		err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+			return social.SaveLooks(ctx, tx, u.ID, f.Get("banner"), f.Get("backdrop"), f.Get("accent"))
+		})
+		if errors.Is(err, social.ErrNotNow) || errors.Is(err, social.ErrUnknown) {
+			back("err=notOwned#looks")
+			return
+		}
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		back("saved=looks#looks")
 	case "handle":
 		err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error { return social.ChangeHandle(ctx, tx, u.ID, f.Get("handle")) })
 		if err != nil {

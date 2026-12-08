@@ -26,7 +26,10 @@ type Data = {
 	examples: { i: number; setup?: string; cmd: string }[];
 	answers: number[];
 	user: { username: string; displayName: string; greeting: string[] };
-	crew: { name: string; family: string; color: string }[];
+	/** name is the crew key ("ls", "git:commit"); label is what learners see. */
+	crew: { name: string; label?: string; family: string; color: string }[];
+	/** the subject whose cast the lesson uses ("" or "linux": the Linux crew) */
+	subject?: string;
 	t: Record<string, string>;
 };
 type Step = 'learn' | 'practice' | 'quiz';
@@ -231,6 +234,8 @@ const lineup = new Map($$<HTMLElement>('.lineup .member').map((m) => [m.dataset.
 const faceSVG = new Map([...lineup].map(([n, m]) => [n, $('svg.face', m)!.outerHTML]));
 const dockCrew = $('#dock-crew')!;
 const usedNow = new Set<string>();
+const castOf = D.subject && D.subject !== 'linux' ? D.subject : '';
+const labelOf = (name: string) => D.crew.find((c) => c.name === name)?.label ?? name.slice(name.indexOf(':') + 1);
 met.seed(D.met);
 for (const [name, m] of lineup) if (met.has(name)) m.classList.replace('unmet', 'lit');
 
@@ -250,7 +255,7 @@ function meet(name: string) {
 		$('#crew-none')?.remove();
 		const b = document.createElement('button');
 		b.type = 'button';
-		b.title = name;
+		b.title = labelOf(name);
 		b.innerHTML = faceSVG.get(name)!;
 		b.addEventListener('click', () => m.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', inline: 'center', block: 'nearest' }));
 		dockCrew.append(b);
@@ -263,7 +268,7 @@ function meet(name: string) {
 		hop(m);
 		const color = D.crew.find((c) => c.name === name)?.color ?? '#ffb547';
 		toast.style.setProperty('--rib', color);
-		toast.innerHTML = `${faceSVG.get(name)} <span>${T.crewMet ?? ''} <b>${name}</b></span>`;
+		toast.innerHTML = `${faceSVG.get(name)} <span>${T.crewMet ?? ''} <b>${labelOf(name)}</b></span>`;
 		toast.hidden = false;
 		hop(toast);
 		clearTimeout(toastTimer);
@@ -278,8 +283,21 @@ function commandsOf(line: string) {
 	}
 	return out;
 }
+// The crew keys a typed line uses. Linux: the first word of each part. A
+// subject cast: any word that names a member ("git commit" meets commit).
+function crewOf(line: string) {
+	if (!castOf) return commandsOf(line);
+	return (line.match(/[A-Za-z_][A-Za-z0-9_-]*/g) ?? []).map((w) => castOf + ':' + w.toLowerCase());
+}
+// The crew key of a concept id: cmd.ls -> ls, git.commit or git.concept.x -> git:x.
+function conceptCrew(id: string) {
+	if (!castOf) return id.startsWith('cmd.') ? id.slice(4) : '';
+	const p = id.split('.');
+	if (p.length < 2) return '';
+	return castOf + ':' + (p[1] === 'concept' && p[2] ? p[2] : p[1]);
+}
 lab.addEventListener('command', (e) => {
-	for (const c of commandsOf((e as CustomEvent<string>).detail)) meet(c);
+	for (const c of crewOf((e as CustomEvent<string>).detail)) meet(c);
 });
 
 // Command chips in the text: type it, don't run it.
@@ -405,7 +423,10 @@ exEls.forEach((el, i) => {
 				paintPassed();
 				paintCount();
 				for (const f of $$('.ex-head .face', el)) hop(f);
-				for (const c of ex.concepts) if (c.startsWith('cmd.')) meet(c.slice(4));
+				for (const c of ex.concepts) {
+					const k = conceptCrew(c);
+					if (k) meet(k);
+				}
 			}
 			celebrate(await saveAttempt(D.signedIn, ex.key, ok, ex.used, ex.concepts).catch(() => null));
 		} catch {

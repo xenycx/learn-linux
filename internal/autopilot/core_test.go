@@ -395,3 +395,307 @@ func TestRecheckUnflaggedNeverRewritten(t *testing.T) {
 	c := course(func(c *CourseSnap) { published(c); c.Days = []DaySnap{day(1, "published"), day(2, "published")} })
 	eq(t, len(PendingDays(c)), 0)
 }
+
+// Many subjects (plan section 4.4).
+
+func subj(id string, f ...func(*SubjectSnap)) SubjectSnap {
+	// Subjects other than Linux get a cast first: here they have one already.
+	s := SubjectSnap{ID: id, Pack: id, Status: "live", Settings: SubjectSettings{Autopilot: true}, CastMembers: 20}
+	for _, x := range f {
+		x(&s)
+	}
+	return s
+}
+
+func withSubjects(s ...SubjectSnap) snapOpt { return func(x *Snapshot) { x.Subjects = s } }
+
+// workOf is the first work action (plan, generate, create, suggest).
+func workOf(a []Action) *Action {
+	for i, x := range a {
+		switch x.Kind {
+		case KindPlan, KindGenerate, KindCreate, KindSuggest:
+			return &a[i]
+		}
+	}
+	return nil
+}
+
+func ideaIn(id int, title string, f ...func(*IdeaSnap)) IdeaSnap {
+	return idea(id, append([]func(*IdeaSnap){func(i *IdeaSnap) { i.Title = title }}, f...)...)
+}
+
+func TestSubjectsLegacyEqualsOneLinux(t *testing.T) {
+	c := course(func(c *CourseSnap) { c.Status = "draft" })
+	legacy := Decide(snap(withCourses(c)))
+	multi := Decide(snap(withSubjects(subj("linux", func(s *SubjectSnap) { s.Courses = []CourseSnap{c} }))))
+	eq(t, kinds(multi), kinds(legacy))
+	eq(t, multi[0].SubjectID, "linux")
+	eq(t, legacy[0].SubjectID, "linux")
+}
+
+func TestSubjectsLessSpendFirst(t *testing.T) {
+	a := subj("linux", func(s *SubjectSnap) { s.Spent24h = 0.3; s.Position = 0 })
+	b := subj("git", func(s *SubjectSnap) { s.Spent24h = 0.1; s.Position = 1 })
+	w := workOf(Decide(snap(withSpent(0.4), withSubjects(a, b))))
+	eq(t, w.SubjectID, "git")
+	// Weight counts: linux has 4 times the weight, so 0.3/4 < 0.1.
+	a.Settings.Weight = 4
+	w = workOf(Decide(snap(withSpent(0.4), withSubjects(a, b))))
+	eq(t, w.SubjectID, "linux")
+	// A tie goes to fewer published courses, then position.
+	c := subj("git", func(s *SubjectSnap) { s.Position = 1 })
+	d := subj("sql", func(s *SubjectSnap) { s.Position = 2 })
+	w = workOf(Decide(snap(withSubjects(d, c))))
+	eq(t, w.SubjectID, "git")
+}
+
+func TestSubjectsEmptyBootstrap(t *testing.T) {
+	linux := subj("linux", func(s *SubjectSnap) {
+		s.Spent24h = 0.2
+		s.Courses = []CourseSnap{live(func(c *CourseSnap) { c.Bank = "ready" })}
+		s.Ideas = []IdeaSnap{idea(1), idea(2), idea(3), idea(4)}
+	})
+	git := subj("git", func(s *SubjectSnap) { s.Status = "building"; s.Position = 1 })
+	a := Decide(snap(withSpent(0.2), withSubjects(linux, git)))
+	eq(t, kinds(a), []string{"suggest"})
+	eq(t, a[0].SubjectID, "git")
+	// With ideas: only a beginner idea with no prereqs can start.
+	git.Ideas = []IdeaSnap{
+		ideaIn(10, "Branches", func(i *IdeaSnap) { i.Prereqs = []string{"Git basics"} }),
+		ideaIn(11, "Rebase", func(i *IdeaSnap) { i.Level = "intermediate" }),
+		ideaIn(12, "Git basics"),
+	}
+	a = Decide(snap(withSpent(0.2), withSubjects(linux, git)))
+	w := workOf(a)
+	eq(t, w.Kind, "create")
+	eq(t, w.IdeaID, 12)
+	eq(t, w.SubjectID, "git")
+	eq(t, w.PrereqIDs, []int{})
+}
+
+func TestSubjectsDraftNeverTouched(t *testing.T) {
+	for _, st := range []string{"draft", "archived"} {
+		d := subj("git", func(s *SubjectSnap) {
+			s.Status = st
+			s.Courses = []CourseSnap{
+				course(func(c *CourseSnap) { c.ID = 5; c.Days = []DaySnap{day(1, "published")} }),
+				course(func(c *CourseSnap) { c.ID = 6; c.Status = "draft" }),
+			}
+			s.Ideas = []IdeaSnap{ideaIn(1, "Git basics")}
+		})
+		a := Decide(snap(withSubjects(d)))
+		eq(t, kinds(a), []string{"wait"}, st)
+		match(t, a[0].Reason, "No subject")
+	}
+	// Autopilot off for a live subject: the same.
+	off := subj("git", func(s *SubjectSnap) { s.Settings.Autopilot = false })
+	eq(t, kinds(Decide(snap(withSubjects(off)))), []string{"wait"})
+	// The draft one is skipped, the live one works.
+	draft := subj("git", func(s *SubjectSnap) { s.Status = "draft" })
+	a := Decide(snap(withSubjects(draft, subj("linux"))))
+	eq(t, workOf(a).SubjectID, "linux")
+}
+
+func TestSubjectsOwnBudget(t *testing.T) {
+	planned := course(func(c *CourseSnap) { c.Status = "planned"; c.Days = []DaySnap{day(1, "planned"), day(2, "planned")} })
+	a := subj("linux", func(s *SubjectSnap) {
+		s.Spent24h = 0.5
+		s.Settings.BudgetUsd = 0.5
+		s.Settings.Weight = 1000 // goes first
+		s.Courses = []CourseSnap{planned}
+	})
+	b := subj("git", func(s *SubjectSnap) {
+		s.Spent24h = 0.01
+		s.Position = 1
+		s.Courses = []CourseSnap{course(func(c *CourseSnap) { c.ID = 9; c.Status = "draft" })}
+	})
+	got := Decide(snap(withSpent(0.51), withSubjects(a, b)))
+	eq(t, kinds(got), []string{"plan"})
+	eq(t, got[0].SubjectID, "git")
+	eq(t, got[0].CourseID, 9)
+	// Alone, the subject waits on its own budget.
+	got = Decide(snap(withSpent(0.5), withSubjects(a)))
+	eq(t, kinds(got), []string{"wait"})
+	match(t, got[0].Reason, "^linux: Subject budget reached")
+	// Its own cap limits the days of one job.
+	a.Spent24h, a.Settings.BudgetUsd = 0, CostDay+0.001
+	got = Decide(snap(withSubjects(a)))
+	eq(t, got[0].DayIDs, []int{1})
+}
+
+func TestSubjectsBlockedCourseDoesNotBlockNewSubject(t *testing.T) {
+	a := subj("linux", func(s *SubjectSnap) {
+		s.Spent24h = 0.5
+		s.Settings.BudgetUsd = 0.4
+		s.Settings.Weight = 1000
+		s.Courses = []CourseSnap{course(func(c *CourseSnap) { c.Status = "draft" })}
+	})
+	b := subj("git", func(s *SubjectSnap) { s.Spent24h = 0.01; s.Status = "building" })
+	got := Decide(snap(withSpent(0.51), withSubjects(a, b)))
+	eq(t, kinds(got), []string{"suggest"})
+	eq(t, got[0].SubjectID, "git")
+}
+
+func TestSubjectsCrossSubjectPrereq(t *testing.T) {
+	linux := subj("linux", func(s *SubjectSnap) {
+		s.Spent24h = 1 // goes last
+		s.Courses = []CourseSnap{live(func(c *CourseSnap) { c.ID = 3; c.Titles = []string{"Shell basics"}; c.Bank = "ready" })}
+		s.Ideas = []IdeaSnap{idea(1), idea(2), idea(3), idea(4)}
+	})
+	git := subj("git", func(s *SubjectSnap) {
+		s.Courses = []CourseSnap{live(func(c *CourseSnap) { c.ID = 8; c.Titles = []string{"Git basics"}; c.Bank = "ready" })}
+		s.Ideas = []IdeaSnap{ideaIn(20, "Git hooks", func(i *IdeaSnap) { i.Prereqs = []string{"Shell basics", "Git basics"} })}
+	})
+	st := on
+	st.DailyBudgetUsd = 5
+	got := Decide(snap(withSettings(st), withSpent(1), withSubjects(linux, git)))
+	w := workOf(got)
+	eq(t, w.Kind, "create")
+	eq(t, w.IdeaID, 20)
+	eq(t, w.SubjectID, "git")
+	eq(t, w.PrereqIDs, []int{3, 8})
+}
+
+func TestSubjectsMaxCourses(t *testing.T) {
+	done := func(id int) CourseSnap {
+		return live(func(c *CourseSnap) { c.ID = id; c.Titles = []string{"C" + strconv.Itoa(id)}; c.Bank = "ready" })
+	}
+	linux := subj("linux", func(s *SubjectSnap) { s.Courses = []CourseSnap{done(1), done(2)}; s.Ideas = stocked })
+	git := subj("git", func(s *SubjectSnap) { s.Courses = []CourseSnap{done(3)}; s.Ideas = stocked })
+	// Global cap: 3 courses in all subjects.
+	st := on
+	st.MaxCourses = 3
+	got := Decide(snap(withSettings(st), withSubjects(linux, git)))
+	eq(t, kinds(got), []string{"wait"})
+	match(t, got[0].Reason, "Reached 3 courses")
+	// Subject cap: linux holds 2, git still gets one.
+	linux.Settings.MaxCourses = 2
+	got = Decide(snap(withSubjects(linux, git)))
+	eq(t, workOf(got).SubjectID, "git")
+	git.Settings.MaxCourses = 1
+	got = Decide(snap(withSubjects(linux, git)))
+	eq(t, kinds(got), []string{"wait"})
+	match(t, got[0].Reason, "linux: Reached 2 courses in this subject")
+	match(t, got[0].Reason, "git: Reached 1 courses in this subject")
+}
+
+func TestSubjectsDismissPerSubject(t *testing.T) {
+	basics := func(id int) CourseSnap {
+		return live(func(c *CourseSnap) { c.ID = id; c.Titles = []string{"Basics"}; c.Bank = "ready" })
+	}
+	linux := subj("linux", func(s *SubjectSnap) {
+		s.Spent24h = 1
+		s.Courses = []CourseSnap{basics(1)}
+		s.Ideas = []IdeaSnap{ideaIn(1, "basics!"), ideaIn(2, "a"), ideaIn(3, "b"), ideaIn(4, "c"), ideaIn(5, "d")}
+	})
+	git := subj("git", func(s *SubjectSnap) {
+		s.Ideas = []IdeaSnap{ideaIn(10, "Basics"), ideaIn(11, "e"), ideaIn(12, "f"), ideaIn(13, "g")}
+	})
+	st := on
+	st.DailyBudgetUsd = 5
+	got := Decide(snap(withSettings(st), withSpent(1), withSubjects(linux, git)))
+	var dismissed []int
+	for _, x := range got {
+		if x.Kind == KindDismissIdea {
+			dismissed = append(dismissed, x.IdeaID)
+			eq(t, x.SubjectID, "linux")
+		}
+	}
+	eq(t, dismissed, []int{1}, "a title may repeat across subjects")
+	w := workOf(got)
+	eq(t, w.SubjectID, "git")
+	eq(t, w.IdeaID, 10)
+}
+
+func TestSubjectsPlacementLowest(t *testing.T) {
+	linux := subj("linux", func(s *SubjectSnap) { s.Courses = []CourseSnap{live(nil)}; s.Spent24h = 0.5 })
+	git := subj("git", func(s *SubjectSnap) { s.Ideas = stocked })
+	got := Decide(snap(withSpent(0.5), withSubjects(linux, git)))
+	eq(t, kinds(got), []string{"create", "placement_bank"})
+	eq(t, got[0].SubjectID, "git")
+	eq(t, got[1].SubjectID, "linux")
+	// A subject over its own budget writes no bank.
+	linux.Settings.BudgetUsd = 0.5
+	got = Decide(snap(withSpent(0.5), withSubjects(linux, git)))
+	eq(t, kinds(got), []string{"create"})
+}
+
+func TestSubjectsCombinedWait(t *testing.T) {
+	linux := subj("linux", func(s *SubjectSnap) { s.Suggests24h = MaxSuggestsPerDay })
+	git := subj("git", func(s *SubjectSnap) { s.Spent24h = 0.2; s.Settings.BudgetUsd = 0.2; s.Position = 1 })
+	got := Decide(snap(withSpent(0.2), withSubjects(linux, git)))
+	eq(t, kinds(got), []string{"wait"})
+	eq(t, got[0].Reason, "linux: No course ideas left and 8 suggestion runs in 24 h, waiting; git: Subject budget reached ($0.20 of $0.20 in 24 h), waiting")
+	// A subject's own suggest cap.
+	linux.Suggests24h = 2
+	linux.Settings.MaxSuggestsPerDay = 2
+	match(t, Decide(snap(withSubjects(linux)))[0].Reason, "and 2 suggestion runs")
+}
+
+// Subject casts: drafted before course work, never for Linux.
+func TestCastQueuedForGit(t *testing.T) {
+	noCast := func(s *SubjectSnap) { s.CastMembers = 0; s.Ideas = stocked }
+	git := subj("git", noCast)
+	got := Decide(snap(withSubjects(subj("linux", func(s *SubjectSnap) { s.Ideas = stocked }), git)))
+	eq(t, kinds(got), []string{"draft_cast"})
+	eq(t, got[0].SubjectID, "git")
+	eq(t, got[0].Attempt, 1)
+	// A generic pack subject too, and before its course work.
+	py := subj("python", noCast, func(s *SubjectSnap) {
+		s.Pack = "generic"
+		s.Courses = []CourseSnap{course(func(c *CourseSnap) { c.Status = "draft" })}
+	})
+	got = Decide(snap(withSubjects(py)))
+	eq(t, kinds(got), []string{"draft_cast"})
+	// Publishing still happens in the same tick.
+	py.Courses = []CourseSnap{course(func(c *CourseSnap) { c.Status = "planned"; c.Days = []DaySnap{day(1, "published"), day(2, "planned")} })}
+	eq(t, kinds(Decide(snap(withSubjects(py)))), []string{"publish", "draft_cast"})
+}
+
+func TestCastNotForLinux(t *testing.T) {
+	linux := subj("linux", func(s *SubjectSnap) { s.CastMembers = 0; s.Ideas = stocked })
+	eq(t, kinds(Decide(snap(withSubjects(linux)))), []string{"create"})
+	// A subject on the Linux pack has the built-in crew too.
+	other := subj("rhel", func(s *SubjectSnap) { s.Pack = "linux"; s.CastMembers = 0; s.Ideas = stocked })
+	eq(t, kinds(Decide(snap(withSubjects(other)))), []string{"create"})
+	// The legacy single-subject snapshot is Linux.
+	eq(t, kinds(Decide(snap(withIdeas(stocked...)))), []string{"create"})
+}
+
+func TestCastNotWhenItExists(t *testing.T) {
+	git := subj("git", func(s *SubjectSnap) { s.Ideas = stocked })
+	eq(t, kinds(Decide(snap(withSubjects(git)))), []string{"create"})
+}
+
+func TestCastTwoFailsADay(t *testing.T) {
+	git := subj("git", func(s *SubjectSnap) { s.CastMembers = 0; s.CastFails24h = 1; s.Ideas = stocked })
+	got := Decide(snap(withSubjects(git)))
+	eq(t, kinds(got), []string{"draft_cast"})
+	eq(t, got[0].Attempt, 2)
+	git.CastFails24h = MaxCastFailsDay
+	eq(t, kinds(Decide(snap(withSubjects(git)))), []string{"create"})
+}
+
+func TestCastNotForDraftOrOff(t *testing.T) {
+	for _, f := range []func(*SubjectSnap){
+		func(s *SubjectSnap) { s.Status = "draft" },
+		func(s *SubjectSnap) { s.Status = "archived" },
+		func(s *SubjectSnap) { s.Settings.Autopilot = false },
+	} {
+		git := subj("git", func(s *SubjectSnap) { s.CastMembers = 0 }, f)
+		eq(t, kinds(Decide(snap(withSubjects(git)))), []string{"wait"})
+	}
+	// Building counts.
+	git := subj("git", func(s *SubjectSnap) { s.CastMembers = 0; s.Status = "building" })
+	eq(t, kinds(Decide(snap(withSubjects(git)))), []string{"draft_cast"})
+}
+
+func TestCastBudgetAndQueue(t *testing.T) {
+	git := subj("git", func(s *SubjectSnap) { s.CastMembers = 0; s.Ideas = stocked })
+	eq(t, kinds(Decide(snap(withBusy(1), withSubjects(git)))), []string{"wait"})
+	eq(t, kinds(Decide(snap(withSpent(1-CostCast/2), withSubjects(git)))), []string{"wait"})
+	eq(t, kinds(Decide(snap(withSpent(1-CostCast), withSubjects(git)))), []string{"draft_cast"})
+	// The re-check of old days comes first.
+	git.Courses = []CourseSnap{live(func(c *CourseSnap) { c.Days = []DaySnap{day(1, "published", func(d *DaySnap) { d.Stale = true })} })}
+	eq(t, kinds(Decide(snap(withSubjects(git)))), []string{"recheck"})
+}

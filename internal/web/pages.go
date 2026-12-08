@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -30,6 +31,10 @@ func (s *Server) pageRoutes() {
 		m.HandleFunc("GET /"+l+"/review/{id}", s.lang(l, s.review))
 		m.HandleFunc("GET /"+l+"/review/{id}/{step}", s.lang(l, s.review))
 		m.HandleFunc("POST /"+l+"/me/review", s.lang(l, s.requestReview))
+		// Subject pages. Every fixed path above and in the other route files
+		// is more specific, so it still wins.
+		m.HandleFunc("GET /"+l+"/{subject}", s.lang(l, s.subjectHome))
+		m.HandleFunc("GET /"+l+"/{subject}/{page}", s.lang(l, s.subjectPage))
 	}
 	m.HandleFunc("POST /api/attempt", s.apiAttempt)
 	m.HandleFunc("POST /api/progress", s.apiProgress)
@@ -83,13 +88,81 @@ type homeData struct {
 	Items     []pathItem
 	Next      *pathItem
 	Placement bool
+	PlaceHref string
 	SignedIn  bool
 	Roster    []crew.Member
+	Subject   *learn.Subject // the subject page, nil on /{lang}
+	HeroTitle string
+	HeroLead  string
+	HeroCast  string     // the shelf label for a subject cast ("" for Linux)
+	Subjects  []subjCard // the card row, only with 2+ live subjects
+}
+
+// subjCard is one subject in the card row on /{lang}.
+type subjCard struct {
+	ID, Title, Tagline, Glyph, Accent string
+	Courses                           int
+}
+
+var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{3,8}$`)
+
+// liveSubjects are the subjects learners see. An error counts as none, so
+// the pages fall back to single-subject mode.
+func (s *Server) liveSubjects(ctx context.Context) []learn.Subject {
+	subs, err := s.Learn.Subjects(ctx, true)
+	if err != nil {
+		return nil
+	}
+	return subs
+}
+
+// subjectOf finds a subject a learner may open: live, or building for admins.
+func (s *Server) subjectOf(r *http.Request, id string) *learn.Subject {
+	sub, err := s.Learn.SubjectByID(r.Context(), id)
+	if err != nil || sub == nil {
+		return nil
+	}
+	if sub.Visible() {
+		return sub
+	}
+	if u := UserOf(r); sub.Status == "building" && u != nil && u.IsAdmin() {
+		return sub
+	}
+	return nil
 }
 
 func (s *Server) home(w http.ResponseWriter, r *http.Request, lang string) {
+	s.renderHome(w, r, lang, nil)
+}
+
+func (s *Server) subjectHome(w http.ResponseWriter, r *http.Request, lang string) {
+	sub := s.subjectOf(r, r.PathValue("subject"))
+	if sub == nil {
+		s.notFound(w, r, lang)
+		return
+	}
+	s.renderHome(w, r, lang, sub)
+}
+
+// subjectPage serves /{lang}/{subject}/{page}. Only "placement" exists. One
+// wildcard route avoids a pattern clash with /{lang}/c/{slug} and the rest.
+func (s *Server) subjectPage(w http.ResponseWriter, r *http.Request, lang string) {
+	sub := s.subjectOf(r, r.PathValue("subject"))
+	if sub == nil || r.PathValue("page") != "placement" {
+		s.notFound(w, r, lang)
+		return
+	}
+	s.placementIn(w, r, lang, sub)
+}
+
+// renderHome is the path page: all courses on /{lang}, or one subject's.
+func (s *Server) renderHome(w http.ResponseWriter, r *http.Request, lang string, sub *learn.Subject) {
 	ctx := r.Context()
-	entries, err := s.Learn.PathCourses(ctx, userID(r))
+	subID := ""
+	if sub != nil {
+		subID = sub.ID
+	}
+	entries, err := s.Learn.PathCoursesIn(ctx, userID(r), subID)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -108,7 +181,47 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request, lang string) {
 		return false
 	}
 	next, hasNext := learn.NextCourse(entries, done)
-	d := homeData{Placement: s.Learn.PlacementAvailable(ctx), SignedIn: UserOf(r) != nil, Roster: crew.Shelf()}
+	d := homeData{SignedIn: UserOf(r) != nil, Subject: sub, PlaceHref: "/" + lang + "/placement",
+		HeroTitle: i18n.T(lang, "heroTitle"), HeroLead: i18n.T(lang, "heroLead")}
+	title, path := i18n.T(lang, "siteName"), ""
+	if sub == nil {
+		d.Placement = s.Learn.PlacementAvailable(ctx)
+		d.Roster = crew.Shelf()
+		if live := s.liveSubjects(ctx); len(live) > 1 {
+			counts, _ := s.Learn.SubjectCounts(ctx)
+			for _, l := range live {
+				c := subjCard{ID: l.ID, Title: l.Title.Pick(lang), Tagline: l.Tagline.Pick(lang), Glyph: l.Glyph, Accent: l.Accent, Courses: counts[l.ID].Published}
+				if !hexColor.MatchString(c.Accent) {
+					c.Accent = "#ffb547"
+				}
+				d.Subjects = append(d.Subjects, c)
+			}
+		}
+	} else {
+		d.PlaceHref = "/" + lang + "/" + sub.ID + "/placement"
+		if banks, err := s.Learn.UsableBanks(ctx); err == nil {
+			for _, e := range entries {
+				if _, ok := banks[e.ID]; ok {
+					d.Placement = true
+					break
+				}
+			}
+		}
+		// Linux has its crew; other subjects show their cast when it exists.
+		if sub.ID == learn.DefaultSubject || sub.Pack == "linux" {
+			d.Roster = crew.Shelf()
+		} else if crew.HasCast(sub.ID) {
+			d.Roster = crew.ShelfOf(sub.ID)
+		}
+		// Linux keeps today's hero. Other subjects use their own words.
+		if sub.ID != learn.DefaultSubject {
+			d.HeroTitle = sub.Title.Pick(lang)
+			if t := sub.Tagline.Pick(lang); t != "" {
+				d.HeroLead = t
+			}
+		}
+		title, path = sub.Title.Pick(lang)+" · "+title, "/"+sub.ID
+	}
 	for i, e := range entries {
 		it := pathItem{PathEntry: e, Title: e.Title.Pick(lang), Summary: e.Summary.Pick(lang), Days: max(e.Total, e.Brief.Days), Crew: crews[e.ID], Index: i + 1}
 		switch {
@@ -128,20 +241,22 @@ func (s *Server) home(w http.ResponseWriter, r *http.Request, lang string) {
 			d.Next = &d.Items[i]
 		}
 	}
-	s.render(w, r, 200, "home", Page{Lang: lang, Title: i18n.T(lang, "siteName"), Path: "", Class: "home", Data: d})
+	s.render(w, r, 200, "home", Page{Lang: lang, Title: title, Path: path, Class: "home", Data: d})
 }
 
-// courseCrews: the commands each published course introduces, from the
-// day plans (cmd.* concepts), in order, without repeats.
+// courseCrews: the crew each published course introduces, from the day
+// plans (cmd.* concepts for Linux, <subject>.* for a cast), in order,
+// without repeats. Values are crew keys.
 func (s *Server) courseCrews(ctx context.Context) (map[int][]string, error) {
 	crewCache.mu.Lock()
 	defer crewCache.mu.Unlock()
-	if crewCache.data != nil && time.Since(crewCache.at) < time.Minute {
+	if crewCache.data != nil && time.Since(crewCache.at) < time.Minute && crewCache.v == crew.Version() {
 		return crewCache.data, nil
 	}
+	v := crew.Version()
 	out, err := s.loadCourseCrews(ctx)
 	if err == nil {
-		crewCache.data, crewCache.at = out, time.Now()
+		crewCache.data, crewCache.at, crewCache.v = out, time.Now(), v
 	}
 	return out, err
 }
@@ -151,6 +266,7 @@ var crewCache struct {
 	mu   sync.Mutex
 	data map[int][]string
 	at   time.Time
+	v    int64 // crew.Version when built
 }
 
 // ForgetCrews drops the cache after an admin change.
@@ -161,7 +277,7 @@ func ForgetCrews() {
 }
 
 func (s *Server) loadCourseCrews(ctx context.Context) (map[int][]string, error) {
-	rows, err := s.DB.Query(ctx, `select d.course_id, d.plan from course_days d join courses c on c.id = d.course_id where c.published order by d.course_id, d.day`)
+	rows, err := s.DB.Query(ctx, `select d.course_id, c.subject_id, d.plan from course_days d join courses c on c.id = d.course_id where c.published order by d.course_id, d.day`)
 	if err != nil {
 		return nil, err
 	}
@@ -169,11 +285,12 @@ func (s *Server) loadCourseCrews(ctx context.Context) (map[int][]string, error) 
 	out := map[int][]string{}
 	for rows.Next() {
 		var id int
+		var sub string
 		var p learn.DayPlan
-		if err := rows.Scan(&id, &p); err != nil {
+		if err := rows.Scan(&id, &sub, &p); err != nil {
 			return nil, err
 		}
-		for _, n := range crew.FromConcepts(p.IntroducedIDs()) {
+		for _, n := range crew.FromConceptsIn(sub, p.IntroducedIDs()) {
 			if !slices.Contains(out[id], n) {
 				out[id] = append(out[id], n)
 			}
@@ -214,6 +331,7 @@ type courseData struct {
 	Passed   bool
 	Resume   *dayRow
 	SignedIn bool
+	Subject  *courseLink // the course's subject (Slug is its id), only with 2+ live subjects
 }
 
 func (s *Server) loadCourse(ctx context.Context, r *http.Request, slug string) (*learn.Course, bool) {
@@ -272,7 +390,7 @@ func (s *Server) course(w http.ResponseWriter, r *http.Request, lang string) {
 			row.Title = wb.Title
 			row.Minutes = wb.EstimatedMinutes
 		}
-		row.Crew = crew.FromConcepts(dd.Plan.IntroducedIDs())
+		row.Crew = crew.FromConceptsIn(c.SubjectID, dd.Plan.IntroducedIDs())
 		for _, n := range row.Crew {
 			if !slices.Contains(d.Crew, n) {
 				d.Crew = append(d.Crew, n)
@@ -290,6 +408,13 @@ func (s *Server) course(w http.ResponseWriter, r *http.Request, lang string) {
 		if !d.Days[i].Done && d.Days[i].Unlock == learn.Open {
 			d.Resume = &d.Days[i]
 			break
+		}
+	}
+	if live := s.liveSubjects(ctx); len(live) > 1 {
+		for _, l := range live {
+			if l.ID == c.SubjectID {
+				d.Subject = &courseLink{l.ID, l.Title.Pick(lang)}
+			}
 		}
 	}
 	all, err := s.Learn.PublishedCourses(ctx)
@@ -345,7 +470,8 @@ type dayData struct {
 	Client      map[string]any
 	Base        string
 	Concept     bool
-	Review      int // review workbook id (0 for a course day)
+	Review      int    // review workbook id (0 for a course day)
+	Subject     string // the subject whose crew the lesson uses ("" or linux: the Linux crew)
 }
 
 func (s *Server) day(w http.ResponseWriter, r *http.Request, lang string) {
@@ -401,7 +527,7 @@ func (s *Server) day(w http.ResponseWriter, r *http.Request, lang string) {
 	}
 	base := fmt.Sprintf("/%s/c/%s/day/%d", lang, c.Slug, day.Day)
 	d := dayData{Course: *c, CourseTitle: c.Title.Pick(lang), Day: day, WB: wb, Translated: used == lang, Step: step, Index: idx, Base: base,
-		Completed: !prog[day.ID].CompletedAt.IsZero(), Concept: day.Lab() == "concept"}
+		Completed: !prog[day.ID].CompletedAt.IsZero(), Concept: day.Lab() == "concept", Subject: c.SubjectID}
 
 	// Unlock: signed-in learners are checked here; guests in the browser.
 	statuses, ids := make([]string, len(days)), make([]int, len(days))
@@ -451,10 +577,11 @@ func (s *Server) day(w http.ResponseWriter, r *http.Request, lang string) {
 		"lang": lang, "dayId": day.ID, "courseId": c.ID, "signedIn": uid != "", "base": base, "step": step,
 		"release": release, "prevDayIds": prevIDs, "completed": d.Completed, "concept": d.Concept,
 		"exercises": cex, "examples": cexample, "answers": answers, "prefix": strconv.Itoa(day.ID),
-		"user": map[string]any{"username": name, "displayName": display, "greeting": []string{i18n.T("en", "labHello", display, name), i18n.T("en", "labHelloSub")}},
-		"crew": crewClient(d.Crew, lang),
-		"met":  s.metNames(r.Context(), uid),
-		"t":    clientStrings(lang),
+		"user":    map[string]any{"username": name, "displayName": display, "greeting": []string{i18n.T("en", "labHello", display, name), i18n.T("en", "labHelloSub")}},
+		"crew":    crewClient(d.Crew, lang),
+		"subject": d.Subject,
+		"met":     s.metNames(r.Context(), uid),
+		"t":       clientStrings(lang),
 	}
 	title := wb.Title + " · " + d.CourseTitle
 	s.render(w, r, 200, "day", Page{Lang: lang, Title: title, Path: strings.TrimPrefix(base, "/"+lang) + stepSuffix(step), Class: "day", Data: d})
@@ -487,8 +614,11 @@ func stepSuffix(step string) string {
 	return "/" + step
 }
 
+// crewInfo is one crew member for the browser. Name is the key the browser
+// posts back ("ls", "git:commit"); Label is what learners see.
 type crewInfo struct {
 	Name   string `json:"name"`
+	Label  string `json:"label"`
 	Family string `json:"family"`
 	Color  string `json:"color"`
 }
@@ -497,7 +627,7 @@ func crewClient(names []string, lang string) []crewInfo {
 	out := []crewInfo{}
 	for _, n := range names {
 		c := crew.Get(n)
-		out = append(out, crewInfo{n, c.Family, c.Color()})
+		out = append(out, crewInfo{n, crew.NameOf(n), c.Family, c.Color()})
 	}
 	return out
 }
@@ -544,7 +674,8 @@ func (s *Server) fillLesson(d *dayData, wb *workbook.Workbook, prefix string, at
 			}
 		}
 	}
-	add(crew.FromConcepts(wb.ConceptsIntroduced)...)
+	sub := d.Subject
+	add(crew.FromConceptsIn(sub, wb.ConceptsIntroduced)...)
 	cex := []clientEx{}
 	cexample := []clientExample{}
 	for i := range wb.Sections {
@@ -553,12 +684,12 @@ func (s *Server) fillLesson(d *dayData, wb *workbook.Workbook, prefix string, at
 		case "exercise", "quiz":
 			continue
 		case "example":
-			names := crew.FromCommand(sec.Command)
+			names := crew.FromCode(sub, sec.Command)
 			add(names...)
 			cexample = append(cexample, clientExample{I: i, Setup: sec.Setup, Cmd: sec.Command})
 			d.Learn = append(d.Learn, sectionView{Section: sec, I: i, Crew: names})
 		case "flags":
-			d.Learn = append(d.Learn, sectionView{Section: sec, I: i, Crew: crew.FromCommand(sec.Command)})
+			d.Learn = append(d.Learn, sectionView{Section: sec, I: i, Crew: crew.FromCode(sub, sec.Command)})
 		default:
 			d.Learn = append(d.Learn, sectionView{Section: sec, I: i})
 		}
@@ -567,7 +698,7 @@ func (s *Server) fillLesson(d *dayData, wb *workbook.Workbook, prefix string, at
 		key := prefix + ":" + ex.ID
 		a := attempts[key]
 		v := exView{Section: ex, Key: key, SetupKey: strings.Replace(key, ":", "-x-", 1), N: i + 1, Challenge: ex == wb.Challenge, Passed: a.Passed, Used: a.Hints,
-			Crew: crew.FromCommand(ex.Solution)}
+			Crew: crew.FromCode(sub, ex.Solution)}
 		d.Exercises = append(d.Exercises, v)
 		cex = append(cex, clientEx{Key: key, SetupKey: v.SetupKey, Setup: ex.Setup, Check: ex.Check, Hints: len(ex.Hints), Concepts: ex.Concepts, Passed: a.Passed, Used: a.Hints})
 	}

@@ -7,7 +7,7 @@ import (
 	"github.com/xenycx/learn-linux/internal/jobs"
 )
 
-// Register adds the handlers of all 8 job types to the queue and sets
+// Register adds the handlers of all 9 job types to the queue and sets
 // q.OnFail to put days, banks and courses back in a state the admin can act
 // on. Port of runJob and the catch block in src/lib/server/jobs.ts.
 func Register(q *jobs.Queue, d Deps) {
@@ -21,7 +21,8 @@ func Register(q *jobs.Queue, d Deps) {
 		return nil, d.TranslateDay(ctx, RunOf(j), j.Int("dayId"))
 	})
 	q.Handle(jobs.SuggestCourses, func(ctx context.Context, j *jobs.Job) (any, error) {
-		return d.SuggestCourses(ctx, RunOf(j))
+		sub, _ := j.Payload["subjectId"].(string)
+		return d.SuggestCourses(ctx, RunOf(j), sub)
 	})
 	q.Handle(jobs.WriteReview, func(ctx context.Context, j *jobs.Job) (any, error) {
 		return nil, d.WriteReview(ctx, RunOf(j), j.Int("reviewId"))
@@ -32,6 +33,10 @@ func Register(q *jobs.Queue, d Deps) {
 	q.Handle(jobs.RecheckDays, func(ctx context.Context, j *jobs.Job) (any, error) {
 		// VM only, no AI. Day by day, and it stops when the job is cancelled.
 		return d.RecheckDays(ctx, RunOf(j), j.Int("courseId"), truthy(j.Payload["force"]))
+	})
+	q.Handle(jobs.DraftCast, func(ctx context.Context, j *jobs.Job) (any, error) {
+		sub, _ := j.Payload["subjectId"].(string)
+		return d.DraftCast(ctx, RunOf(j), sub)
 	})
 	q.Handle(jobs.GenerateCourse, func(ctx context.Context, j *jobs.Job) (any, error) {
 		return d.generateCourse(ctx, j)

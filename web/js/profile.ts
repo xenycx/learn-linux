@@ -230,13 +230,14 @@ if (pv && pform) {
 		const tile = fav?.closest<HTMLElement>('.cp-m');
 		const color = tile?.style.getPropertyValue('--rib') || '';
 		const faceSvg = tile?.querySelector('svg.face')?.outerHTML ?? '';
+		const label = tile?.querySelector('code')?.textContent || name; // "commit" for git:commit
 		pv.style.setProperty('--rib', color || 'var(--nav)');
 		const ft = pv.querySelector<HTMLElement>('[data-pv-fav]');
 		if (ft) {
 			ft.hidden = !name;
 			ft.style.setProperty('--rib', color || 'var(--nav)');
 			const code = ft.querySelector('code');
-			if (code) code.textContent = name;
+			if (code) code.textContent = label;
 		}
 		if (name !== lastFav) {
 			const first = lastFav === null;
@@ -249,7 +250,7 @@ if (pv && pform) {
 				if (name) {
 					nm.textContent = '';
 					const c = document.createElement('code');
-					c.textContent = name;
+					c.textContent = label;
 					nm.append(c);
 				} else nm.textContent = form.querySelector('.cp-none span')?.textContent ?? '';
 				if (faceSvg) {
@@ -262,6 +263,29 @@ if (pv && pform) {
 		}
 		const kind = form.querySelector<HTMLInputElement>('input[name="avatar"]:checked')?.value;
 		for (const a of $$('[data-pv-ava]', pv)) a.hidden = a.dataset.pvAva !== kind;
+
+		// looks: accent colour, banner, interests
+		const acc = document.querySelector<HTMLInputElement>('input[name="accent"]:checked')?.dataset.accentIn || '';
+		const rib = acc || color || 'var(--nav)';
+		pv.style.setProperty('--rib', rib);
+		for (const b of $$('[data-rib-box]')) {
+			b.style.setProperty('--rib', rib);
+			b.style.setProperty('--acc', rib);
+		}
+		const bn = document.querySelector<HTMLInputElement>('input[name="banner"]:checked')?.value ?? '';
+		const pb = pv.querySelector<HTMLElement>('[data-pv-banner]');
+		if (pb) {
+			pb.className = 'pv-banner lc-banner' + (bn ? ' bn-' + bn : '');
+			pb.hidden = !bn;
+		}
+		const ints = pv.querySelector<HTMLElement>('[data-pv-ints]');
+		if (ints) {
+			const words = $$<HTMLInputElement>('input[name="interest"]:checked', form).map((i) => i.parentElement?.textContent?.trim() ?? '');
+			const own = (form.querySelector<HTMLInputElement>('[data-ints-own]')?.value ?? '').split(',').map((w) => w.trim().replace(/^#+/, '')).filter(Boolean);
+			const all = [...new Set([...words, ...own])].slice(0, 8);
+			ints.replaceChildren(...all.map((w) => Object.assign(document.createElement('li'), { textContent: w })));
+			ints.hidden = !all.length;
+		}
 	};
 	let bumpT = 0;
 	const bump = () => {
@@ -277,6 +301,21 @@ if (pv && pform) {
 		bump();
 	});
 	form.addEventListener('change', update);
+	const looks = document.getElementById('looks');
+	looks?.addEventListener('change', () => {
+		update();
+		bump();
+	});
+	// at most 8 interests: grey out the rest
+	const capInts = () => {
+		const boxes = $$<HTMLInputElement>('input[name="interest"]', form);
+		const own = (form.querySelector<HTMLInputElement>('[data-ints-own]')?.value ?? '').split(',').filter((w) => w.trim()).length;
+		const full = boxes.filter((b) => b.checked).length + own >= 8;
+		for (const b of boxes) b.disabled = full && !b.checked;
+	};
+	form.addEventListener('change', capInts);
+	form.querySelector('[data-ints-own]')?.addEventListener('input', capInts);
+	capInts();
 	document.querySelector('[data-pv-in="handle"]')?.addEventListener('input', update);
 	update();
 

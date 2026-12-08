@@ -5,6 +5,7 @@ import (
 	"html"
 	"html/template"
 	"strings"
+	"sync"
 
 	"github.com/xenycx/learn-linux/internal/crew"
 	"github.com/yuin/goldmark"
@@ -24,17 +25,58 @@ var md = newMD(false)
 // (quiz answers): a button inside a button is split apart by the browser.
 var mdStatic = newMD(true)
 
-func newMD(static bool) goldmark.Markdown {
+func newMD(static bool) goldmark.Markdown { return newMDIn(static, "") }
+
+// newMDIn renders chips for a subject's cast. "" is the Linux crew.
+func newMDIn(static bool, subject string) goldmark.Markdown {
 	return goldmark.New(
 		goldmark.WithExtensions(extension.Table, extension.Strikethrough),
 		goldmark.WithRendererOptions(
 			ghtml.WithXHTML(),
-			renderer.WithNodeRenderers(util.Prioritized(chipRenderer{static}, 100)),
+			renderer.WithNodeRenderers(util.Prioritized(chipRenderer{static, subject}, 100)),
 		),
 	)
 }
 
-type chipRenderer struct{ static bool }
+// subject renderers, made on first use.
+var mdSubjects sync.Map // "subject|static" -> goldmark.Markdown
+
+func mdFor(subject string, static bool) goldmark.Markdown {
+	if subject == "" || subject == crew.Linux {
+		if static {
+			return mdStatic
+		}
+		return md
+	}
+	k := subject + "|n"
+	if static {
+		k = subject + "|s"
+	}
+	if m, ok := mdSubjects.Load(k); ok {
+		return m.(goldmark.Markdown)
+	}
+	m, _ := mdSubjects.LoadOrStore(k, newMDIn(static, subject))
+	return m.(goldmark.Markdown)
+}
+
+type chipRenderer struct {
+	static  bool
+	subject string // "" for the Linux crew
+}
+
+// owner is the crew key a code span belongs to ("" when none). Linux looks
+// at the first word; a subject cast at any word of the span.
+func (cr chipRenderer) owner(code string) string {
+	if cr.subject == "" {
+		first := strings.Fields(code)
+		if len(first) > 0 && crew.Known(first[0]) {
+			return first[0]
+		}
+		return ""
+	}
+	k, _ := crew.ChipOf(cr.subject, code)
+	return k
+}
 
 func (cr chipRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 	reg.Register(ast.KindCodeSpan, func(w util.BufWriter, src []byte, n ast.Node, entering bool) (ast.WalkStatus, error) {
@@ -50,9 +92,7 @@ func (cr chipRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 			}
 		}
 		code := b.String()
-		first := strings.Fields(code)
-		if len(first) > 0 && crew.Known(first[0]) {
-			name := first[0]
+		if name := cr.owner(code); name != "" {
 			tag := `button type="button" data-type="` + html.EscapeString(code) + `"`
 			end := `button`
 			if cr.static {
@@ -71,6 +111,11 @@ func (cr chipRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 func markdown(src string) template.HTML { return render(md, src) }
 
 func markdownStatic(src string) template.HTML { return render(mdStatic, src) }
+
+// markdownIn and markdownStaticIn draw chips for the subject's cast.
+func markdownIn(src, subject string) template.HTML { return render(mdFor(subject, false), src) }
+
+func markdownStaticIn(src, subject string) template.HTML { return render(mdFor(subject, true), src) }
 
 func render(m goldmark.Markdown, src string) template.HTML {
 	var b bytes.Buffer

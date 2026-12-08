@@ -1,0 +1,94 @@
+{{define "crumbs"}}<nav class="crumbs" aria-label="Breadcrumb"><a href="/admin">Admin</a> / <a href="/admin/subjects">Subjects</a> / <a href="/admin/subjects/{{.Data.Sub.ID}}">{{.Data.Sub.Title.Pick "en"}}</a></nav>{{end}}
+{{define "main"}}{{$d := .Data}}{{$base := printf "/admin/subjects/%s/cast" $d.Sub.ID}}
+<div class="ahead"><div>
+  <h1><span class="sglyph mono" style="--sa: {{$d.Colour}}" aria-hidden="true">{{$d.Sub.Glyph}}</span> {{$d.Sub.Title.Pick "en"}} cast{{if not $d.Linux}} <span class="count">{{$d.Count}}</span>{{end}}</h1>
+  {{if $d.Linux}}<p class="sub">Linux has the built-in crew.</p>
+  {{else}}<p class="sub">The characters learners meet in this subject: its commands, keywords or functions. The AI drafts the cast and it goes live at once. Edits here show right away.{{if $d.Hidden}} {{$d.Hidden}} hidden.{{end}}</p>{{end}}
+  </div>
+  <div class="row-actions">
+    {{if and (not $d.Linux) $d.Count}}
+    <form method="post" action="{{$base}}/draft" data-confirm="Redraft the whole cast?" data-confirm-body="The AI writes a new cast. It replaces this one, with all your edits, hidden members and family titles. About $0.01." data-confirm-yes="Redraft" data-danger>
+      <button class="btn small" {{if $d.Busy}}disabled{{end}} data-pending="Queuing...">{{icon "spark" 14}} Redraft with AI</button></form>
+    {{end}}
+    <a class="btn small" href="/admin/subjects/{{$d.Sub.ID}}">Subject</a>
+  </div>
+</div>
+{{template "flash" $d.Flash}}
+{{with $d.Error}}<p class="aerr" role="alert">{{.}}</p>{{end}}
+{{with $d.Job}}{{if .Busy}}<p class="cast-job mono"><span class="cast-pulse" aria-hidden="true"></span> Drafting now, <a href="/admin/jobs/{{.ID}}">job #{{.ID}}</a>. Reload in a minute.</p>
+{{else if eq .Status "failed"}}<p class="cast-job mono bad">Last draft failed: {{.Error}} <a href="/admin/jobs/{{.ID}}">job #{{.ID}}</a></p>{{end}}{{end}}
+
+{{if $d.Linux}}
+<section class="panel"><div class="aempty"><b>The Linux crew is built in.</b><p>Its members live in the code, so there is nothing to edit here.</p></div></section>
+{{else if not $d.Count}}
+<section class="panel"><div class="aempty cast-empty"><b>No cast yet.</b>
+  <p>The autopilot drafts one when this subject is building or live and its autopilot is on. You can draft it now.</p>
+  <form method="post" action="{{$base}}/draft" data-confirm="Draft a cast with AI?" data-confirm-body="About $0.01. It goes live as soon as it is ready." data-confirm-yes="Draft">
+    <button class="btn small go" {{if $d.Busy}}disabled{{end}} data-pending="Queuing...">{{icon "spark" 14}} Draft with AI</button></form>
+</div></section>
+{{else}}
+
+<section class="panel" aria-labelledby="c-fams">
+  <h2 id="c-fams">Families <span class="count">{{len $d.Families}}</span></h2>
+  <div class="cast-fams">
+    {{range $d.Families}}<form method="post" action="{{$base}}/family" class="cast-fam">
+      <input type="hidden" name="key" value="{{.Key}}">
+      <span class="cast-dot" style="--c: {{.Colour}}" aria-hidden="true"></span>
+      <code class="mono">{{.Key}}</code>
+      <input name="title_en" required maxlength="40" value="{{index .Title "en"}}" aria-label="{{.Key}} title, English" placeholder="English">
+      <input name="title_ka" maxlength="40" value="{{index .Title "ka"}}" aria-label="{{.Key}} title, Georgian" placeholder="Georgian" lang="ka">
+      <button class="btn small">Save</button>
+    </form>{{end}}
+  </div>
+</section>
+
+{{range $g := $d.Groups}}
+<section class="panel cast-group" style="--c: {{$g.Colour}}" aria-labelledby="cg-{{$g.Key}}">
+  <h2 id="cg-{{$g.Key}}"><span class="cast-dot" aria-hidden="true"></span> {{$g.Label "en"}} <span class="count">{{len $g.Members}}</span></h2>
+  {{if $g.Members}}<ul class="cast-list">
+    {{range $m := $g.Members}}<li class="cast-m{{if $m.Hidden}} is-hidden{{end}}">
+      <span class="cast-face">{{face $m.Key 44}}</span>
+      <div class="cast-main">
+        <div class="cast-top"><b class="mono">{{$m.Name}}</b>{{if $m.Year}} <span class="mono dim">{{$m.Year}}</span>{{end}}{{if $m.Hidden}} <span class="st">hidden</span>{{end}}</div>
+        <p>{{index $m.Line "en"}}</p>
+        {{with index $m.Line "ka"}}<p class="dim" lang="ka">{{.}}</p>{{else}}<p class="dim">No Georgian line</p>{{end}}
+        <details class="cast-edit"><summary>Edit</summary>
+          <form method="post" action="{{$base}}/member" class="aform">
+            <input type="hidden" name="name" value="{{$m.Name}}">
+            <div class="grid2">
+              <label>Family <select name="family">{{range $d.Families}}<option value="{{.Key}}" {{if eq .Key $m.Family}}selected{{end}}>{{.Label "en"}}</option>{{end}}</select></label>
+              <label><span>Year <small>0 if unsure</small></span><input name="year" type="number" min="0" max="2100" value="{{$m.Year}}"></label>
+            </div>
+            <label>Line, English <input name="en" required maxlength="90" value="{{index $m.Line "en"}}"></label>
+            <label>Line, Georgian <input name="ka" maxlength="90" lang="ka" value="{{index $m.Line "ka"}}"></label>
+            <button class="btn small go" data-pending="Saving...">Save</button>
+          </form>
+        </details>
+      </div>
+      <div class="cast-acts">
+        <form method="post" action="{{$base}}/hide"><input type="hidden" name="name" value="{{$m.Name}}"><button class="btn small">{{if $m.Hidden}}Show{{else}}Hide{{end}}</button></form>
+        <form method="post" action="{{$base}}/delete" data-confirm="Delete {{$m.Name}}?" data-confirm-body="It leaves the cast for good. Hide it instead to keep it." data-confirm-yes="Delete" data-danger>
+          <input type="hidden" name="name" value="{{$m.Name}}"><button class="btn small danger">Delete</button></form>
+      </div>
+    </li>{{end}}
+  </ul>{{else}}<p class="dim small">No members in this family.</p>{{end}}
+</section>
+{{end}}
+
+<section class="panel" aria-labelledby="c-add">
+  <h2 id="c-add">{{icon "plus" 18}} Add a member</h2>
+  <form method="post" action="{{$base}}/add" class="aform">
+    <div class="grid3">
+      <label><span>Name <small>as in code</small></span><input name="name" class="mono" required pattern="[a-z][a-z0-9_\-]{0,23}" maxlength="24" placeholder="commit"></label>
+      <label>Family <select name="family">{{range $d.Families}}<option value="{{.Key}}">{{.Label "en"}}</option>{{end}}</select></label>
+      <label><span>Year <small>0 if unsure</small></span><input name="year" type="number" min="0" max="2100" placeholder="0"></label>
+    </div>
+    <div class="grid2">
+      <label>Line, English <input name="en" required maxlength="90"></label>
+      <label>Line, Georgian <input name="ka" maxlength="90" lang="ka"></label>
+    </div>
+    <button class="btn small go" data-pending="Adding...">Add member</button>
+  </form>
+</section>
+{{end}}
+{{end}}

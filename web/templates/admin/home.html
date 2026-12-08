@@ -17,9 +17,15 @@
 <section class="panel pilot off"><p class="dim">{{icon "spark" 14}} The autopilot is not connected in this server yet.</p></section>
 {{end}}
 
+{{if $d.Subjects}}<nav class="schips" aria-label="Filter by subject">
+  <span class="dim small">Subject</span>
+  <a href="/admin" class="schip"{{if not $d.Filter}} aria-current="true"{{end}}>All</a>
+  {{range $d.SubjectList}}<a href="/admin?subject={{.ID}}" class="schip" style="--sa: {{.Colour}}"{{if eq .ID $d.Filter}} aria-current="true"{{end}}><span class="mono">{{.Glyph}}</span> {{.Title}}</a>{{end}}
+</nav>{{end}}
+
 <section class="panel" aria-labelledby="courses-h" data-fold="a-courses">
   <div class="phead">
-    <h2 id="courses-h">All courses</h2>
+    <h2 id="courses-h">{{if $d.Filter}}{{with index $d.Subjects $d.Filter}}{{.Title.Pick "en"}} courses{{end}} <span class="count">{{len $d.Courses}}</span>{{else}}All courses{{end}}</h2>
     <div class="row-actions">
       {{if $d.Courses}}<span class="dim small">{{if $d.Rechecks}}Re-checking days in the lab...{{else if $d.Stale}}{{$d.Stale}} {{plural $d.Stale "day uses" "days use"}} older lab rules.{{else if $d.Flagged}}{{$d.Flagged}} {{plural $d.Flagged "day waits" "days wait"}} for a rewrite.{{else}}Every day passes the lab rules.{{end}}</span>{{end}}
       <button class="btn small go" data-open="d-new">{{icon "spark" 14}} New course</button>
@@ -36,7 +42,7 @@
     <span class="cid mono">#{{pad2 .ID}}</span>
     <div class="ct">
       <a class="cname" href="/admin/courses/{{.ID}}">{{.Name}}</a>
-      <span class="meta mono">{{.Brief.Level}} · {{.PrimaryLang}}{{if .Settings.Translate}} &gt; {{.Other}}{{end}} · {{release .Settings.Release}}</span>
+      <span class="meta mono">{{if $d.Subjects}}{{with index $d.Subjects .SubjectID}}<span class="stag" style="--sa: {{.Colour}}" title="Subject">{{.Glyph}} {{.ID}}</span>{{else}}<span class="stag" style="--sa: #888" title="Unknown subject">{{.SubjectID}}</span>{{end}}{{end}}{{.Brief.Level}} · {{.PrimaryLang}}{{if .Settings.Translate}} &gt; {{.Other}}{{end}} · {{release .Settings.Release}}</span>
     </div>
     <div class="cstate">
       {{template "status" .Status}}
@@ -59,7 +65,7 @@
 {{end}}
 </ul>
 {{else}}
-<div class="aempty">{{icon "terminal" 20}}<b>No courses yet.</b><p>Create one, or turn on the autopilot.</p></div>
+<div class="aempty">{{icon "terminal" 20}}<b>No courses {{if $d.Filter}}in this subject {{end}}yet.</b><p>Create one, or turn on the autopilot.</p></div>
 {{end}}
 </section>
 
@@ -67,14 +73,17 @@
   <div class="phead"><h2 id="ideas-h">{{icon "bulb" 18}} Course ideas {{with $d.Ideas}}<span class="count">{{len .}}</span>{{end}}</h2>
   <div class="row-actions">
     {{with $d.Rejected}}<button class="btn small" data-open="d-rejected">Rejected <span class="mono dim">{{len .}}</span></button>{{end}}
-    <form method="post" action="/admin/suggest"><button class="btn small" {{if $d.Suggests}}disabled{{end}} data-pending="Asking the AI...">{{icon "spark" 14}} {{if $d.Suggests}}Thinking...{{else}}Suggest courses{{end}}</button></form>
+    <form method="post" action="/admin/suggest">{{if $d.Filter}}<input type="hidden" name="filter" value="1">{{end}}
+      {{if $d.Subjects}}<label class="sr" for="sug-subj">Subject to suggest for</label><select id="sug-subj" name="subjectId" class="sel small">{{range $d.SubjectList}}<option value="{{.ID}}" {{if eq .ID $d.NewSubject}}selected{{end}}>{{.Title}}</option>{{end}}</select>
+      {{else}}<input type="hidden" name="subjectId" value="{{$d.NewSubject}}">{{end}}
+      <button class="btn small" {{if $d.Suggests}}disabled{{end}} data-pending="Asking the AI...">{{icon "spark" 14}} {{if $d.Suggests}}Thinking...{{else}}Suggest courses{{end}}</button></form>
   </div></div>
   {{if $d.Ideas}}
   <ul class="ideas">
   {{range $d.Ideas}}
     <li>
       <div class="it">
-        <b>{{.Title}}</b> <span class="mono dim">{{.Level}} · {{.Days}} days</span>
+        {{if $d.Subjects}}{{with index $d.Subjects .SubjectID}}<span class="stag" style="--sa: {{.Colour}}" title="Subject">{{.Glyph}} {{.ID}}</span>{{else}}<span class="stag" style="--sa: #888" title="Unknown subject">{{.SubjectID}}</span>{{end}}{{end}}<b>{{.Title}}</b> <span class="mono dim">{{.Level}} · {{.Days}} days</span>
         <p>{{.Goal}}</p>
         {{with .Prereqs}}<p class="dim small">After: {{join . ", "}}</p>{{end}}
       </div>
@@ -95,7 +104,7 @@
     </li>
   {{end}}
   </ul>
-  {{else}}<div class="aempty">{{icon "bulb" 20}}<b>No ideas in stock.</b><p>Ask the AI for ideas that continue the path.</p></div>{{end}}
+  {{else}}<div class="aempty">{{icon "bulb" 20}}<b>No ideas {{if $d.Filter}}for this subject {{end}}in stock.</b><p>Ask the AI for ideas that continue the path.</p></div>{{end}}
 </section>
 
 <section class="panel" aria-labelledby="jobs-h" data-fold="a-jobs">
@@ -114,11 +123,13 @@
 </dialog>
 {{end}}
 
-<dialog id="d-new" class="dlg wide" aria-labelledby="new-h"{{if $d.FormIdea}} data-autoopen{{end}}>
+<dialog id="d-new" class="dlg wide" aria-labelledby="new-h"{{if or $d.FormIdea $d.OpenNew}} data-autoopen{{end}}>
   {{$i := $d.FormIdea}}
   <form method="post" action="/admin/create" class="aform">
     <header><h2 id="new-h">{{icon "spark" 18}} New course</h2>{{template "x"}}</header>
     {{if $i}}<p class="dim small">From idea #{{$i.ID}}.</p><input type="hidden" name="ideaId" value="{{$i.ID}}">{{end}}
+    {{if gt (len $d.SubjectList) 1}}<label>Subject <select name="subjectId" data-subj-select>{{range $d.SubjectList}}<option value="{{.ID}}" {{if eq .ID $d.NewSubject}}selected{{end}}>{{.Title}} ({{.ID}})</option>{{end}}</select></label>
+    {{else}}<input type="hidden" name="subjectId" value="{{$d.NewSubject}}">{{end}}
     <label>Title <input name="title" required minlength="3" maxlength="120" placeholder="awk: from zero to one-liners" value="{{if $i}}{{$i.Title}}{{end}}"></label>
     <label>Goal <textarea name="goal" rows="2" required minlength="5" maxlength="600" placeholder="Read and filter log files with awk without looking things up">{{if $i}}{{$i.Goal}}{{end}}</textarea></label>
     <div class="grid3">
@@ -131,8 +142,8 @@
       <label>Release <select name="release"><option value="all">All days at once</option><option value="on_complete">After finishing previous</option><option value="daily">One per day</option></select></label>
       <label class="check"><input type="checkbox" name="translate" checked> Translate to the other language</label>
     </div>
-    {{if $d.Courses}}<fieldset><legend>Needs these courses first</legend>
-      {{range $d.Courses}}<label class="check"><input type="checkbox" name="prereqs" value="{{.ID}}"{{if $i}}{{if has $i.Prereqs .Name}} checked{{end}}{{end}}> {{.Name}}</label>{{end}}
+    {{if $d.AllCourses}}<fieldset><legend>Needs these courses first</legend>
+      {{range $d.AllCourses}}<label class="check"><input type="checkbox" name="prereqs" value="{{.ID}}"{{if $i}}{{if has $i.Prereqs .Name}} checked{{end}}{{end}}> {{.Name}}{{if $d.Subjects}} <span class="stag" data-subj="{{.SubjectID}}" title="From another subject"{{if eq .SubjectID $d.NewSubject}} hidden{{end}}>{{.SubjectID}}</span>{{end}}</label>{{end}}
     </fieldset>{{end}}
     <label>Notes for the AI <textarea name="notes" rows="3" placeholder="Focus on log analysis. Use realistic web server logs.">{{if $i}}{{$i.Rationale}}{{end}}</textarea></label>
     <footer><span class="dim small">Planning costs about $0.02.</span><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go" data-pending="Creating...">Create and plan</button></footer>

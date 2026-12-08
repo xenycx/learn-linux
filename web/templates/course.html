@@ -1,4 +1,4 @@
-{{define "crumbs"}}<nav class="crumbs" aria-label="breadcrumb"><a href="/{{.Lang}}">{{.T "courses"}}</a></nav>{{end}}
+{{define "crumbs"}}<nav class="crumbs" aria-label="breadcrumb"><a href="/{{.Lang}}">{{.T "courses"}}</a>{{with .Data.Subject}}<span class="sep">/</span><a href="/{{$.Lang}}/{{.Slug}}">{{.Title}}</a>{{end}}</nav>{{end}}
 {{define "main"}}{{$d := .Data}}{{$p := .}}{{$lang := .Lang}}
 <header class="course-top">
   <div>
@@ -7,7 +7,7 @@
     <div class="facts">
       <span>{{.T (printf "level.%s" (lower $d.Course.Brief.Level))}}</span>
       <span class="num">{{.T "days" (len $d.Days)}}</span>
-      {{if $d.Crew}}<span class="num">{{.T "newCrew" (len $d.Crew)}}</span>{{end}}
+      {{if $d.Crew}}<span class="num">{{.T (crewWord $d.Course.SubjectID "newCrew") (len $d.Crew)}}</span>{{end}}
       {{if $d.Passed}}<span style="color:var(--ok)">{{.T "passedByTest"}}</span>{{end}}
     </div>
   </div>
@@ -19,7 +19,7 @@
   </div>
 </header>
 <div class="course-body">
-  {{if $d.Crew}}<div class="lineup" aria-label="{{.T "newCrew" (len $d.Crew)}}">{{range $d.Crew}}{{template "member" (mem . $lang true)}}{{end}}</div>{{end}}
+  {{if $d.Crew}}<div class="lineup" aria-label="{{.T (crewWord $d.Course.SubjectID "newCrew") (len $d.Crew)}}">{{range $d.Crew}}{{template "member" (mem . $lang true)}}{{end}}</div>{{end}}
   <ol class="days">
     {{range $d.Days}}
     <li class="{{if .Done}}done{{end}}">

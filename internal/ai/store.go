@@ -151,8 +151,9 @@ func (d Deps) daysOf(ctx context.Context, courseID int, where string, args ...an
 	return out, rows.Err()
 }
 
-func (d Deps) glossary(ctx context.Context) ([]GlossaryEntry, error) {
-	rows, err := d.DB.Query(ctx, `select en, ka from glossary`)
+// glossary is the shared glossary ('*') plus the subject's own terms.
+func (d Deps) glossary(ctx context.Context, subjectID string) ([]GlossaryEntry, error) {
+	rows, err := d.DB.Query(ctx, `select en, ka from glossary where subject_id in ($1, '*')`, subjectID)
 	if err != nil {
 		return nil, err
 	}

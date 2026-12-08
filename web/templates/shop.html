@@ -95,6 +95,32 @@
         {{end}}
       </div>
     </section>
+
+    <section aria-labelledby="sh-banner" id="sh-banner-s">
+      <div class="sec-head"><h2 id="sh-banner">{{icon "palette" 20}} {{.T "shopBanner"}}</h2></div>
+      <p class="dim small sec-lead">{{.T "item.banner.d"}}</p>
+      <div class="looks banners">
+        {{range $v.Banners}}
+        <article class="look banner-look{{if .On}} on{{end}}">
+          <div class="lc-banner bn-{{slice .ID 7}}" aria-hidden="true"></div>
+          <div class="look-foot"><span>{{.Name}}</span>{{template "look-btn" (dict "P" $p "I" . "V" $v)}}</div>
+        </article>
+        {{end}}
+      </div>
+    </section>
+
+    <section aria-labelledby="sh-backdrop" id="sh-backdrop-s">
+      <div class="sec-head"><h2 id="sh-backdrop">{{icon "palette" 20}} {{.T "shopBackdrop"}}</h2></div>
+      <p class="dim small sec-lead">{{.T "item.backdrop.d"}}</p>
+      <div class="looks backdrops">
+        {{range $v.Backdrops}}
+        <article class="look backdrop-look{{if .On}} on{{end}}">
+          <div class="bd-art bd-{{slice .ID 9}}" aria-hidden="true"></div>
+          <div class="look-foot"><span>{{.Name}}</span>{{template "look-btn" (dict "P" $p "I" . "V" $v)}}</div>
+        </article>
+        {{end}}
+      </div>
+    </section>
   </div>
 
   <aside class="shop-side">

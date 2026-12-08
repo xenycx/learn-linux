@@ -29,6 +29,11 @@ func (s *Server) adminRoutes() {
 	m.HandleFunc("GET /admin", s.admin(s.adminHome))
 	m.HandleFunc("GET /admin/courses/{id}", s.admin(s.adminCourse))
 	m.HandleFunc("GET /admin/jobs/{id}", s.admin(s.adminJob))
+	m.HandleFunc("GET /admin/subjects", s.admin(s.adminSubjects))
+	m.HandleFunc("GET /admin/subjects/new", s.admin(s.adminSubjectNew))
+	m.HandleFunc("POST /admin/subjects/new", s.admin(s.adminSubjectSave))
+	m.HandleFunc("GET /admin/subjects/{id}", s.admin(s.adminSubjectEdit))
+	m.HandleFunc("POST /admin/subjects/{id}", s.admin(s.adminSubjectSave))
 	m.HandleFunc("GET /admin/api/live", s.admin(s.adminLive))
 	m.HandleFunc("POST /admin/{action}", s.admin(s.adminHomeAction))
 	m.HandleFunc("POST /admin/courses/{id}/{action}", s.admin(s.adminCourseAction))
@@ -137,7 +142,7 @@ func (s *Server) spend(ctx context.Context) (sp spend, err error) {
 	return
 }
 
-const courseColsAdmin = `id, slug, title, summary, brief, primary_lang, prereq_course_ids, settings, status, published, position, created_at`
+const courseColsAdmin = `id, slug, title, summary, brief, primary_lang, prereq_course_ids, settings, status, published, position, created_at, subject_id`
 
 func (s *Server) courseByID(ctx context.Context, id int) (*learn.Course, error) {
 	c, err := scanCourseRow(s.DB.QueryRow(ctx, `select `+courseColsAdmin+` from courses where id = $1`, id))
@@ -149,7 +154,7 @@ func (s *Server) courseByID(ctx context.Context, id int) (*learn.Course, error) 
 
 func scanCourseRow(r pgx.Row) (*learn.Course, error) {
 	var c learn.Course
-	err := r.Scan(&c.ID, &c.Slug, &c.Title, &c.Summary, &c.Brief, &c.PrimaryLang, &c.PrereqIDs, &c.Settings, &c.Status, &c.Published, &c.Pos, &c.CreatedAt)
+	err := r.Scan(&c.ID, &c.Slug, &c.Title, &c.Summary, &c.Brief, &c.PrimaryLang, &c.PrereqIDs, &c.Settings, &c.Status, &c.Published, &c.Pos, &c.CreatedAt, &c.SubjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -181,6 +186,7 @@ type idea struct {
 	Days      int
 	Rationale string
 	Prereqs   []string
+	SubjectID string
 }
 
 type adminHomeData struct {
@@ -197,6 +203,18 @@ type adminHomeData struct {
 	Flash    string
 	FormIdea *idea
 	Rejected []idea
+	// Subjects is filled only when more than one subject exists, so course
+	// rows and ideas show a subject tag, and the filter chips show, only then.
+	Subjects map[string]*adminSubjectRow
+	// SubjectList is every subject in order (selects).
+	SubjectList []subjectRef
+	// Filter is the ?subject= filter for courses and ideas ("" = all).
+	Filter string
+	// NewSubject is the subject the new-course form and Suggest start with.
+	NewSubject string
+	// AllCourses is every course (the prereq picker), Courses the filtered list.
+	AllCourses []adminCourseRow
+	OpenNew    bool
 }
 
 func releaseLabel(r string) string {
@@ -257,29 +275,62 @@ func (s *Server) adminHome(w http.ResponseWriter, r *http.Request) {
 		d.Stale += cs[i].Stats.Stale
 		d.Flagged += cs[i].Stats.Flagged
 	}
-	d.Courses = cs
-	irows, err := s.DB.Query(ctx, `select id, title, goal, level, days, rationale, prereqs from course_ideas where not used order by id desc limit 20`)
+	d.AllCourses = cs
+	d.NewSubject = learn.DefaultSubject
+	if subs, err := s.Learn.Subjects(ctx, false); err != nil {
+		logErr(r, err)
+	} else {
+		for _, sub := range subs {
+			row := adminSubjectRow{Subject: sub}
+			d.SubjectList = append(d.SubjectList, subjectRef{ID: sub.ID, Title: sub.Title.Pick("en"), Glyph: sub.Glyph, Colour: row.Colour()})
+		}
+		if len(subs) > 1 {
+			d.Subjects = map[string]*adminSubjectRow{}
+			for _, sub := range subs {
+				d.Subjects[sub.ID] = &adminSubjectRow{Subject: sub}
+			}
+		}
+	}
+	q := r.URL.Query()
+	if f := q.Get("subject"); f != "" && d.Subjects[f] != nil {
+		d.Filter, d.NewSubject = f, f
+	} else if f != "" {
+		for _, sub := range d.SubjectList {
+			if sub.ID == f {
+				d.NewSubject = f
+			}
+		}
+	}
+	d.OpenNew = q.Get("new") == "1"
+	for _, c := range cs {
+		if d.Filter == "" || c.SubjectID == d.Filter {
+			d.Courses = append(d.Courses, c)
+		}
+	}
+	irows, err := s.DB.Query(ctx, `select id, title, goal, level, days, rationale, prereqs, subject_id from course_ideas
+		where not used and ($1 = '' or subject_id = $1) order by id desc limit 20`, d.Filter)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	d.Ideas, err = pgx.CollectRows(irows, func(r pgx.CollectableRow) (idea, error) {
 		var i idea
-		err := r.Scan(&i.ID, &i.Title, &i.Goal, &i.Level, &i.Days, &i.Rationale, &i.Prereqs)
+		err := r.Scan(&i.ID, &i.Title, &i.Goal, &i.Level, &i.Days, &i.Rationale, &i.Prereqs, &i.SubjectID)
 		return i, err
 	})
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	rrows, err := s.DB.Query(ctx, `select id, title, goal, level, days, coalesce(reject_reason, ''), prereqs from course_ideas where rejected order by id desc limit 30`)
+	rrows, err := s.DB.Query(ctx, `select id, title, goal, level, days, coalesce(reject_reason, ''), prereqs, subject_id from course_ideas
+		where rejected and ($1 = '' or subject_id = $1) order by id desc limit 30`, d.Filter)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	d.Rejected, err = pgx.CollectRows(rrows, func(r pgx.CollectableRow) (idea, error) {
 		var i idea
-		err := r.Scan(&i.ID, &i.Title, &i.Goal, &i.Level, &i.Days, &i.Rationale, &i.Prereqs)
+		err := r.Scan(&i.ID, &i.Title, &i.Goal, &i.Level, &i.Days, &i.Rationale, &i.Prereqs, &i.SubjectID)
 		return i, err
 	})
 	if err != nil {
@@ -290,6 +341,7 @@ func (s *Server) adminHome(w http.ResponseWriter, r *http.Request) {
 		for i := range d.Ideas {
 			if d.Ideas[i].ID == id {
 				d.FormIdea = &d.Ideas[i]
+				d.NewSubject = d.Ideas[i].SubjectID
 			}
 		}
 	}
@@ -388,6 +440,11 @@ func (s *Server) adminHomeAction(w http.ResponseWriter, r *http.Request) {
 		if prereqs == nil {
 			prereqs = []int{}
 		}
+		subject, err := s.formSubject(ctx, f.Get("subjectId"))
+		if err != nil {
+			formErr(w, err.Error())
+			return
+		}
 		slug, err := s.uniqueSlug(ctx, title)
 		if err != nil {
 			s.fail(w, r, err)
@@ -395,9 +452,9 @@ func (s *Server) adminHomeAction(w http.ResponseWriter, r *http.Request) {
 		}
 		var id int
 		ideaID, _ := strconv.Atoi(f.Get("ideaId"))
-		err = s.DB.QueryRow(ctx, `insert into courses (slug, title, brief, primary_lang, prereq_course_ids, settings, idea_id) values ($1, $2, $3, $4, $5, $6, nullif($7, 0)) returning id`,
+		err = s.DB.QueryRow(ctx, `insert into courses (slug, title, brief, primary_lang, prereq_course_ids, settings, idea_id, subject_id) values ($1, $2, $3, $4, $5, $6, nullif($7, 0), $8) returning id`,
 			slug, map[string]string{lang: title}, learn.Brief{Goal: goal, Level: level, Days: days, Notes: strings.TrimSpace(f.Get("notes"))},
-			lang, prereqs, learn.CourseSettings{Release: release, Translate: f.Get("translate") == "on"}, ideaID).Scan(&id)
+			lang, prereqs, learn.CourseSettings{Release: release, Translate: f.Get("translate") == "on"}, ideaID, subject).Scan(&id)
 		if err != nil {
 			s.fail(w, r, err)
 			return
@@ -414,7 +471,16 @@ func (s *Server) adminHomeAction(w http.ResponseWriter, r *http.Request) {
 	case "recheck":
 		s.enqueueBack(w, r, jobs.RecheckDays, map[string]any{"force": true}, "/admin", "Re-check queued")
 	case "suggest":
-		s.enqueueBack(w, r, jobs.SuggestCourses, map[string]any{}, "/admin", "Asking the AI for ideas")
+		subject, err := s.formSubject(ctx, f.Get("subjectId"))
+		if err != nil {
+			formErr(w, err.Error())
+			return
+		}
+		to := "/admin"
+		if f.Get("filter") != "" {
+			to += "?subject=" + subject
+		}
+		s.enqueueBack(w, r, jobs.SuggestCourses, map[string]any{"subjectId": subject}, to, "Asking the AI for "+subject+" ideas")
 	case "rejectIdea":
 		id, _ := strconv.Atoi(f.Get("id"))
 		why := strings.TrimSpace(f.Get("reason"))
@@ -458,6 +524,21 @@ func (s *Server) adminHomeAction(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.NotFound(w, r)
 	}
+}
+
+// formSubject checks a subject id from a form ("" = linux).
+func (s *Server) formSubject(ctx context.Context, id string) (string, error) {
+	if id == "" {
+		return learn.DefaultSubject, nil
+	}
+	sub, err := s.Learn.SubjectByID(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if sub == nil {
+		return "", errors.New("no such subject")
+	}
+	return sub.ID, nil
 }
 
 func (s *Server) enqueueBack(w http.ResponseWriter, r *http.Request, typ string, payload map[string]any, to, msg string) {

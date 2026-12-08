@@ -1,19 +1,33 @@
 {{define "main"}}{{$d := .Data}}{{$p := .}}{{$lang := .Lang}}
 <section class="hero">
   <div>
-    <h1>{{.T "heroTitle"}}</h1>
-    <p class="lead">{{.T "heroLead"}}</p>
+    <h1>{{$d.HeroTitle}}</h1>
+    <p class="lead">{{$d.HeroLead}}</p>
     <div class="cta">
       {{with $d.Next}}
         <a class="btn go big" href="/{{$lang}}/c/{{.Slug}}">{{if .Done}}{{$p.T "continue"}}{{else if eq .Index 1}}{{$p.T "startHere"}}{{else}}{{$p.T "nextForYou"}}{{end}}: {{.Title}} {{icon "arrow-right" 17}}</a>
       {{end}}
-      {{if $d.Placement}}<a class="btn big" href="/{{$lang}}/placement">{{.T "placementCta"}}</a>{{end}}
+      {{if $d.Placement}}<a class="btn big" href="{{$d.PlaceHref}}">{{if and $d.Subject (ne $d.Subject.ID "linux")}}{{.T "placementCtaIn" ($d.Subject.Title.Pick $lang)}}{{else}}{{.T "placementCta"}}{{end}}</a>{{end}}
     </div>
   </div>
-  <div class="shelf" aria-hidden="true">
-    {{range $i, $m := $d.Roster}}{{if lt $i 32}}<span style="--rib:{{$m.Color}}" title="{{$m.Name}}: {{$m.Bio $lang}}">{{face $m.Name 52}}<span>{{$m.Name}}</span></span>{{end}}{{end}}
-  </div>
+  {{if $d.Roster}}<div class="shelf" aria-hidden="true">
+    {{range $i, $m := $d.Roster}}{{if lt $i 32}}<span style="--rib:{{$m.Color}}" title="{{$m.Name}}: {{$m.Bio $lang}}">{{face $m.Key 52}}<span>{{$m.Name}}</span></span>{{end}}{{end}}
+  </div>{{end}}
 </section>
+{{if $d.Subjects}}
+<section class="subj-row" aria-labelledby="subj-h">
+  <h2 id="subj-h">{{.T "subj.title"}}</h2>
+  <ul>
+    {{range $d.Subjects}}
+    <li style="--sa:{{.Accent}}"><a href="/{{$lang}}/{{.ID}}">
+      <span class="glyph" aria-hidden="true">{{.Glyph}}</span>
+      <span class="txt"><b>{{.Title}}</b>{{if .Tagline}}<span class="tl">{{.Tagline}}</span>{{end}}</span>
+      <span class="num n">{{if eq .Courses 1}}{{$p.T "subj.course1"}}{{else}}{{$p.T "subj.courses" .Courses}}{{end}}</span>
+    </a></li>
+    {{end}}
+  </ul>
+</section>
+{{end}}
 
 <section class="path" aria-labelledby="path-h">
   <div class="path-head">
@@ -34,7 +48,7 @@
           <span>{{$p.T (printf "level.%s" (lower .Brief.Level))}}</span>
           <span class="num">{{$p.T "days" .Days}}</span>
         </div>
-        {{if .Crew}}<div class="cast">{{range .Crew}}<span class="cast-m unmet" data-crew="{{.}}" title="{{.}}">{{face . 32}}</span>{{end}}</div>{{end}}
+        {{if .Crew}}<div class="cast">{{range .Crew}}<span class="cast-m unmet" data-crew="{{.}}" title="{{cname .}}">{{face . 32}}</span>{{end}}</div>{{end}}
       </div>
       <div class="side">
         {{if .Total}}<div class="meter" role="img" aria-label="{{$p.T "courseProgress" .Done .Total}}"><i style="--p:{{pct .Done .Total}}"></i></div>

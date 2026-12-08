@@ -22,7 +22,7 @@
     <p class="day-meta">
       {{if $d.Review}}<span>{{icon "retry" 16}} {{.T "reviewWorkbook"}}</span>{{else}}<span class="num">{{icon "book" 16}} {{.T "dayOf" $d.Day.Day (len $d.Nav)}}</span>{{end}}
       <span class="num">{{.T "minutes" $d.WB.EstimatedMinutes}}</span>
-      {{if $d.Crew}}<span class="num">{{.T "newCrew" (len $d.Crew)}}</span>{{end}}
+      {{if $d.Crew}}<span class="num">{{.T (crewWord $d.Subject "newCrew") (len $d.Crew)}}</span>{{end}}
       {{if $d.Completed}}<span style="color:var(--ok)">{{icon "check" 16}} {{.T "completed"}}</span>{{end}}
     </p>
     {{if $d.WB.Summary}}<p class="day-summary">{{$d.WB.Summary}}</p>{{end}}
@@ -30,7 +30,7 @@
   </header>
 
   {{if $d.Crew}}
-  <div class="lineup" aria-label="{{.T "newCrew" (len $d.Crew)}}">
+  <div class="lineup" aria-label="{{.T (crewWord $d.Subject "newCrew") (len $d.Crew)}}">
     {{range $d.Crew}}{{template "member" (mem . $lang true)}}{{end}}
   </div>
   {{end}}
@@ -56,7 +56,7 @@
     {{if $d.Concept}}<div class="try">{{icon "spark" 20}}<div class="prose"><p>{{.T "conceptDay"}}</p></div></div>{{end}}
     {{range $d.Learn}}
       {{if eq .Type "explain"}}
-        <div class="prose">{{md .Markdown}}</div>
+        <div class="prose">{{mdin .Markdown $d.Subject}}</div>
       {{else if eq .Type "example"}}
         {{$owner := "bash"}}{{if .Crew}}{{$owner = index .Crew 0}}{{end}}{{$m := crew $owner}}
         <figure class="example" style="--rib:{{$m.Color}}" data-example="{{.I}}">
@@ -66,7 +66,7 @@
             <button type="button" class="btn small run" data-run="{{.I}}">{{icon "play" 12}} {{$p.T "runInTerminal"}}</button>
           </div>
           {{with .Output}}<pre class="out" aria-label="{{$p.T "output"}}">{{.}}</pre>{{end}}
-          {{if .Explanation}}<div class="why prose">{{md .Explanation}}</div>{{end}}
+          {{if .Explanation}}<div class="why prose">{{mdin .Explanation $d.Subject}}</div>{{end}}
         </figure>
       {{else if eq .Type "flags"}}
         {{$owner := "bash"}}{{if .Crew}}{{$owner = index .Crew 0}}{{end}}{{$m := crew $owner}}
@@ -80,7 +80,7 @@
           </table>
         </div>
       {{else if eq .Type "try"}}
-        <div class="try">{{icon "terminal" 20}}<div class="prose"><p><strong>{{$p.T "tryIt"}}.</strong></p>{{md .Prompt}}</div></div>
+        <div class="try">{{icon "terminal" 20}}<div class="prose"><p><strong>{{$p.T "tryIt"}}.</strong></p>{{mdin .Prompt $d.Subject}}</div></div>
       {{end}}
     {{end}}
     <div class="next-step">
@@ -103,9 +103,9 @@
           <h3 id="ex-{{$e.ID}}-h">{{if $e.Challenge}}{{$p.T "challenge"}}{{else}}{{$p.T "exercise"}} {{$e.N}}{{end}}</h3>
           <span class="faces">{{range $e.Crew}}{{if (crew .).Line}}{{face . 30}}{{end}}{{end}}</span>
         </div>
-        <div class="task prose">{{md $e.Task}}</div>
+        <div class="task prose">{{mdin $e.Task $d.Subject}}</div>
         <ol class="hints">
-          {{range $j, $h := $e.Hints}}<li data-hint="{{$j}}" hidden>{{icon "bulb" 16}}<div class="prose">{{md $h}}</div></li>{{end}}
+          {{range $j, $h := $e.Hints}}<li data-hint="{{$j}}" hidden>{{icon "bulb" 16}}<div class="prose">{{mdin $h $d.Subject}}</div></li>{{end}}
         </ol>
         <div class="ex-actions">
           <button type="button" class="btn go check" data-check>{{icon "check" 16}} <span>{{$p.T "check"}}</span></button>
@@ -130,11 +130,11 @@
     {{range $i, $q := $d.Quizzes}}
       <div class="quiz-q" data-q="{{$i}}" {{if $i}}hidden{{end}}>
         <div class="qn num">{{$p.T "question" (add $i 1) $n}}</div>
-        <div class="question prose">{{md $q.Question}}</div>
+        <div class="question prose">{{mdin $q.Question $d.Subject}}</div>
         <ul class="options">
-          {{range $j, $o := $q.Options}}<li><button type="button" class="opt" data-opt="{{$j}}"><span class="k">{{letter $j}}</span><span class="prose">{{mdopt $o}}</span></button></li>{{end}}
+          {{range $j, $o := $q.Options}}<li><button type="button" class="opt" data-opt="{{$j}}"><span class="k">{{letter $j}}</span><span class="prose">{{mdoptin $o $d.Subject}}</span></button></li>{{end}}
         </ul>
-        <div class="quiz-why prose" hidden>{{md $q.Explanation}}</div>
+        <div class="quiz-why prose" hidden>{{mdin $q.Explanation $d.Subject}}</div>
         <div class="quiz-foot"><span>{{$p.T "quizKeys"}}</span><button type="button" class="btn go" data-next hidden>{{if eq (add $i 1) $n}}{{$p.T "seeResults"}}{{else}}{{$p.T "nextQuestion"}}{{end}} {{icon "arrow-right" 16}}</button></div>
       </div>
     {{end}}
@@ -180,7 +180,7 @@
       <div class="progress num" id="boot-progress"></div>
     </div>
   </div>
-  <div class="dock-crew" id="dock-crew"><span class="label">{{.T "crewUsed"}}</span><span class="label" id="crew-none">{{.T "crewNone"}}</span></div>
+  <div class="dock-crew" id="dock-crew"><span class="label">{{.T "crewUsed"}}</span><span class="label" id="crew-none">{{.T (crewWord $d.Subject "crewNone")}}</span></div>
 </aside>
 </div>
 <button type="button" class="dock-show" id="dock-show" hidden>{{icon "terminal" 16}}<span>{{.T "terminal"}}</span></button>

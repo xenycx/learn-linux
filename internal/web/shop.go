@@ -38,18 +38,20 @@ type ledgerView struct {
 }
 
 type shopView struct {
-	SignedIn bool
-	Wallet   social.Wallet
-	Today    int // coins earned today
-	Streak   social.View
-	Offer    social.StreakOffer
-	Freeze   shopItemView
-	Terms    []shopItemView
-	Frames   []shopItemView
-	Ledger   []ledgerView
-	Earn     []earnLine
-	Avatar   string // the viewer's avatar, for the frame preview
-	Handle   string
+	SignedIn  bool
+	Wallet    social.Wallet
+	Today     int // coins earned today
+	Streak    social.View
+	Offer     social.StreakOffer
+	Freeze    shopItemView
+	Terms     []shopItemView
+	Frames    []shopItemView
+	Banners   []shopItemView
+	Backdrops []shopItemView
+	Ledger    []ledgerView
+	Earn      []earnLine
+	Avatar    string // the viewer's avatar, for the frame preview
+	Handle    string
 	FreezeCap,
 	PriceRepair int
 }
@@ -111,6 +113,12 @@ func (s *Server) shopPage(w http.ResponseWriter, r *http.Request, lang string) {
 		case "frame":
 			iv.On = v.Wallet.Frame == it.ID
 			v.Frames = append(v.Frames, iv)
+		case "banner":
+			iv.On = v.Wallet.Banner == strings.TrimPrefix(it.ID, "banner-")
+			v.Banners = append(v.Banners, iv)
+		case "backdrop":
+			iv.On = v.Wallet.Backdrop == strings.TrimPrefix(it.ID, "backdrop-")
+			v.Backdrops = append(v.Backdrops, iv)
 		}
 	}
 	for _, e := range []struct {

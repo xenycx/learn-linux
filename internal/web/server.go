@@ -81,6 +81,8 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /{$}", s.rootRedirect)
 	s.pageRoutes()
 	s.adminRoutes()
+	s.pathRoutes()
+	s.castRoutes()
 	s.adminDayRoutes()
 	s.socialRoutes()
 	s.adminSocialRoutes()

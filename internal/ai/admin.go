@@ -69,7 +69,8 @@ type NewCourse struct {
 	Release     string // all, on_complete or daily
 	Translate   bool
 	Prereqs     []int
-	IdeaID      int // 0 = none; else the idea is marked used
+	IdeaID      int    // 0 = none; else the idea is marked used
+	SubjectID   string // "" = linux (learn.DefaultSubject)
 }
 
 // CreateCourse stores a draft course. It does not plan it: enqueue
@@ -84,16 +85,19 @@ func CreateCourse(ctx context.Context, pool *pgxpool.Pool, n NewCourse) (int, er
 	if n.Prereqs == nil {
 		n.Prereqs = []int{}
 	}
+	if n.SubjectID == "" {
+		n.SubjectID = "linux"
+	}
 	slug, err := UniqueSlug(ctx, pool, n.Title)
 	if err != nil {
 		return 0, err
 	}
 	var id int
-	err = pool.QueryRow(ctx, `insert into courses (slug, title, brief, primary_lang, prereq_course_ids, settings, idea_id)
-		values ($1, $2::jsonb, $3::jsonb, $4, $5::jsonb, $6::jsonb, nullif($7, 0)) returning id`,
+	err = pool.QueryRow(ctx, `insert into courses (slug, title, brief, primary_lang, prereq_course_ids, settings, idea_id, subject_id)
+		values ($1, $2::jsonb, $3::jsonb, $4, $5::jsonb, $6::jsonb, nullif($7, 0), $8) returning id`,
 		slug, js(map[string]string{n.PrimaryLang: n.Title}),
 		js(brief{Goal: n.Goal, Level: n.Level, Days: n.Days, Notes: n.Notes}),
-		n.PrimaryLang, js(n.Prereqs), js(courseSettings{Release: n.Release, Translate: n.Translate}), n.IdeaID).Scan(&id)
+		n.PrimaryLang, js(n.Prereqs), js(courseSettings{Release: n.Release, Translate: n.Translate}), n.IdeaID, n.SubjectID).Scan(&id)
 	if err != nil {
 		return 0, err
 	}

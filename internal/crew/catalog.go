@@ -26,13 +26,33 @@ var Families = map[string]string{
 var FamilyOrder = []string{"nav", "files", "text", "users", "system", "network", "help"}
 
 type Member struct {
-	Name   string
-	Family string
-	Year   int // 0 when unsure
-	Line   map[string]string
+	Name    string // what learners see: "ls", "commit", "print"
+	Family  string
+	Year    int // 0 when unsure
+	Line    map[string]string
+	Subject string // "" for the Linux crew
+	Colour  string // family colour for a subject cast
+	Hidden  bool   // an admin took it off stage (subject casts only)
 }
 
-func (m Member) Color() string { return Families[m.Family] }
+// Key is how the member is stored (crew_met, badges, profiles): the bare
+// name for the Linux crew, "subject:name" for a subject cast.
+func (m Member) Key() string {
+	if m.Subject == "" || m.Subject == Linux {
+		return m.Name
+	}
+	return m.Subject + ":" + m.Name
+}
+
+func (m Member) Color() string {
+	if m.Colour != "" {
+		return m.Colour
+	}
+	if c, ok := Families[m.Family]; ok {
+		return c
+	}
+	return Families["system"]
+}
 
 // Bio is the one line in lang (English when missing).
 func (m Member) Bio(lang string) string {
@@ -143,17 +163,30 @@ func init() {
 	}
 }
 
-// Get is the member for a command. Unknown commands still get a face, in
-// the system family, with no line.
-func Get(name string) Member {
-	if c, ok := catalog[name]; ok {
+// Get is the member for a key (see Member.Key). Unknown Linux commands
+// still get a face, in the system family, with no line.
+func Get(key string) Member {
+	if c, ok := catalog[key]; ok {
 		return c
 	}
-	return Member{Name: name, Family: guessFamily(name)}
+	if sub, name, ok := strings.Cut(key, ":"); ok {
+		if c, ok := casts().byKey[key]; ok {
+			return c
+		}
+		return Member{Name: name, Subject: sub, Family: "other", Colour: "#9a9aa6"}
+	}
+	return Member{Name: key, Family: guessFamily(key)}
 }
 
-// Known says whether the command is in the catalog.
-func Known(name string) bool { _, ok := catalog[name]; return ok }
+// Known says whether the key is a member on stage: in the Linux catalog or
+// in a subject cast and not hidden.
+func Known(key string) bool {
+	if _, ok := catalog[key]; ok {
+		return true
+	}
+	c, ok := casts().byKey[key]
+	return ok && !c.Hidden
+}
 
 func guessFamily(name string) string {
 	switch {
@@ -165,7 +198,7 @@ func guessFamily(name string) string {
 	return "system"
 }
 
-// All members in roster order.
+// All Linux crew members in roster order.
 func All() []Member {
 	out := make([]Member, 0, len(catalog))
 	for _, c := range catalog {

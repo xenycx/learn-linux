@@ -95,7 +95,8 @@ func (s *Server) ogImage(w http.ResponseWriter, r *http.Request) {
 			if showBadges {
 				stat(fmt.Sprint(badges), T("statBadges"))
 			}
-			stat(fmt.Sprintf("%d/%d", len(st.Met), len(crew.All())), T("statCrew"))
+			met, total := crewCount(st.Met)
+			stat(fmt.Sprintf("%d/%d", met, total), T("statCrew"))
 			return c.PNG()
 		}
 	case "cert":
@@ -150,7 +151,7 @@ func (s *Server) ogImage(w http.ResponseWriter, r *http.Request) {
 			c.Frame(T("siteName"), host)
 			glyph := b.Glyph
 			if glyph == "" {
-				glyph = b.Face
+				glyph = crew.NameOf(b.Face)
 			}
 			t := tier
 			if !b.Tiered() {
@@ -202,7 +203,7 @@ func (s *Server) ogImage(w http.ResponseWriter, r *http.Request) {
 				if i >= 9 || x > og.W-200 {
 					break
 				}
-				x += c.Plate(x, 500, n, og.Hex(crew.Get(n).Color())) + 12
+				x += c.Plate(x, 500, crew.NameOf(n), og.Hex(crew.Get(n).Color())) + 12
 			}
 			return c.PNG()
 		}

@@ -9,8 +9,9 @@
 
     <section class="set-live" aria-labelledby="live-h" data-live>
       <h2 id="live-h" class="set-live-h">{{.T "setLive"}}</h2>
-      <div class="pv" data-pv style="--rib:{{if $u.Fav}}{{(crew $u.Fav).Color}}{{else}}var(--nav){{end}}">
+      <div class="pv" data-pv style="--rib:{{rib $u}}" data-fav-rib="{{if $u.Fav}}{{(crew $u.Fav).Color}}{{else}}var(--nav){{end}}">
         <p class="pv-term" aria-hidden="true">[<b data-pv-handle>{{$u.Handle}}</b>@rocky9 ~]$ whoami<i class="caret"></i></p>
+        <div class="pv-banner lc-banner{{with $u.Banner}} bn-{{.}}{{end}}" data-pv-banner {{if not $u.Banner}}hidden{{end}} aria-hidden="true"></div>
         <div class="pv-body">
           <span class="pv-ava">
             <span data-pv-ava="oauth" {{if eq $u.AvatarKind "crew"}}hidden{{end}}>{{if $u.Avatar}}<img class="ava" src="{{$u.Avatar}}" alt="" width="64" height="64" referrerpolicy="no-referrer">{{else}}<span class="ava crew">{{face "bash" 64}}</span>{{end}}</span>
@@ -23,8 +24,9 @@
           <p class="pv-bio" data-pv-bio {{if not $u.Bio}}hidden{{end}}>{{$u.Bio}}</p>
           <div class="pv-tags">
             <span class="goal-tag" data-pv-goal hidden>{{icon "flag" 13}} <span></span></span>
-            <span class="fav-tag" data-pv-fav {{if not $u.Fav}}hidden{{end}}>{{.T "favCommand"}}: <code>{{$u.Fav}}</code></span>
+            <span class="fav-tag" data-pv-fav {{if not $u.Fav}}hidden{{end}}>{{.T "favCommand"}}: <code>{{cname $u.Fav}}</code></span>
           </div>
+          <ul class="lc-ints pv-ints" data-pv-ints {{if not $u.Interests}}hidden{{end}}>{{range $u.Interests}}<li>{{interest $p.Lang .}}</li>{{end}}</ul>
         </div>
       </div>
       <p class="pv-foot">{{if $s.Profile}}<a href="/{{.Lang}}/u/{{$u.Handle}}?as=public">{{icon "eye" 14}} {{.T "previewPublic"}}</a>
@@ -33,6 +35,7 @@
 
     <nav class="set-nav" aria-label="{{.T "setJump"}}" data-set-nav>
       <a href="#profile">{{icon "user" 15}} {{.T "setProfile"}}</a>
+      <a href="#looks">{{icon "palette" 15}} {{.T "setLooks"}}</a>
       <a href="#handle">{{icon "link" 15}} {{.T "setHandle"}}</a>
       <a href="#privacy">{{icon "eye" 15}} {{.T "setPrivacy"}}</a>
       <a href="#streak">{{icon "flag" 15}} {{.T "setStreak"}}</a>
@@ -70,7 +73,7 @@
         <div class="row-c">
           <button type="button" class="fav-pick" popovertarget="fav-pop" data-fav-btn style="--rib:{{if $u.Fav}}{{(crew $u.Fav).Color}}{{else}}var(--rule-2){{end}}">
             <span class="fp-face" data-fav-face>{{if $u.Fav}}{{face $u.Fav 40}}{{end}}</span>
-            <span class="fp-name" data-fav-name>{{if $u.Fav}}<code>{{$u.Fav}}</code>{{else}}{{.T "none"}}{{end}}</span>
+            <span class="fp-name" data-fav-name>{{if $u.Fav}}<code>{{cname $u.Fav}}</code>{{else}}{{.T "none"}}{{end}}</span>
             <span class="fp-act">{{.T "pickCrew"}} {{icon "arrow-right" 14}}</span>
           </button>
           <div popover id="fav-pop" class="crew-pick" aria-label="{{.T "pickCrew"}}">
@@ -81,8 +84,27 @@
               <p class="cp-fam" style="--rib:{{.Color}}">{{$p.T (printf "fam.%s" .Family)}}</p><div class="cp-grid">{{end}}
                 <label class="cp-m" style="--rib:{{.Color}}" title="{{.Bio $p.Lang}}"><input type="radio" name="fav" value="{{.Name}}" {{if eq $u.Fav .Name}}checked{{end}}>{{face .Name 40}}<code>{{.Name}}</code></label>{{end}}
               {{if $fam}}</div>{{end}}
+              {{range $v.Casts}}{{range .Families}}
+              <p class="cp-fam" style="--rib:{{.Color}}">{{.Label}}</p><div class="cp-grid">
+                {{range .Members}}<label class="cp-m" style="--rib:{{.Color}}" title="{{.Bio $p.Lang}}"><input type="radio" name="fav" value="{{.Key}}" {{if eq $u.Fav .Key}}checked{{end}}>{{face .Key 40}}<code>{{.Name}}</code></label>{{end}}
+              </div>{{end}}{{end}}
             </div>
           </div>
+        </div>
+      </div>
+
+      <div class="row"><span class="row-l" id="links-l">{{.T "fLinks"}} <small>{{.T "linksHelp" 5}}</small></span>
+        <div class="row-c link-rows" role="group" aria-labelledby="links-l">
+          {{range $i, $l := $v.LinkRows}}<input class="inp" name="link" type="url" inputmode="url" value="{{$l}}" maxlength="200" placeholder="{{if eq $i 0}}https://github.com/you{{else}}https://{{end}}" autocapitalize="off" spellcheck="false" aria-label="{{$p.T "fLinks"}} {{add $i 1}}">{{end}}
+        </div>
+      </div>
+
+      <div class="row"><span class="row-l" id="ints-l">{{.T "fInterests"}} <small>{{.T "intMax" 8}}</small></span>
+        <div class="row-c" role="group" aria-labelledby="ints-l">
+          <div class="chipset ints-pick" data-ints>
+            {{range $v.Interests}}<label class="pick"><input type="checkbox" name="interest" value="{{.}}" {{if has $u.Interests .}}checked{{end}}><span>{{$p.T (printf "int.%s" .)}}</span></label>{{end}}
+          </div>
+          <input class="inp" name="interest_own" value="{{$v.OwnWords}}" maxlength="120" placeholder="{{.T "intOwnHint"}}" aria-label="{{.T "intOwn"}}" data-ints-own>
         </div>
       </div>
 
@@ -98,6 +120,39 @@
       </div>
     </div>
     <footer class="set-foot">
+      <span class="sf-note sf-saved">{{icon "check" 15}} {{.T "saved"}}</span>
+      <span class="sf-note sf-dirty"><i></i> {{.T "unsaved"}}</span>
+      <button class="btn go">{{.T "save"}}</button>
+    </footer>
+  </form>
+
+  <form id="looks" class="set-sec{{if eq $v.Saved "looks"}} just-saved{{end}}" method="post" data-set>
+    <input type="hidden" name="section" value="looks">
+    <header class="set-h"><h2>{{.T "setLooks"}}</h2><p>{{.T "looksHelp"}}</p></header>
+    <div class="set-rows">
+      <div class="row row-full" role="radiogroup" aria-labelledby="bn-l"><span class="row-l" id="bn-l">{{.T "fBanner"}}</span>
+        <div class="look-pick" style="--rib:{{rib $u}}" data-rib-box>
+          {{range $v.Banners}}<label class="lp{{if not .Have}} lp-lock{{end}}"><input type="radio" name="banner" value="{{.Name}}" {{if .On}}checked{{end}} {{if not .Have}}disabled{{end}} data-pv-banner-in>
+            <span class="lp-art lc-banner{{with .Name}} bn-{{.}}{{else}} bn-none{{end}}" aria-hidden="true"></span>
+            <span class="lp-name">{{if .Name}}{{$p.T (printf "bn.%s" .Name)}}{{else}}{{$p.T "none"}}{{end}}{{if not .Have}} <a class="lp-price num" href="/{{$p.Lang}}/shop#sh-banner">{{icon "coin" 12}} {{.Price}}</a>{{end}}</span></label>{{end}}
+        </div>
+      </div>
+      <div class="row row-full" role="radiogroup" aria-labelledby="ac-l"><span class="row-l" id="ac-l">{{.T "fAccent"}}</span>
+        <div class="swatches">
+          <label class="sw" title="{{.T "accentFav"}}"><input type="radio" name="accent" value="" {{if eq $u.Accent ""}}checked{{end}} data-accent-in="" aria-label="{{.T "accentFav"}}"><span class="sw-dot fav"></span></label>
+          {{range $v.Accents}}<label class="sw" title="{{$p.T (printf "acc.%s" .Key)}}"><input type="radio" name="accent" value="{{.Key}}" {{if eq $u.Accent .Key}}checked{{end}} data-accent-in="{{.Color}}" aria-label="{{$p.T (printf "acc.%s" .Key)}}"><span class="sw-dot" style="--c:{{.Color}}"></span></label>{{end}}
+        </div>
+      </div>
+      <div class="row row-full" role="radiogroup" aria-labelledby="bd-l"><span class="row-l" id="bd-l">{{.T "fBackdrop"}} <small>{{.T "backdropHelp"}}</small></span>
+        <div class="look-pick bd" style="--acc:{{rib $u}}" data-rib-box>
+          {{range $v.Backdrops}}<label class="lp{{if not .Have}} lp-lock{{end}}"><input type="radio" name="backdrop" value="{{.Name}}" {{if .On}}checked{{end}} {{if not .Have}}disabled{{end}}>
+            <span class="lp-art bd-art{{with .Name}} bd-{{.}}{{end}}" aria-hidden="true"></span>
+            <span class="lp-name">{{if .Name}}{{$p.T (printf "bd.%s" .Name)}}{{else}}{{$p.T "none"}}{{end}}{{if not .Have}} <a class="lp-price num" href="/{{$p.Lang}}/shop#sh-backdrop">{{icon "coin" 12}} {{.Price}}</a>{{end}}</span></label>{{end}}
+        </div>
+      </div>
+    </div>
+    <footer class="set-foot">
+      <a class="btn plain small" href="/{{.Lang}}/shop#sh-banner">{{icon "bag" 15}} {{.T "moreInShop"}}</a>
       <span class="sf-note sf-saved">{{icon "check" 15}} {{.T "saved"}}</span>
       <span class="sf-note sf-dirty"><i></i> {{.T "unsaved"}}</span>
       <button class="btn go">{{.T "save"}}</button>

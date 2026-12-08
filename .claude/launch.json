@@ -22,6 +22,24 @@
         "go build -o bin/learnlinux ./cmd/learnlinux && set -a && . ./.env && set +a && PORT=${PORT:-3100} DEV=1 JOBS=${JOBS:-0} exec ./bin/learnlinux serve"
       ],
       "port": 3100
+    },
+    {
+      "name": "learn-go-jobs",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "go build -o bin/learnlinux ./cmd/learnlinux && set -a && . ./.env && set +a && PORT=${PORT:-3100} DEV=1 JOBS=1 exec ./bin/learnlinux serve"
+      ],
+      "port": 3100
+    },
+    {
+      "name": "learn-go-test",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "go build -o bin/learnlinux-test ./cmd/learnlinux && set -a && . ./.env && set +a && PORT=3101 DEV=1 JOBS=0 exec ./bin/learnlinux-test serve"
+      ],
+      "port": 3101
     }
   ]
 }

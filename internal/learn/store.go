@@ -26,6 +26,7 @@ type Brief struct {
 type CourseSettings struct {
 	Release   string `json:"release"`
 	Translate bool   `json:"translate"`
+	Practice  string `json:"practice,omitempty"` // overrides the subject's practice kind
 }
 
 type Course struct {
@@ -41,6 +42,7 @@ type Course struct {
 	Published   bool
 	Pos         int
 	CreatedAt   time.Time
+	SubjectID   string
 }
 
 func (c Course) CourseID() int  { return c.ID }
@@ -56,11 +58,11 @@ func (c Course) Release() string {
 	return c.Settings.Release
 }
 
-const courseCols = `id, slug, title, summary, brief, primary_lang, prereq_course_ids, settings, status, published, position, created_at`
+const courseCols = `id, slug, title, summary, brief, primary_lang, prereq_course_ids, settings, status, published, position, created_at, subject_id`
 
 func scanCourse(r pgx.Row) (Course, error) {
 	var c Course
-	err := r.Scan(&c.ID, &c.Slug, &c.Title, &c.Summary, &c.Brief, &c.PrimaryLang, &c.PrereqIDs, &c.Settings, &c.Status, &c.Published, &c.Pos, &c.CreatedAt)
+	err := r.Scan(&c.ID, &c.Slug, &c.Title, &c.Summary, &c.Brief, &c.PrimaryLang, &c.PrereqIDs, &c.Settings, &c.Status, &c.Published, &c.Pos, &c.CreatedAt, &c.SubjectID)
 	return c, err
 }
 
@@ -415,13 +417,43 @@ type PathEntry struct {
 	Passed       bool // passed in the placement test
 }
 
-// PathCourses: published courses in path order with progress.
+// PathCourses: published courses in path order with progress (all subjects).
 func (s *Store) PathCourses(ctx context.Context, userID string) ([]PathEntry, error) {
+	return s.PathCoursesIn(ctx, userID, "")
+}
+
+// PathCoursesIn is PathCourses for one subject ("" for all).
+func (s *Store) PathCoursesIn(ctx context.Context, userID, subjectID string) ([]PathEntry, error) {
 	cs, err := s.PublishedCourses(ctx)
 	if err != nil {
 		return nil, err
 	}
-	cs = OrderPath(cs)
+	if subjectID != "" {
+		kept := cs[:0]
+		for _, c := range cs {
+			if c.SubjectID == subjectID {
+				kept = append(kept, c)
+			}
+		}
+		cs = OrderPath(kept)
+	} else {
+		// All subjects: only live ones (a building subject is admin only),
+		// one subject after another, each in its own path order (positions
+		// only mean something inside one subject).
+		subs, err := s.Subjects(ctx, true)
+		if err != nil {
+			return nil, err
+		}
+		by := map[string][]Course{}
+		for _, c := range cs {
+			by[c.SubjectID] = append(by[c.SubjectID], c)
+		}
+		var all []Course
+		for _, sub := range subs {
+			all = append(all, OrderPath(by[sub.ID])...)
+		}
+		cs = all
+	}
 	ids := make([]int, len(cs))
 	known := map[int]bool{}
 	for i, c := range cs {

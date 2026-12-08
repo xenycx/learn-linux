@@ -64,6 +64,27 @@
       "when": 1796490000000,
       "tag": "0008_coins",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796500000000,
+      "tag": "0009_profile_looks",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796510000000,
+      "tag": "0010_subjects",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796520000000,
+      "tag": "0011_casts",
+      "breakpoints": true
     }
   ]
 }

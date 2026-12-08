@@ -12,7 +12,7 @@ type Course = { id: number; slug: string; title: string; prereqs: number[]; tota
 type Score = { quiz: number; of: number; task: boolean | null };
 type Outcome = { courseId: number; passed: boolean; stopped?: boolean; score: Score };
 
-const D: { lang: string; signedIn: boolean; blocks: Block[]; courses: Course[]; t: Record<string, string>; user: { username: string; displayName: string; greeting: string[] } } = JSON.parse(
+const D: { lang: string; signedIn: boolean; retake?: string; blocks: Block[]; courses: Course[]; t: Record<string, string>; user: { username: string; displayName: string; greeting: string[] } } = JSON.parse(
 	document.getElementById('pl-data')!.textContent!
 );
 const T = D.t;
@@ -238,7 +238,7 @@ async function finish() {
 	${rec ? `<p><a class="btn go big" href="/${D.lang}/c/${rec.slug}">${T.placementContinueWith}: ${esc(rec.title)} ${ARROW}</a></p>` : ''}
 	<ol class="days">${rows}</ol>
 	<p class="note" id="saved">…</p>
-	<div class="row"><a class="btn" href="/${D.lang}/placement">${T.placementRetake}</a>${D.signedIn ? '' : `<a class="btn plain" href="/${D.lang}/login?next=/${D.lang}/me">${T.signIn}</a>`}</div>`;
+	<div class="row"><a class="btn" href="${D.retake ?? `/${D.lang}/placement`}">${T.placementRetake}</a>${D.signedIn ? '' : `<a class="btn plain" href="/${D.lang}/login?next=/${D.lang}/me">${T.signIn}</a>`}</div>`;
 	focusTop();
 	try {
 		await savePlacement(

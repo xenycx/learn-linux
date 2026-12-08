@@ -1,5 +1,5 @@
-{{define "member"}}{{$m := crew .Name}}<div class="member{{if .Unmet}} unmet{{end}}" data-crew="{{$m.Name}}" style="--rib:{{$m.Color}}">
-  {{face $m.Name 46}}
+{{define "member"}}{{$m := crew .Name}}<div class="member{{if .Unmet}} unmet{{end}}" data-crew="{{$m.Key}}" style="--rib:{{$m.Color}}">
+  {{face $m.Key 46}}
   <span class="plate">{{$m.Name}}</span>
   <span class="line">{{$m.Bio .Lang}}</span>
   {{if $m.Year}}<span class="year num">{{$m.Year}}</span>{{end}}

@@ -1,0 +1,43 @@
+{{define "crumbs"}}<nav class="crumbs" aria-label="Breadcrumb"><a href="/admin">Admin</a></nav>{{end}}
+{{define "main"}}{{$d := .Data}}
+<div class="ahead"><div><h1>Path board</h1>
+  <p class="sub">Drag courses to set the order learners see. Courses a course needs always stay above it. Drag a card to another column to move it to that subject.</p></div>
+  <p class="board-keys dim small"><kbd>Space</kbd> pick up, <kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>←</kbd> <kbd>→</kbd> other subject, <kbd>Space</kbd> drop, <kbd>Esc</kbd> cancel</p></div>
+
+<p class="sr-only" aria-live="assertive" data-board-say></p>
+<div class="pboard" data-board>
+  {{range $d.Columns}}
+  <section class="bcol" data-subject="{{.ID}}" data-title="{{.Title.Pick "en"}}" style="--sa: {{.Colour}}" aria-labelledby="bcol-{{.ID}}">
+    <header class="bcol-h">
+      <span class="sglyph mono" aria-hidden="true">{{.Glyph}}</span>
+      <h2 id="bcol-{{.ID}}">{{.Title.Pick "en"}}</h2>
+      <span class="st st-s-{{.Status}}">{{.Status}}</span>
+      <span class="count" data-bcol-n>{{len .Cards}}</span>
+      <a class="btn small icon-only" href="/admin?subject={{.ID}}&amp;new=1" title="New {{.Title.Pick "en"}} course" aria-label="New {{.Title.Pick "en"}} course">{{icon "plus" 14}}</a>
+    </header>
+    <ol class="bcol-list" data-list aria-label="{{.Title.Pick "en"}} courses">
+      {{range $i, $c := .Cards}}
+      <li class="bcard{{if not .Published}} hidden-c{{end}}" draggable="true" tabindex="0" data-id="{{.ID}}" data-title="{{.Name}}"
+        data-needs="{{range $j, $n := .NeedIDs}}{{if $j}},{{end}}{{$n}}{{end}}" aria-roledescription="draggable course">
+        <span class="bc-grip" aria-hidden="true">⋮⋮</span>
+        <span class="bc-n mono" data-n>{{add $i 1}}</span>
+        <div class="bc-main">
+          <a class="bc-title" href="/admin/courses/{{.ID}}" draggable="false">{{.Name}}</a>
+          <div class="bc-meta">
+            <span class="mono dim">{{.Brief.Level}}</span>
+            <span class="mono dim">{{bar .Ready .Total 8}} {{.Ready}}/{{.Total}}</span>
+            {{if .Published}}<span class="st st-published">live</span>{{else}}<span class="st">hidden</span>{{end}}
+            {{if and (ne .Status "approved") (ne .Status "")}}<span class="st st-{{.Status}}">{{.Status}}</span>{{end}}
+          </div>
+          {{if .Needs}}<div class="bc-needs">{{range .Needs}}<span class="need{{if .Subject}} other{{end}}" data-need="{{.ID}}">needs {{.Title}}{{with .Subject}} <span class="mono">({{.}})</span>{{end}}</span>{{end}}</div>{{end}}
+          <div class="bc-warn" data-warn hidden></div>
+        </div>
+      </li>
+      {{end}}
+    </ol>
+    <p class="bcol-empty dim small" {{if .Cards}}hidden{{end}} data-empty>No courses yet. Drop one here.</p>
+  </section>
+  {{end}}
+</div>
+<div class="btoast" data-toast hidden role="status"><span data-toast-text></span><button type="button" class="btn small" data-undo>Undo</button></div>
+{{end}}

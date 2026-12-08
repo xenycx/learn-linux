@@ -51,6 +51,7 @@ type Review struct {
 	Concepts  []string
 	CreatedAt time.Time
 	Workbook  []byte
+	SubjectID string // set by ReviewOf
 }
 
 func (s *Store) ReviewsOf(ctx context.Context, userID string) ([]Review, error) {
@@ -68,8 +69,8 @@ func (s *Store) ReviewsOf(ctx context.Context, userID string) ([]Review, error) 
 // ReviewOf is one review workbook of the learner (nil when not theirs).
 func (s *Store) ReviewOf(ctx context.Context, userID string, id int) (*Review, error) {
 	var v Review
-	err := s.DB.QueryRow(ctx, `select id, status, lang, concepts, created_at, coalesce(workbook::text, '')::bytea from review_workbooks where id = $1 and user_id = $2`, id, userID).
-		Scan(&v.ID, &v.Status, &v.Lang, &v.Concepts, &v.CreatedAt, &v.Workbook)
+	err := s.DB.QueryRow(ctx, `select id, status, lang, concepts, created_at, coalesce(workbook::text, '')::bytea, subject_id from review_workbooks where id = $1 and user_id = $2`, id, userID).
+		Scan(&v.ID, &v.Status, &v.Lang, &v.Concepts, &v.CreatedAt, &v.Workbook, &v.SubjectID)
 	if err != nil {
 		if err == pgx.ErrNoRows {
 			return nil, nil

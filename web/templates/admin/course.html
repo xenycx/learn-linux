@@ -2,7 +2,7 @@
 {{define "main"}}{{$d := .Data}}{{$c := $d.Course}}{{$base := printf "/admin/courses/%d" $c.ID}}
 <div class="ahead">
   <div>
-    <p class="mono dim">#{{pad2 $c.ID}} · {{$c.Slug}} · {{$c.Brief.Level}} · {{$c.PrimaryLang}} · {{$d.Release}}</p>
+    <p class="mono dim">{{if gt (len $d.Subjects) 1}}<span class="stag" style="--sa: {{$d.Subject.Colour}}" title="Subject">{{$d.Subject.Glyph}} {{$d.Subject.ID}}</span>{{end}}#{{pad2 $c.ID}} · {{$c.Slug}} · {{$c.Brief.Level}} · {{$c.PrimaryLang}} · {{$d.Release}}</p>
     <h1>{{$d.Name}}</h1>
     <p class="sub">{{$c.Brief.Goal}}</p>
   </div>
@@ -19,6 +19,7 @@
       <form method="post" action="{{$base}}/recheck"><button>Re-check days <small>no AI cost</small></button></form>
       <form method="post" action="{{$base}}/placement"><button data-pending="Starting...">{{if $d.Bank}}Write placement test again{{else}}Write placement test{{end}}</button></form>
       <form method="post" action="{{$base}}/addDay"><button>Add a day</button></form>
+      {{if gt (len $d.Subjects) 1}}<button data-open="d-subject">Move to subject...</button>{{end}}
       {{if $d.Busy}}<form method="post" action="{{$base}}/cancelJobs"><button class="danger">Stop jobs</button></form>{{end}}
       <hr>
       {{if not $d.Written}}<button class="danger" data-open="d-reject">Reject course...</button>{{end}}
@@ -149,6 +150,14 @@
     <footer><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go">Save settings</button></footer>
   </form>
 </dialog>
+{{if gt (len $d.Subjects) 1}}<dialog id="d-subject" class="dlg" aria-labelledby="subj-h">
+  <form method="post" action="{{$base}}/subject" class="aform" data-confirm="Move &quot;{{$d.Name}}&quot; to another subject?" data-confirm-body="The course and its idea move. Its prerequisites stay as they are.{{if $d.Certs}} {{$d.Certs}} {{plural $d.Certs "certificate" "certificates"}} for this course stay valid.{{end}}" data-confirm-yes="Move course">
+    <header><h2 id="subj-h">Move to subject</h2>{{template "x"}}</header>
+    <p class="dim small">Now in <b>{{$d.Subject.Title}}</b>. Learners keep their progress and course links.</p>
+    <label>Subject <select name="subjectId">{{range $d.Subjects}}<option value="{{.ID}}" {{if eq .ID $c.SubjectID}}selected{{end}}>{{.Title}} ({{.ID}})</option>{{end}}</select></label>
+    <footer><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go">Move</button></footer>
+  </form>
+</dialog>{{end}}
 <dialog id="d-delete" class="dlg" aria-labelledby="del-h">
   <form method="post" action="{{$base}}/delete" class="aform">
     <header><h2 id="del-h">Delete "{{$d.Name}}"?</h2>{{template "x"}}</header>

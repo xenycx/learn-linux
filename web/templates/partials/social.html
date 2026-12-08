@@ -1,20 +1,23 @@
 {{/* Profile pieces shared by /me and /u/{handle}. Each takes the Page. */}}
 
 {{define "prof-head"}}{{$v := .Data}}{{$p := .}}{{$u := $v.P}}
-<header class="login-card" style="--rib:{{if $u.Fav}}{{(crew $u.Fav).Color}}{{else}}var(--nav){{end}}">
+<header class="login-card{{if $u.Banner}} has-banner{{end}}" style="--rib:{{rib $u}}">
   <div class="lc-term">
     <p class="lc-cmd"><span aria-hidden="true">[<b>{{$u.Handle}}</b>@rocky9 ~]$ whoami<i class="caret"></i></span></p>
     <p class="lc-last num">{{.T "memberSince" (ym $u.Joined)}}</p>
   </div>
+  {{with $u.Banner}}<div class="lc-banner bn-{{.}}" aria-hidden="true"></div>{{end}}
   <div class="lc-body">
     <div class="lc-ava">{{ava $u.Person 96}}</div>
     <div class="lc-who">
       <h1>{{dname $u.Person}}</h1>
       <p class="lc-meta"><span class="handle">@{{$u.Handle}}</span>{{with $u.Location}}<span>{{.}}</span>{{end}}{{if and $u.GitHub $u.Settings.GitHub}}<a href="https://github.com/{{$u.GitHub}}" rel="nofollow noopener" target="_blank">GitHub {{icon "external" 12}}</a>{{end}}</p>
       {{with $u.Bio}}<p class="lc-bio">{{.}}</p>{{end}}
+      {{if and $u.Links (not $u.Banned)}}<ul class="lc-links" aria-label="{{.T "fLinks"}}">{{range $u.Links}}<li><a href="{{.URL}}" rel="me nofollow ugc noopener" target="_blank">{{if eq .Kind "web"}}{{icon "globe" 14}}{{else}}{{icon "link" 14}}{{end}}{{with site .Kind}}<span class="ln-site">{{.}}</span>{{end}}<span class="ln-label">{{.Label}}</span></a></li>{{end}}</ul>{{end}}
+      {{if and $u.Interests (not $u.Banned)}}<ul class="lc-ints" aria-label="{{.T "fInterests"}}">{{range $u.Interests}}<li>{{interest $p.Lang .}}</li>{{end}}</ul>{{end}}
       <div class="lc-tags">
         {{with $v.GoalName}}<span class="goal-tag">{{icon "flag" 14}} {{.}}</span>{{end}}
-        {{with $u.Fav}}<span class="fav-tag" style="--rib:{{(crew .).Color}}">{{$p.T "favCommand"}}: <code>{{.}}</code></span>{{end}}
+        {{with $u.Fav}}<span class="fav-tag" style="--rib:{{(crew .).Color}}">{{$p.T "favCommand"}}: <code>{{cname .}}</code></span>{{end}}
         <span class="follow-n num"><b id="followers-n">{{$v.Follow.Followers}}</b> {{.T "followers"}} · <b>{{$v.Follow.FollowingN}}</b> {{.T "following"}}</span>
       </div>
     </div>
@@ -157,19 +160,30 @@
 {{define "crew-wall"}}{{$v := .Data}}{{$p := .}}
 {{if $v.Families}}
 <section class="roster" aria-labelledby="roster-h">
-  <div class="sec-head"><h2 id="roster-h">{{.T "rosterTitle"}} <span class="num dim small">{{$v.Stats.Met}} / {{$v.Stats.CrewTotal}}</span></h2></div>
+  <div class="sec-head"><h2 id="roster-h">{{.T "rosterTitle"}} <span class="num dim small">{{index $v.LinuxMet 0}} / {{index $v.LinuxMet 1}}</span></h2></div>
   {{if $v.Own}}<p class="dim">{{.T "rosterLead"}}</p>{{end}}
   {{range $v.Families}}{{$fam := .}}
     <h3 class="fam" style="--rib:{{.Color}}">{{$p.T (printf "fam.%s" .Name)}} <span class="num dim small">{{template "famcount" (dict "M" $v.Met "F" .Members)}}</span></h3>
     <div class="roster-grid">
-      {{range .Members}}{{template "member" (mem .Name $p.Lang (not (index $v.Met .Name)))}}{{end}}
+      {{range .Members}}{{template "member" (mem .Key $p.Lang (not (index $v.Met .Key)))}}{{end}}
+    </div>
+  {{end}}
+</section>
+{{range $v.Casts}}
+<section class="roster roster-cast" aria-labelledby="roster-{{.Subject}}">
+  <div class="sec-head"><h2 id="roster-{{.Subject}}">{{$p.T "castTitle" .Title}} <span class="num dim small">{{.Met}} / {{.Total}}</span></h2></div>
+  {{range .Families}}
+    <h3 class="fam" style="--rib:{{.Color}}">{{.Label}} <span class="num dim small">{{template "famcount" (dict "M" $v.Met "F" .Members)}}</span></h3>
+    <div class="roster-grid">
+      {{range .Members}}{{template "member" (mem .Key $p.Lang (not (index $v.Met .Key)))}}{{end}}
     </div>
   {{end}}
 </section>
 {{end}}
 {{end}}
+{{end}}
 
-{{define "famcount"}}{{$n := 0}}{{range .F}}{{if index $.M .Name}}{{$n = add $n 1}}{{end}}{{end}}{{$n}} / {{len .F}}{{end}}
+{{define "famcount"}}{{$n := 0}}{{range .F}}{{if index $.M .Key}}{{$n = add $n 1}}{{end}}{{end}}{{$n}} / {{len .F}}{{end}}
 
 {{define "skills"}}{{$v := .Data}}
 {{if $v.Skills}}

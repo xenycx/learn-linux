@@ -51,10 +51,14 @@ func (b Badge) Need(tier int) int {
 	return b.Tiers[tier]
 }
 
-// Color is the rim colour.
+// Color is the rim colour. A course badge with a subject cast face takes
+// that member's family colour.
 func (b Badge) Color() string {
 	if c, ok := crew.Families[b.Family]; ok {
 		return c
+	}
+	if b.Face != "" && crew.SubjectOf(b.Face) != crew.Linux {
+		return crew.Get(b.Face).Color()
 	}
 	return "#ecebf2"
 }
@@ -83,7 +87,7 @@ type Stats struct {
 	Longest, WeekLongest       int
 	FreezesUsed                int
 	Repaired                   bool
-	Met                        map[string]bool
+	Met                        map[string]bool // crew keys: "ls", and "git:commit" for subject casts
 	Mastered                   map[string]bool // crew families fully mastered
 	Follows, KudosGiven        int
 	KudosGot                   int
@@ -95,6 +99,17 @@ func n(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+// linuxMet counts met members of the Linux crew (keys without a subject).
+func (st *Stats) linuxMet() int {
+	c := 0
+	for k := range st.Met {
+		if crew.SubjectOf(k) == crew.Linux {
+			c++
+		}
+	}
+	return c
 }
 
 func (st *Stats) metIn(fam string) (have, all int) {
@@ -151,17 +166,20 @@ func Catalog() []Badge {
 	}
 	total := len(crew.All())
 	out = append(out,
-		Badge{ID: "crew-all", Group: "crew", Family: "special", Glyph: "*", Tiers: []int{total}, Have: func(s *Stats) int { return len(s.Met) }},
+		Badge{ID: "crew-all", Group: "crew", Family: "special", Glyph: "*", Tiers: []int{total}, Have: func(s *Stats) int { return s.linuxMet() }},
 		Badge{ID: "crew-old", Group: "crew", Family: "help", Glyph: "70s", Tiers: []int{10}, Have: func(s *Stats) int {
 			c := 0
 			for name := range s.Met {
+				if crew.SubjectOf(name) != crew.Linux {
+					continue
+				}
 				if y := crew.Get(name).Year; y > 0 && y < 1980 {
 					c++
 				}
 			}
 			return c
 		}},
-		Badge{ID: "crew-50", Group: "crew", Family: "help", Glyph: "50", Tiers: []int{50}, Have: func(s *Stats) int { return len(s.Met) }},
+		Badge{ID: "crew-50", Group: "crew", Family: "help", Glyph: "50", Tiers: []int{50}, Have: func(s *Stats) int { return s.linuxMet() }},
 
 		Badge{ID: "first-follow", Group: "social", Family: "network", Glyph: "->", Tiers: []int{1}, Have: func(s *Stats) int { return min(1, s.Follows) }},
 		Badge{ID: "kudos-give", Group: "social", Family: "network", Glyph: `\a`, Tiers: []int{10, 50}, Have: func(s *Stats) int { return s.KudosGiven }},
@@ -197,7 +215,7 @@ func CourseBadges(ctx context.Context, q db.Q) []Badge {
 	if time.Since(courseCache.at) < time.Minute && courseCache.list != nil {
 		return courseCache.list
 	}
-	rows, err := q.Query(ctx, `select c.id, c.slug, c.title, c.badge,
+	rows, err := q.Query(ctx, `select c.id, c.slug, c.title, c.badge, c.subject_id,
 		(select d.plan from course_days d where d.course_id = c.id order by d.day limit 1)
 		from courses c where c.published order by c.position, c.id`)
 	if err != nil {
@@ -207,36 +225,21 @@ func CourseBadges(ctx context.Context, q db.Q) []Badge {
 	var out []Badge
 	for rows.Next() {
 		var id int
-		var slug string
+		var slug, sub string
 		var title map[string]string
 		var raw, plan []byte
-		if err := rows.Scan(&id, &slug, &title, &raw, &plan); err != nil {
+		if err := rows.Scan(&id, &slug, &title, &raw, &sub, &plan); err != nil {
 			return nil
 		}
 		var cb CourseBadge
 		_ = json.Unmarshal(raw, &cb)
-		if cb.Crew == "" || !crew.Known(cb.Crew) {
-			var p struct {
-				C []struct {
-					ID string `json:"id"`
-				} `json:"concepts_introduced"`
-			}
-			_ = json.Unmarshal(plan, &p)
-			for _, c := range p.C {
-				if nm, ok := strings.CutPrefix(c.ID, "cmd."); ok {
-					nm, _, _ = strings.Cut(nm, ".")
-					if crew.Known(nm) {
-						cb.Crew = nm
-						break
-					}
-				}
-			}
-		}
-		if cb.Crew == "" {
-			cb.Crew = "bash"
-		}
+		cb.Crew = badgeCrew(sub, cb.Crew, plan)
 		cid := id
-		b := Badge{ID: "course-" + slug, Group: "course", Family: crew.Get(cb.Crew).Family, Face: cb.Crew, Tiers: []int{1}, Key: "course",
+		fam := crew.Get(cb.Crew).Family
+		if crew.SubjectOf(cb.Crew) != crew.Linux {
+			fam = "cast" // not a Linux family: Color() reads the face's colour
+		}
+		b := Badge{ID: "course-" + slug, Group: "course", Family: fam, Face: cb.Crew, Tiers: []int{1}, Key: "course",
 			Name: cb.Name, Text: cb.Text, Arg: title["en"], Have: func(s *Stats) int { return n(s.CoursesDone[cid]) }}
 		if b.Name == nil {
 			b.Name = title
@@ -245,6 +248,34 @@ func CourseBadges(ctx context.Context, q db.Q) []Badge {
 	}
 	courseCache.at, courseCache.list = time.Now(), out
 	return out
+}
+
+// badgeCrew is the crew key a course badge shows: the AI's pick when it is
+// on stage ("commit" in a git course means "git:commit"), else the first
+// member the first day introduces, else bash.
+func badgeCrew(subject, pick string, plan []byte) string {
+	if pick != "" {
+		if subject != "" && subject != crew.Linux && !strings.Contains(pick, ":") {
+			pick = subject + ":" + pick
+		}
+		if crew.Known(pick) {
+			return pick
+		}
+	}
+	var p struct {
+		C []struct {
+			ID string `json:"id"`
+		} `json:"concepts_introduced"`
+	}
+	_ = json.Unmarshal(plan, &p)
+	ids := make([]string, 0, len(p.C))
+	for _, c := range p.C {
+		ids = append(ids, c.ID)
+	}
+	if ks := crew.FromConceptsIn(subject, ids); len(ks) > 0 {
+		return ks[0]
+	}
+	return "bash"
 }
 
 // ForgetCourseBadges drops the cache after an admin edit.

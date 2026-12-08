@@ -100,6 +100,7 @@ A Linux course site where an AI writes the courses and learners practise in a re
   1. Auto-publish any course with at least 1 published day.
   2. If the queue is busy, wait.
   3. **Re-check** published days that were verified with an older `VERIFY_VERSION` (job `recheck_days`, at most 3 failed runs in 24 h).
+  3b. **Cast:** an active subject other than Linux with no cast gets one drafted first (job `draft_cast`, about $0.01, at most 2 failed tries per subject in 24 h). Edit it in `/admin/subjects/{id}/cast`.
   4. Continue the oldest unfinished course: plan it, approve it, write its days, and retry failed or flagged days once with a note.
   5. Otherwise create a course from an idea, **only if all its prerequisite courses exist**. With an empty catalog, only a beginner idea that needs nothing.
   6. Keep at least 3 startable ideas, with up to 8 suggestion runs per day.
@@ -121,6 +122,7 @@ Use this to answer the owner's "what does this mean?" questions quickly.
 | SUGGEST | The AI was asked for new course ideas that continue the path. |
 | RECHECK | Old days are being re-tested against the current rules (no AI). |
 | PLACEMENT | A placement-test question bank is being written for a course. |
+| CAST | The AI is drafting a subject's cast of characters. |
 | WAIT | Nothing started: the queue is busy (one job at a time), the budget is reached, or there's nothing to do. Normal. |
 | DISMISS | An idea was dropped, for example because it duplicates an existing course. |
 
@@ -198,6 +200,12 @@ npm run dev                   # the built-in browser uses .claude/launch.json "l
 - **Fold panels:** admin `.panel[data-fold="key"]` gets a fold button; state is kept per key.
 - **Day page:** the "Day N of M" crumb opens the course outline popover.
 
+## Subject casts (Go only, migration `0011_casts`)
+- **Linux** keeps the built-in crew (`internal/crew/catalog.go`), keyed by bare names (`ls`).
+- **Every other subject** gets its own cast in `cast_families` and `cast_members`, keyed `subject:name` (`git:commit`) in `crew_met`, badges and profiles. `internal/crew/cast.go` holds them in memory; `learn.Store.LoadCasts` reloads after every change.
+- **Drafting:** job `draft_cast` (about $0.005), queued by the autopilot before a building or live subject's course work when it has no cast. The cast goes live at once. Admin fallback: `/admin/subjects/{id}/cast` (edit, hide, delete, add, redraft).
+- **Matching:** lessons find members by concept ids (`git.commit`, `python.print`) and by case-sensitive words in code. Chips in lesson text look only at a code span's first two words, so commit messages don't turn into chips.
+
 ## Not done yet / ideas
 - **Done in Go (2026-12-05):** Reject buttons for ideas and unwritten courses (the reason goes into the suggest prompt), and the live job card in `/admin` (progress, `[###---]` bar, latest log lines, every 2 s).
 - Learner-side loading (lab boot stages) could get the same live card treatment.
@@ -207,3 +215,10 @@ npm run dev                   # the built-in browser uses .claude/launch.json "l
 - Phase 6 of the social plan (optional extras) is not started.
 - A RivetPanel-level fix to skip unchanged builds, in the separate repo `~/Projects/Personal/BotPanel` (the owner declined it for now).
 - Image size: 138 MB. It could be trimmed (locales, docs).
+
+## Frontend / Deployment
+
+### UI & Deploy Rules
+- Before any deploy, open the changed pages in the browser, take screenshots and check for collapsed elements, overlaps and dead space. Fix them before pushing.
+- Match the existing visual style (colors, fonts, spacing) of sibling pages and docs. For docs, use the blue theme and font of my existing technical docs. Do not introduce new themes.
+- Login/OAuth: confirm an auth provider is configured before calling a deploy done.

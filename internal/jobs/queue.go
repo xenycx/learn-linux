@@ -26,6 +26,7 @@ const (
 	WriteReview    = "write_review"
 	PlacementBank  = "placement_bank"
 	RecheckDays    = "recheck_days"
+	DraftCast      = "draft_cast"
 )
 
 // Job is a claimed row.

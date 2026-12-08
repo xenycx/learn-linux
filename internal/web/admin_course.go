@@ -69,6 +69,10 @@ type adminCourseData struct {
 	Flash   string
 	Release string
 	Written bool // some day has a workbook
+	// Subjects is every subject (the Move select shows when there are 2+).
+	Subjects []subjectRef
+	Subject  subjectRef
+	Certs    int // certificates for this course (they stay valid on a move)
 }
 
 func (s *Server) adminCourse(w http.ResponseWriter, r *http.Request) {
@@ -164,6 +168,16 @@ func (s *Server) adminCourse(w http.ResponseWriter, r *http.Request) {
 	_ = s.DB.QueryRow(ctx, `select badge from courses where id = $1`, id).Scan(&braw)
 	_ = json.Unmarshal(braw, &d.Badge)
 	d.CrewAll = crew.All()
+	if d.Subjects, err = s.subjectRefs(ctx); err != nil {
+		logErr(r, err)
+	}
+	d.Subject = subjectRef{ID: c.SubjectID, Title: c.SubjectID, Glyph: "?", Colour: "#888"}
+	for _, sub := range d.Subjects {
+		if sub.ID == c.SubjectID {
+			d.Subject = sub
+		}
+	}
+	_ = s.DB.QueryRow(ctx, `select count(*)::int from certificates where course_id = $1`, id).Scan(&d.Certs)
 	if d.Flash == "" && r.URL.Query().Get("flash") == "badge" {
 		d.Flash = "Badge saved."
 	}
@@ -288,6 +302,22 @@ func (s *Server) adminCourseAction(w http.ResponseWriter, r *http.Request) {
 		pos, _ := strconv.Atoi(f.Get("position"))
 		exec("Saved", `update courses set title = $2, summary = $3, brief = $4, settings = $5, prereq_course_ids = $6, position = $7 where id = $1`,
 			id, title, summary, b, st, pre, pos)
+	case "subject":
+		to, err := s.formSubject(ctx, f.Get("subjectId"))
+		if err != nil {
+			formErr(w, err.Error())
+			return
+		}
+		if to == c.SubjectID {
+			back(w, r, here, "")
+			return
+		}
+		if err := s.moveCourseSubject(ctx, c, to); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		ForgetCrews()
+		back(w, r, here, "Moved to "+to)
 	case "publish":
 		exec("Done", `update courses set published = $2 where id = $1`, id, f.Get("on") == "1")
 	case "replan":
@@ -477,8 +507,8 @@ func (s *Server) adminCourseAction(w http.ResponseWriter, r *http.Request) {
 		if ideaID > 0 {
 			_, err = tx.Exec(ctx, `update course_ideas set used = true, rejected = true, reject_reason = nullif($2, '') where id = $1`, ideaID, why)
 		} else {
-			_, err = tx.Exec(ctx, `insert into course_ideas (title, goal, level, days, used, rejected, reject_reason) values ($1, $2, $3, $4, true, true, nullif($5, ''))`,
-				title, c.Brief.Goal, c.Brief.Level, max(c.Brief.Days, 1), why)
+			_, err = tx.Exec(ctx, `insert into course_ideas (title, goal, level, days, used, rejected, reject_reason, subject_id) values ($1, $2, $3, $4, true, true, nullif($5, ''), $6)`,
+				title, c.Brief.Goal, c.Brief.Level, max(c.Brief.Days, 1), why, orStr(c.SubjectID, learn.DefaultSubject))
 		}
 		if err != nil {
 			s.fail(w, r, err)

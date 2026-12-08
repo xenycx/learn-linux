@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/xenycx/learn-linux/internal/learn"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -50,6 +51,7 @@ const (
 	CostDay     = 0.05
 	CostSuggest = 0.02
 	CostBank    = 0.03
+	CostCast    = 0.01
 )
 
 const (
@@ -59,6 +61,7 @@ const (
 	MinIdeas           = 3
 	MaxBankAttempts    = 2
 	MaxRecheckFailsDay = 3 // failed recheck_days jobs in 24 h before no new ones start
+	MaxCastFailsDay    = 2 // failed draft_cast jobs of one subject in 24 h before no new ones start
 )
 
 // jsNumber is Number(v) of JavaScript for a decoded JSON value.
@@ -181,10 +184,14 @@ type Snapshot struct {
 	Force           bool // "Run now": one tick even when the autopilot is off
 	Spent24h        float64
 	BusyJobs        int // jobs queued or running
-	Suggests24h     int
-	RecheckFails24h int          // recheck_days jobs that failed in 24 h
-	Courses         []CourseSnap // oldest first
-	Ideas           []IdeaSnap   // unused ideas, oldest first
+	RecheckFails24h int // recheck_days jobs that failed in 24 h
+	Subjects        []SubjectSnap
+	// Legacy: when Subjects is empty, Courses, Ideas and Suggests24h form one
+	// live subject "linux". When Subjects is set, Decide ignores them
+	// (Snapshot() still fills them with the totals, for the panel).
+	Courses     []CourseSnap // oldest first
+	Ideas       []IdeaSnap   // unused ideas, oldest first
+	Suggests24h int
 }
 
 // Action kinds.
@@ -197,6 +204,7 @@ const (
 	KindSuggest       = "suggest"
 	KindPlacementBank = "placement_bank"
 	KindRecheck       = "recheck"
+	KindDraftCast     = "draft_cast"
 	KindWait          = "wait"
 )
 
@@ -215,6 +223,7 @@ type Action struct {
 	Days        int    `json:"days,omitempty"` // create: course days; recheck: stale days
 	PrereqIDs   []int  `json:"prereqIds,omitempty"`
 	Reason      string `json:"reason,omitempty"`
+	SubjectID   string `json:"subjectId,omitempty"`
 }
 
 var nonWord = regexp.MustCompile(`[^\p{L}\p{N}]+`)
@@ -292,25 +301,324 @@ func titleOf(c CourseSnap) string {
 	return fmt.Sprintf("#%d", c.ID)
 }
 
+// SubjectSettings are the per-subject autopilot settings (subjects.settings).
+type SubjectSettings = learn.SubjectSettings
+
+// SubjectSnap is one subject as the autopilot sees it.
+type SubjectSnap struct {
+	ID           string
+	Pack         string // AI prompt pack: linux, git, generic
+	Status       string // draft, building, live, archived
+	Position     int
+	Settings     SubjectSettings
+	Spent24h     float64
+	Suggests24h  int
+	Courses      []CourseSnap // this subject, oldest first
+	Ideas        []IdeaSnap   // this subject, unused, oldest first
+	CastMembers  int          // members of its cast, hidden ones too
+	CastFails24h int          // draft_cast jobs of this subject that failed in 24 h
+}
+
+// Active: the autopilot works on this subject.
+func (s SubjectSnap) Active() bool {
+	return (s.Status == "building" || s.Status == "live") && s.Settings.Autopilot
+}
+
+// NeedsCast: an active subject other than Linux with no cast yet (and the
+// autopilot has not given up on it today). Linux has the built-in crew.
+func (s SubjectSnap) NeedsCast() bool {
+	return s.Active() && s.ID != learn.DefaultSubject && s.Pack != "linux" &&
+		s.CastMembers == 0 && s.CastFails24h < MaxCastFailsDay
+}
+
+func (s SubjectSnap) weight() float64 {
+	if s.Settings.Weight > 0 {
+		return s.Settings.Weight
+	}
+	return 1
+}
+
+func (s SubjectSnap) minIdeas() int {
+	if s.Settings.MinIdeas > 0 {
+		return s.Settings.MinIdeas
+	}
+	return MinIdeas
+}
+
+func (s SubjectSnap) maxSuggests() int {
+	if s.Settings.MaxSuggestsPerDay > 0 {
+		return s.Settings.MaxSuggestsPerDay
+	}
+	return MaxSuggestsPerDay
+}
+
+func (s SubjectSnap) publishedCourses() int {
+	n := 0
+	for _, c := range s.Courses {
+		if c.Published {
+			n++
+		}
+	}
+	return n
+}
+
+// AllSubjects are the subjects of the snapshot. With no Subjects, the legacy
+// fields form one live subject "linux" with the autopilot on.
+func (s Snapshot) AllSubjects() []SubjectSnap {
+	if len(s.Subjects) > 0 {
+		return s.Subjects
+	}
+	return []SubjectSnap{{
+		ID: learn.DefaultSubject, Status: "live", Settings: SubjectSettings{Autopilot: true},
+		Spent24h: s.Spent24h, Suggests24h: s.Suggests24h, Courses: s.Courses, Ideas: s.Ideas,
+	}}
+}
+
+// FairOrder sorts subjects for a tick: least spend per weight first, then
+// fewest published courses, then position.
+func FairOrder(subs []SubjectSnap) []SubjectSnap {
+	out := slices.Clone(subs)
+	slices.SortStableFunc(out, func(a, b SubjectSnap) int {
+		x, y := a.Spent24h/a.weight(), b.Spent24h/b.weight()
+		if x < y {
+			return -1
+		}
+		if x > y {
+			return 1
+		}
+		if d := a.publishedCourses() - b.publishedCourses(); d != 0 {
+			return d
+		}
+		if d := a.Position - b.Position; d != 0 {
+			return d
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	return out
+}
+
+// tickState is shared by the subjects of one tick.
+type tickState struct {
+	st         Settings
+	leftGlobal float64
+	courses    int            // courses in all subjects (global cap)
+	titles     map[string]int // course titles of all subjects (prereq lookups)
+}
+
+// subjectLeft is the budget a subject may still use: the global rest, and its own cap if it has one.
+func subjectLeft(sub SubjectSnap, leftGlobal, spentHere float64) (float64, bool) {
+	if sub.Settings.BudgetUsd > 0 {
+		own := sub.Settings.BudgetUsd - sub.Spent24h - spentHere
+		if own < leftGlobal {
+			return own, true
+		}
+	}
+	return leftGlobal, false
+}
+
+func budgetReason(sub SubjectSnap, own bool, st Settings, spentGlobal float64) string {
+	if own {
+		return fmt.Sprintf("Subject budget reached (%s of %s in 24 h), waiting", money(sub.Spent24h), money(sub.Settings.BudgetUsd))
+	}
+	return fmt.Sprintf("Budget reached (%s of %s in 24 h), waiting", money(spentGlobal), money(st.DailyBudgetUsd))
+}
+
+// subResult is what one subject wants in a tick.
+type subResult struct {
+	dismiss []Action
+	work    []Action // plan, generate, create, suggest
+	reason  string   // why it waits, when work is empty
+	blocked bool     // an unfinished course waits on the budget: its banks wait too
+	spent   float64  // rough cost of work
+}
+
+// decideSubject is the old single-catalog logic, scoped to one subject:
+// continue the oldest unfinished course, else create from a startable idea,
+// and keep ideas in stock.
+func decideSubject(sub SubjectSnap, t tickState, spentGlobal float64) subResult {
+	var r subResult
+	st := t.st
+	left, own := subjectLeft(sub, t.leftGlobal, 0)
+	wait := func() string { return budgetReason(sub, own, st, spentGlobal) }
+
+	// 1. Continue the oldest unfinished course.
+	for _, c := range sub.Courses {
+		if !IsUnfinished(c) {
+			continue
+		}
+		title := titleOf(c)
+		if c.Status == "draft" || c.Status == "planning" || len(c.Days) == 0 {
+			if left < CostPlan {
+				r.reason, r.blocked = wait(), true
+				return r
+			}
+			r.work = []Action{{Kind: KindPlan, CourseID: c.ID, Title: title, Attempt: c.PlanAttempts + 1, SubjectID: sub.ID}}
+			r.spent = CostPlan
+			return r
+		}
+		if left < CostDay {
+			r.reason, r.blocked = wait(), true
+			return r
+		}
+		// Only as many days as the budget allows, so one job can not overspend much.
+		pending := PendingDays(c)
+		n := max(1, int(math.Floor(left/CostDay)))
+		chunk := pending[:min(n, len(pending))]
+		a := Action{Kind: KindGenerate, CourseID: c.ID, Title: title, Approve: c.Status != "approved", DayIDs: []int{}, RetryDayIDs: []int{}, SubjectID: sub.ID}
+		for _, d := range chunk {
+			a.DayIDs = append(a.DayIDs, d.ID)
+			if IsRetry(d) {
+				a.RetryDayIDs = append(a.RetryDayIDs, d.ID)
+			}
+		}
+		r.work = []Action{a}
+		r.spent = CostDay * float64(len(chunk))
+		return r
+	}
+
+	// 2. No active course: start a new one from an idea.
+	if t.courses >= st.MaxCourses {
+		r.reason = fmt.Sprintf("Reached %d courses, not creating more", st.MaxCourses)
+		return r
+	}
+	if m := sub.Settings.MaxCourses; m > 0 && len(sub.Courses) >= m {
+		r.reason = fmt.Sprintf("Reached %d courses in this subject, not creating more", m)
+		return r
+	}
+	// Titles of this subject: a repeat here is a duplicate. A title may repeat across subjects.
+	byTitle := map[string]int{}
+	for _, c := range sub.Courses {
+		for _, x := range c.Titles {
+			byTitle[NormTitle(x)] = c.ID
+		}
+	}
+	// Prereqs: this subject first, then any subject.
+	lookup := func(title string) (int, bool) {
+		k := NormTitle(title)
+		if id, ok := byTitle[k]; ok {
+			return id, true
+		}
+		id, ok := t.titles[k]
+		return id, ok
+	}
+	var fresh []IdeaSnap
+	for _, i := range sub.Ideas {
+		if _, ok := byTitle[NormTitle(i.Title)]; ok {
+			r.dismiss = append(r.dismiss, Action{Kind: KindDismissIdea, IdeaID: i.ID, Title: i.Title, Reason: "a course with this title exists", SubjectID: sub.ID})
+		} else {
+			fresh = append(fresh, i)
+		}
+	}
+	ready := func(i IdeaSnap) bool {
+		for _, x := range i.Prereqs {
+			if _, ok := lookup(x); !ok {
+				return false
+			}
+		}
+		return true
+	}
+	// Build the path: only ideas whose prerequisite courses all exist can
+	// start. An empty subject starts with a beginner course that needs
+	// nothing. Then beginner before advanced, then oldest.
+	startable := func(i IdeaSnap) bool {
+		return ready(i) && (len(sub.Courses) > 0 || (len(i.Prereqs) == 0 && levelRank(i.Level) == 0))
+	}
+	var ranked []IdeaSnap
+	for _, i := range fresh {
+		if startable(i) {
+			ranked = append(ranked, i)
+		}
+	}
+	slices.SortStableFunc(ranked, func(a, b IdeaSnap) int {
+		if x := levelRank(a.Level) - levelRank(b.Level); x != 0 {
+			return x
+		}
+		if x := len(a.Prereqs) - len(b.Prereqs); x != 0 {
+			return x
+		}
+		return a.ID - b.ID
+	})
+	var pick *IdeaSnap
+	if len(ranked) > 0 {
+		pick = &ranked[0]
+	}
+	if pick != nil {
+		if left < CostPlan {
+			r.reason = wait()
+			return r
+		}
+		days := int(jsRound(pick.Days))
+		if days == 0 {
+			days = st.MinDays
+		}
+		days = min(st.MaxDays, max(st.MinDays, days))
+		prereqIDs := []int{}
+		for _, x := range pick.Prereqs {
+			if id, ok := lookup(x); ok && !slices.Contains(prereqIDs, id) {
+				prereqIDs = append(prereqIDs, id)
+			}
+		}
+		r.work = append(r.work, Action{Kind: KindCreate, IdeaID: pick.ID, Title: pick.Title, Goal: pick.Goal, Level: pick.Level, Days: days, PrereqIDs: prereqIDs, SubjectID: sub.ID})
+		left -= CostPlan
+		r.spent += CostPlan
+	}
+
+	// 3. Keep a few ideas in stock.
+	// Count only ideas that can start soon; blocked ones do not keep the path moving.
+	picked := 0
+	if pick != nil {
+		picked = 1
+	}
+	if len(ranked)-picked < sub.minIdeas() {
+		if sub.Suggests24h >= sub.maxSuggests() {
+			if pick == nil {
+				r.reason = fmt.Sprintf("No course ideas left and %d suggestion runs in 24 h, waiting", sub.maxSuggests())
+			}
+		} else if left >= CostSuggest {
+			r.work = append(r.work, Action{Kind: KindSuggest, SubjectID: sub.ID})
+			r.spent += CostSuggest
+		} else if pick == nil {
+			r.reason = wait()
+		}
+	}
+	return r
+}
+
 // Decide returns the next actions for a snapshot.
 func Decide(s Snapshot) []Action {
 	st := s.Settings
 	if !st.Enabled && !s.Force {
 		return []Action{{Kind: KindWait, Reason: "Autopilot is off"}}
 	}
+	multi := len(s.Subjects) > 0
+	subs := s.AllSubjects()
+	var active []SubjectSnap
+	for _, sub := range subs {
+		if sub.Active() {
+			active = append(active, sub)
+		}
+	}
 	var out []Action
 
 	// Publishing is free, so it happens even when the queue is busy or the budget is spent.
 	// Only once per course: if an admin unpublishes it later, it stays hidden.
+	// Building and live subjects, even with their own autopilot off. A
+	// course in a building subject is published but stays out of sight,
+	// because the subject is hidden. Draft and archived ones are left alone.
 	if st.AutoPublish {
-		for _, c := range s.Courses {
-			if c.Published || c.AutoPublished {
+		for _, sub := range subs {
+			if sub.Status != "building" && sub.Status != "live" {
 				continue
 			}
-			for _, d := range c.Days {
-				if d.Status == "published" {
-					out = append(out, Action{Kind: KindPublish, CourseID: c.ID, Title: titleOf(c)})
-					break
+			for _, c := range sub.Courses {
+				if c.Published || c.AutoPublished {
+					continue
+				}
+				for _, d := range c.Days {
+					if d.Status == "published" {
+						out = append(out, Action{Kind: KindPublish, CourseID: c.ID, Title: titleOf(c), SubjectID: sub.ID})
+						break
+					}
 				}
 			}
 		}
@@ -320,13 +628,23 @@ func Decide(s Snapshot) []Action {
 		return append(out, Action{Kind: KindWait, Reason: fmt.Sprintf("Queue busy (%d %s), waiting", s.BusyJobs, plural(s.BusyJobs, "job"))})
 	}
 
-	// 0. Re-check published days written under older verifier rules. VM only, no
-	// AI, so no budget. The free queue (checked above) means at most one at a time.
-	stale := 0
-	for _, c := range s.Courses {
-		for _, d := range c.Days {
-			if d.Status == "published" && d.Stale {
-				stale++
+	// 0. Re-check published days written under older verifier rules, in every
+	// subject. VM only, no AI, so no budget. The free queue (checked above)
+	// means at most one at a time.
+	stale, total := 0, 0
+	titles := map[string]int{}
+	for _, sub := range subs {
+		total += len(sub.Courses)
+		for _, c := range sub.Courses {
+			for _, x := range c.Titles {
+				if _, ok := titles[NormTitle(x)]; !ok {
+					titles[NormTitle(x)] = c.ID
+				}
+			}
+			for _, d := range c.Days {
+				if d.Status == "published" && d.Stale {
+					stale++
+				}
 			}
 		}
 	}
@@ -334,126 +652,56 @@ func Decide(s Snapshot) []Action {
 		return append(out, Action{Kind: KindRecheck, Days: stale})
 	}
 
-	left := st.DailyBudgetUsd - s.Spent24h
-	budgetWait := func() Action {
-		return Action{Kind: KindWait, Reason: fmt.Sprintf("Budget reached (%s of %s in 24 h), waiting", money(s.Spent24h), money(st.DailyBudgetUsd))}
-	}
+	// 1 to 3, per subject in fairness order. The first subject with work wins the tick.
+	t := tickState{st: st, leftGlobal: st.DailyBudgetUsd - s.Spent24h, courses: total, titles: titles}
+	order := FairOrder(active)
 
-	// 1. Continue the oldest unfinished course.
-	for _, c := range s.Courses {
-		if !IsUnfinished(c) {
+	// A subject with no cast of characters gets one first: it is cheap, and
+	// its courses then meet their characters from day one. One per tick,
+	// the whole tick (the queue runs one job at a time).
+	for _, sub := range order {
+		if !sub.NeedsCast() {
 			continue
 		}
-		title := titleOf(c)
-		if c.Status == "draft" || c.Status == "planning" || len(c.Days) == 0 {
-			if left < CostPlan {
-				return append(out, budgetWait())
-			}
-			return append(out, Action{Kind: KindPlan, CourseID: c.ID, Title: title, Attempt: c.PlanAttempts + 1})
+		if left, _ := subjectLeft(sub, t.leftGlobal, 0); left < CostCast {
+			continue
 		}
-		if left < CostDay {
-			return append(out, budgetWait())
-		}
-		// Only as many days as the budget allows, so one job can not overspend much.
-		pending := PendingDays(c)
-		n := max(1, int(math.Floor(left/CostDay)))
-		chunk := pending[:min(n, len(pending))]
-		a := Action{Kind: KindGenerate, CourseID: c.ID, Title: title, Approve: c.Status != "approved", DayIDs: []int{}, RetryDayIDs: []int{}}
-		for _, d := range chunk {
-			a.DayIDs = append(a.DayIDs, d.ID)
-			if IsRetry(d) {
-				a.RetryDayIDs = append(a.RetryDayIDs, d.ID)
-			}
-		}
-		return append(out, a)
+		return append(out, Action{Kind: KindDraftCast, SubjectID: sub.ID, Title: sub.ID, Attempt: sub.CastFails24h + 1})
 	}
-
-	// 2. No active course: start a new one from an idea.
-	if len(s.Courses) >= st.MaxCourses {
-		out = append(out, Action{Kind: KindWait, Reason: fmt.Sprintf("Reached %d courses, not creating more", st.MaxCourses)})
-	} else {
-		byTitle := map[string]int{}
-		for _, c := range s.Courses {
-			for _, t := range c.Titles {
-				byTitle[NormTitle(t)] = c.ID
-			}
+	var dismiss, work []Action
+	var winner string
+	var spent float64
+	var reasons []string
+	blocked := map[string]bool{}
+	for _, sub := range order {
+		r := decideSubject(sub, t, s.Spent24h)
+		dismiss = append(dismiss, r.dismiss...)
+		if r.blocked {
+			blocked[sub.ID] = true
 		}
-		var fresh []IdeaSnap
-		for _, i := range s.Ideas {
-			if _, ok := byTitle[NormTitle(i.Title)]; ok {
-				out = append(out, Action{Kind: KindDismissIdea, IdeaID: i.ID, Title: i.Title, Reason: "a course with this title exists"})
+		if winner != "" {
+			continue
+		}
+		if len(r.work) > 0 {
+			winner, work, spent = sub.ID, r.work, r.spent
+			continue
+		}
+		if r.reason != "" {
+			if multi {
+				reasons = append(reasons, sub.ID+": "+r.reason)
 			} else {
-				fresh = append(fresh, i)
+				reasons = append(reasons, r.reason)
 			}
 		}
-		ready := func(i IdeaSnap) bool {
-			for _, t := range i.Prereqs {
-				if _, ok := byTitle[NormTitle(t)]; !ok {
-					return false
-				}
-			}
-			return true
-		}
-		// Build the catalog as a path: only ideas whose prerequisite courses all
-		// exist can start. An empty catalog starts with a beginner course that
-		// needs nothing. Then beginner before advanced, then oldest.
-		startable := func(i IdeaSnap) bool {
-			return ready(i) && (len(s.Courses) > 0 || (len(i.Prereqs) == 0 && levelRank(i.Level) == 0))
-		}
-		var ranked []IdeaSnap
-		for _, i := range fresh {
-			if startable(i) {
-				ranked = append(ranked, i)
-			}
-		}
-		slices.SortStableFunc(ranked, func(a, b IdeaSnap) int {
-			if x := levelRank(a.Level) - levelRank(b.Level); x != 0 {
-				return x
-			}
-			if x := len(a.Prereqs) - len(b.Prereqs); x != 0 {
-				return x
-			}
-			return a.ID - b.ID
-		})
-		var pick *IdeaSnap
-		if len(ranked) > 0 {
-			pick = &ranked[0]
-		}
-		if pick != nil {
-			if left < CostPlan {
-				return append(out, budgetWait())
-			}
-			days := int(jsRound(pick.Days))
-			if days == 0 {
-				days = st.MinDays
-			}
-			days = min(st.MaxDays, max(st.MinDays, days))
-			prereqIDs := []int{}
-			for _, t := range pick.Prereqs {
-				if id, ok := byTitle[NormTitle(t)]; ok && !slices.Contains(prereqIDs, id) {
-					prereqIDs = append(prereqIDs, id)
-				}
-			}
-			out = append(out, Action{Kind: KindCreate, IdeaID: pick.ID, Title: pick.Title, Goal: pick.Goal, Level: pick.Level, Days: days, PrereqIDs: prereqIDs})
-			left -= CostPlan
-		}
-
-		// 3. Keep a few ideas in stock.
-		// Count only ideas that can start soon; blocked ones do not keep the path moving.
-		picked := 0
-		if pick != nil {
-			picked = 1
-		}
-		if len(ranked)-picked < MinIdeas {
-			if s.Suggests24h >= MaxSuggestsPerDay {
-				if pick == nil {
-					out = append(out, Action{Kind: KindWait, Reason: fmt.Sprintf("No course ideas left and %d suggestion runs in 24 h, waiting", MaxSuggestsPerDay)})
-				}
-			} else if left >= CostSuggest {
-				out = append(out, Action{Kind: KindSuggest})
-			} else if pick == nil {
-				out = append(out, budgetWait())
-			}
+	}
+	out = append(out, dismiss...)
+	out = append(out, work...)
+	if winner == "" {
+		switch {
+		case len(active) == 0:
+			out = append(out, Action{Kind: KindWait, Reason: "No subject has the autopilot on"})
+		case len(reasons) > 0:
+			out = append(out, Action{Kind: KindWait, Reason: strings.Join(reasons, "; ")})
 		}
 	}
 	has := func(kinds ...string) bool {
@@ -464,21 +712,35 @@ func Decide(s Snapshot) []Action {
 		}
 		return false
 	}
-	// 4. Low priority: a placement test for one published course that has none.
-	// Free queue only (checked above), and only with budget left after the rest.
-	if has(KindSuggest) {
-		left -= CostSuggest
+	// Course work (plan or write) is the whole tick.
+	if has(KindPlan, KindGenerate) {
+		return out
 	}
-	for _, c := range s.Courses {
-		if !NeedsBank(c) {
+
+	// 4. Low priority: a placement test for one published course that has none,
+	// in fairness order. Only with budget left after the rest of the tick.
+	bankDone := false
+	for _, sub := range order {
+		if blocked[sub.ID] || bankDone {
 			continue
 		}
-		if left >= CostBank {
-			out = append(out, Action{Kind: KindPlacementBank, CourseID: c.ID, Title: titleOf(c), Attempt: c.BankAttempts + 1})
-		} else if !has(KindCreate, KindSuggest, KindWait) {
-			out = append(out, budgetWait())
+		for _, c := range sub.Courses {
+			if !NeedsBank(c) {
+				continue
+			}
+			here := 0.0
+			if sub.ID == winner {
+				here = spent
+			}
+			left, own := subjectLeft(sub, t.leftGlobal-spent, here)
+			if left >= CostBank {
+				out = append(out, Action{Kind: KindPlacementBank, CourseID: c.ID, Title: titleOf(c), Attempt: c.BankAttempts + 1, SubjectID: sub.ID})
+			} else if !has(KindCreate, KindSuggest, KindWait) {
+				out = append(out, Action{Kind: KindWait, Reason: budgetReason(sub, own, st, s.Spent24h)})
+			}
+			bankDone = true
+			break
 		}
-		break
 	}
 	other := false
 	for _, a := range out {

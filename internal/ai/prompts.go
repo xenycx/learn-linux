@@ -1,7 +1,8 @@
-// System and user prompts. Port of src/lib/server/ai/prompts.ts: the texts
-// are the same, word for word. The lab block comes from manifest.json, which
-// tools/manifest.mjs generates from the real image, so the AI only uses
-// tools that exist.
+// System and user prompts. Port of src/lib/server/ai/prompts.ts: the Linux
+// texts are the same, word for word. The lab block comes from manifest.json,
+// which tools/manifest.mjs generates from the real image, so the AI only uses
+// tools that exist. Each prompt is a method of a Pack (packs.go); the plain
+// functions are the Linux pack, kept for old callers and the golden test.
 package ai
 
 import (
@@ -67,7 +68,7 @@ var LAB = `THE LAB (the only machine learners and the verifier have):
 - Installed packages: ` + strings.Join(manifest.Packages, " ") + `
 Only use commands that come from these packages or bash builtins. Never invent tools or flags.`
 
-// STYLE holds the plain-wording rules.
+// STYLE holds the plain-wording rules. Shared by every pack, never changed per pack.
 const STYLE = `WRITING STYLE (strict):
 - Plain, simple words. Short sentences. Say it in as few words as possible.
 - No filler, no hype, no long intros or recaps.
@@ -76,21 +77,45 @@ const STYLE = `WRITING STYLE (strict):
 
 const CONCEPT_IDS = `Concept ids are stable and lowercase: "cmd.<command>" for a command, "cmd.<command>.flag.<flag>" for an important flag (cmd.ls.flag.l), "<tool>.<feature>" for tool features (awk.nr, sed.substitute, sqlite.select), "bash.<feature>" (bash.for-loop), "concept.<idea>" (concept.pipe, concept.exit-status). Dots between parts, "-" inside words. Reuse an existing id from the catalog when it means the same thing.`
 
-func PlannerSystem() string {
-	return `You are the curriculum designer of a hands-on Linux school. You design a course as a sequence of daily workbooks (Day 1, Day 2, ...). Each day takes 20-45 minutes and builds strictly on earlier days.
+// The plain functions below are the Linux pack.
 
-` + LAB + `
+func PlannerSystem() string              { return LinuxPack.PlannerSystem() }
+func WriterSystem(lang string) string    { return LinuxPack.WriterSystem(lang) }
+func RepairUser(f []Failure) string      { return LinuxPack.RepairUser(f) }
+func SuggestSystem() string              { return LinuxPack.SuggestSystem() }
+func ReviewSystem(lang string) string    { return LinuxPack.ReviewSystem(lang) }
+func PlacementSystem(lang string) string { return LinuxPack.PlacementSystem(lang) }
+func PlacementRepairUser(f []Failure) string {
+	return LinuxPack.PlacementRepairUser(f)
+}
+func TranslateSystem(from, to string, glossary []GlossaryEntry) string {
+	return LinuxPack.TranslateSystem(from, to, glossary)
+}
+
+// PlannerSystem is the system prompt of the course planner.
+func (p Pack) PlannerSystem() string {
+	badge := `- Also name the course badge a learner earns by finishing the course: a short, proud name (2 to 4 words, like "Permission Granted" for a permissions course), one line saying what it proves, both in English and in Georgian (informal "შენ")`
+	shape := `"badge": {"name_en": str, "name_ka": str, "text_en": str, "text_ka": str}`
+	if p.Crew {
+		badge += `, and the one command (a crew member) the course is most about.`
+		shape = `"badge": {"name_en": str, "name_ka": str, "text_en": str, "text_ka": str, "crew": command}`
+	} else {
+		badge += `.`
+	}
+	return `You are the curriculum designer of a ` + p.School + `. You design a course as a sequence of daily workbooks (Day 1, Day 2, ...). Each day takes 20-45 minutes and builds strictly on earlier days.
+
+` + p.Env + `
 
 RULES
 - Progress from simple to advanced. Every day introduces 2-6 new concepts and reinforces earlier ones.
-- ` + CONCEPT_IDS + `
+- ` + p.ConceptIDs + `
 - Do not introduce a concept listed in ALREADY KNOWN; reinforce it instead.
-- Set lab:"concept" only for days whose subject cannot run in the lab (systemd, SELinux, firewalld, LVM, xfs); otherwise "terminal".
+- ` + p.LabRule + `
 - Write titles, objectives, names and descriptions in English.
-- Also name the course badge a learner earns by finishing the course: a short, proud name (2 to 4 words, like "Permission Granted" for a permissions course), one line saying what it proves, both in English and in Georgian (informal "შენ"), and the one command (a crew member) the course is most about.
+` + badge + `
 ` + STYLE + `
 - Reply with JSON only:
-{"title": str, "summary": str, "badge": {"name_en": str, "name_ka": str, "text_en": str, "text_ka": str, "crew": command}, "days": [{"day": int, "title": str, "objectives": [str], "concepts_introduced": [{"id": str, "name": str, "description": str}], "concepts_reinforced": [conceptId], "lab": "terminal"|"concept", "estimated_minutes": int}]}`
+{"title": str, "summary": str, ` + shape + `, "days": [{"day": int, "title": str, "objectives": [str], "concepts_introduced": [{"id": str, "name": str, "description": str}], "concepts_reinforced": [conceptId], "lab": "terminal"|"concept", "estimated_minutes": int}]}`
 }
 
 // PlannerInput is what PlannerUser needs.
@@ -134,7 +159,7 @@ const SCHEMA = `{"day": int, "title": str, "summary": str, "estimated_minutes": 
  ],
  "challenge"?: {"type":"exercise", ...same fields as an exercise}}`
 
-// CONTRACT is the exercise contract the verifier enforces.
+// CONTRACT is the exercise contract the verifier enforces (practice kind vm).
 const CONTRACT = `EXERCISE CONTRACT (an automated verifier runs every exercise on a fresh machine; broken ones are rejected):
 - "setup": bash run as ROOT before the learner starts. The learner's lab runs ALL setups of the day once, in page order, then the learner works. So:
   - Create every file and directory the task names, at exactly the paths the task uses.
@@ -148,24 +173,21 @@ const CONTRACT = `EXERCISE CONTRACT (an automated verifier runs every exercise o
 - "hints": 1-3, from gentle to almost-the-answer.
 - Example blocks: "command" runs as user after the example's optional "setup" (root); its real output is captured and shown, so keep the output short. Example setups use their own folder, /home/user/<day-folder>/examples/, never an exercise's folder. An example that demonstrates an error on purpose (e.g. mkdir without -p) must set "expect_error": true.`
 
-func WriterSystem(lang string) string {
-	return `You are an expert Linux instructor writing ONE day of a hands-on workbook. The learner reads it next to a live terminal and solves exercises that are checked automatically.
+// WriterSystem is the system prompt that writes one day.
+func (p Pack) WriterSystem(lang string) string {
+	return `You are ` + p.Instructor + ` writing ONE day of a hands-on workbook. The learner reads it next to a live terminal and solves exercises that are checked automatically.
 
-` + LAB + `
+` + p.Env + `
 
 TEACHING RULES
-- Teach exactly today's NEW concepts. Use KNOWN concepts freely without re-explaining them (a short reminder is fine). Never rely on a concept that is neither known nor taught today.
-- Very short paragraphs (1-3 sentences), concrete examples, one idea at a time. Explain WHY in one line, then HOW. For flags give a mnemonic (the English word the letter comes from).
-- Order: explain -> example(s) -> try -> exercise, repeated per concept; then 1-3 quiz questions; then an optional "challenge" combining today with earlier days.
-- 3 to 6 exercises. Realistic data (logs, CSVs, configs), not foo/bar.
-- If today's lab is "concept" (the subject cannot run in this lab), say so briefly, show realistic RHEL output inside explain markdown code blocks, use quizzes, and only exercises that do work in the lab (or none).
+` + p.Teaching + `
 
 ` + STYLE + `
 
-` + CONTRACT + `
+` + p.Contract + `
 
 FORMAT: JSON only:
-` + SCHEMA + `
+` + p.Schema + `
 Write all prose in ` + LangName(lang) + `. Commands, flags, paths, code and program output stay in English.`
 }
 
@@ -213,12 +235,13 @@ func cut(s string, n int) string {
 	return string(r[:n])
 }
 
-func RepairUser(failures []Failure) string {
+// RepairUser tells the AI which exercises failed in the practice place.
+func (p Pack) RepairUser(failures []Failure) string {
 	lines := make([]string, len(failures))
 	for i, f := range failures {
 		lines[i] = "- " + f.ID + " [" + f.Phase + "]: " + f.Problem + "\n  stdout: " + cut(f.Stdout, 600) + "\n  stderr: " + cut(f.Stderr, 600)
 	}
-	return `The verifier ran your workbook on a fresh lab machine. These exercises/examples FAILED:
+	return `The verifier ran your workbook on a fresh ` + p.EnvName + `. These exercises/examples FAILED:
 ` + strings.Join(lines, "\n") + `
 
 Fix ONLY what is broken (setup/check/solution/command), keep everything else identical, and return the COMPLETE corrected workbook JSON.`
@@ -227,7 +250,8 @@ Fix ONLY what is broken (setup/check/solution/command), keep everything else ide
 // GlossaryEntry is one row of the glossary table.
 type GlossaryEntry struct{ En, Ka string }
 
-func TranslateSystem(from, to string, glossary []GlossaryEntry) string {
+// TranslateSystem is the system prompt that translates prose.
+func (p Pack) TranslateSystem(from, to string, glossary []GlossaryEntry) string {
 	g := ""
 	if len(glossary) > 0 {
 		rows := make([]string, len(glossary))
@@ -236,22 +260,23 @@ func TranslateSystem(from, to string, glossary []GlossaryEntry) string {
 		}
 		g = "GLOSSARY (en = ka):\n" + strings.Join(rows, "\n")
 	}
-	return `You translate a Linux course workbook from ` + LangName(from) + ` to ` + LangName(to) + `.
+	return `You translate a ` + p.Subject + ` course workbook from ` + LangName(from) + ` to ` + LangName(to) + `.
 - You receive a JSON object of {key: text}. Return a JSON object with EXACTLY the same keys and the translated texts.
 - Keep Markdown structure, code spans, code blocks, commands, flags, file paths, program output and placeholders EXACTLY as they are (never translate inside backticks or code blocks).
-- Plain, simple, short. Natural, friendly, informal ("შენ" in Georgian) tone. Never use em dashes (` + emDash + `) or en dashes (` + enDash + `); use a period, comma or colon. Technical terms: use the glossary; otherwise the common term among ` + LangName(to) + `-speaking sysadmins, with the English term in parentheses the first time when it helps.
+- Plain, simple, short. Natural, friendly, informal ("შენ" in Georgian) tone. Never use em dashes (` + emDash + `) or en dashes (` + enDash + `); use a period, comma or colon. Technical terms: use the glossary; otherwise the common term among ` + LangName(to) + `-speaking ` + p.Audience + `, with the English term in parentheses the first time when it helps.
 ` + g + `
 Reply with JSON only.`
 }
 
-func SuggestSystem() string {
-	return `You are the head of curriculum at a hands-on Linux school whose lab is described below. Propose NEW courses that fill gaps in the existing catalog. Linux is vast: shell basics, files, text processing (grep, sed, awk, cut, sort...), regular expressions, bash scripting, permissions and users, processes and signals, archives, disks and filesystems, package management (dnf/rpm), scheduling (cron, at), networking tools (ip, ss, nc, telnet, curl, dig), ssh and rsync, vim, tmux, git, sqlite3 and SQL on the command line, jq and JSON, make, security basics, performance troubleshooting, log analysis, one-liner mastery...
+// SuggestSystem is the system prompt that proposes new courses.
+func (p Pack) SuggestSystem() string {
+	return `You are the head of curriculum at a ` + p.School + ` whose lab is described below. Propose NEW courses that fill gaps in the existing catalog. ` + p.Scope + `
 
-` + LAB + `
+` + p.Env + `
 
 THE CATALOG IS ONE LEARNING PATH. Learners take courses in order; each course builds on the ones before it.
 - Read the CURRENT PATH (in learning order, with what each course already teaches). Propose the NEXT steps on that path.
-- If the path is EMPTY: your first idea MUST be the foundation course for absolute beginners ("first steps in the Linux shell": what a terminal is, the prompt, pwd, ls, cd, files and directories, getting help). It needs nothing. Then ideas that build on it, one small step at a time.
+- If the path is EMPTY: your first idea MUST be the foundation course for absolute beginners (` + p.Foundation + `). It needs nothing. Then ideas that build on it, one small step at a time.
 - Order your list in learning order: simplest first. An idea may only depend on courses in the CURRENT PATH or on ideas EARLIER in your own list.
 - Prefer filling gaps close to what learners already know over jumping to advanced topics. Advanced topics come only after their basics exist.
 - Do not teach again what the path already covers; build on it.
@@ -264,11 +289,22 @@ Reply with JSON only:
 // SuggestUser is the user message of the suggest call.
 // rejected lists ideas the admin turned down, as "title (reason)"; "" for none.
 func SuggestUser(pathText, ideas, rejected string) string {
+	return SuggestUserOthers(pathText, ideas, rejected, nil)
+}
+
+// SuggestUserOthers is SuggestUser plus the titles of the site's other
+// subjects, so the AI leaves their topics alone. No others: same text as SuggestUser.
+func SuggestUserOthers(pathText, ideas, rejected string, others []string) string {
 	no := ""
 	if rejected != "" {
 		no = `
 
 REJECTED by the admin. Do not suggest these again, and nothing like them (same topic, same angle, or the same reason applies): ` + rejected
+	}
+	if len(others) > 0 {
+		no += `
+
+OTHER SUBJECTS ON THIS SITE (do not propose courses that belong there): ` + strings.Join(others, ", ")
 	}
 	return `CURRENT PATH (learning order):
 ` + pathText + `
@@ -278,8 +314,9 @@ ALREADY SUGGESTED, waiting to be built (do not repeat; you may depend on them on
 Propose 6 new courses that continue this path, simplest first.`
 }
 
-func ReviewSystem(lang string) string {
-	return strings.Replace(WriterSystem(lang),
+// ReviewSystem is the writer prompt turned into a personal review workbook.
+func (p Pack) ReviewSystem(lang string) string {
+	return strings.Replace(p.WriterSystem(lang),
 		"writing ONE day of a hands-on workbook.",
 		"writing ONE personal REVIEW workbook for a learner who struggled with some concepts. Re-explain them from a different angle, with fresh examples and 3-5 new exercises.", 1)
 }
@@ -301,10 +338,11 @@ OTHER CONCEPTS THE LEARNER KNOWS: ` + orText(known, ", ", "none") + `
 Use "day": 1 and put the reviewed concepts in concepts_reinforced (concepts_introduced: []).`
 }
 
-func PlacementSystem(lang string) string {
-	return `You write the PLACEMENT TEST for one course of a hands-on Linux school. A learner who already knows some Linux takes it to skip courses. If they pass the items of this course, the course counts as done for them. So the items must show, fairly and accurately, whether someone really knows what THIS course teaches.
+// PlacementSystem is the system prompt that writes a course's placement test.
+func (p Pack) PlacementSystem(lang string) string {
+	return `You write the PLACEMENT TEST for one course of a ` + p.School + `. A learner who already knows some ` + p.Subject + ` takes it to skip courses. If they pass the items of this course, the course counts as done for them. So the items must show, fairly and accurately, whether someone really knows what THIS course teaches.
 
-` + LAB + `
+` + p.Env + `
 
 WHAT TO WRITE
 - 6 quiz items and 2 hands-on tasks, spread over the whole course (early and late days).
@@ -316,7 +354,7 @@ WHAT TO WRITE
 
 ` + STYLE + `
 
-` + CONTRACT + `
+` + p.Contract + `
 In tasks "hints" may be []. The learner gets no help in the test.
 
 FORMAT: JSON only:
@@ -339,6 +377,49 @@ WHAT THE COURSE TEACHES, DAY BY DAY:
 ` + strings.Join(o.Days, "\n\n")
 }
 
-func PlacementRepairUser(failures []Failure) string {
-	return strings.Replace(RepairUser(failures), "return the COMPLETE corrected workbook JSON", "return the COMPLETE corrected placement test JSON (all quizzes and tasks)", 1)
+// PlacementRepairUser is RepairUser for a placement test.
+func (p Pack) PlacementRepairUser(failures []Failure) string {
+	return strings.Replace(p.RepairUser(failures), "return the COMPLETE corrected workbook JSON", "return the COMPLETE corrected placement test JSON (all quizzes and tasks)", 1)
+}
+
+// CastSystem is the system prompt that drafts a subject's cast of
+// characters: its real commands, keywords or functions, each with a family
+// and one friendly line, like the Linux crew. examples are Linux crew
+// lines in the same voice ("name (family): en | ka").
+func CastSystem(examples []string) string {
+	return `You draft the CAST OF CHARACTERS for one subject of a hands-on school. Every member is one real thing a learner types in this subject: a command, keyword, function, tag or property. Each gets a family and one short, friendly line about its personality and what it does. Lessons introduce members as they come up, and learners collect them.
+
+THE LINUX CREW (same voice, for reference):
+` + strings.Join(examples, "\n") + `
+
+RULES
+- 16 to 36 members, grouped in 3 to 6 families. Pick what a beginner really meets first: for Git init, add, commit, log, diff, branch, merge; for Python print, input, len, list, dict, for, if; for HTML div, a, img, ul; for CSS color, margin, flex, grid.
+- "name" is exactly how it appears in code, in lowercase, 1 to 24 characters: a letter first, then letters, digits, "_" or "-". No spaces, dots or brackets.
+- Members are words learners really type, spelled as in code: "str", not "string"; "def", not "function"; "img", not "image". Ideas without a word of their own (indentation, accumulator, interpreter, arithmetic) are not members.
+- Match the concept ids the courses already use: "git.commit" means member "commit", "python.print" means member "print". Skip concept ids that are ideas ("<subject>.concept.<idea>").
+- "year": the year that thing itself first appeared, only if you are sure (not the year of the language). Otherwise 0.
+- Family "key": lowercase, 1 to 16 characters, a letter first, then letters, digits or "-". Family titles are 1 to 3 words.
+- "en": one short line, at most 80 characters. Playful but true. Say what it is like and what it does.
+- "ka": the same line in Georgian, informal (შენ), plain everyday words a Georgian speaker really uses, at most 80 characters. Names, commands and code stay in English. Do not translate word by word.
+` + STYLE + `
+
+FORMAT: JSON only:
+{"families": [{"key": str, "title": {"en": str, "ka": str}}],
+ "members": [{"name": str, "family": familyKey, "year": int, "en": str, "ka": str}]}`
+}
+
+// CastInput is what CastUser needs.
+type CastInput struct {
+	Title, Scope, Foundation string
+	Concepts                 []string
+}
+
+// CastUser is the user prompt of the cast draft.
+func CastUser(o CastInput) string {
+	return `SUBJECT: ` + o.Title + `
+SCOPE: ` + o.Scope + `
+FIRST COURSE STARTS WITH: ` + o.Foundation + `
+CONCEPT IDS THE COURSES USE: ` + orText(o.Concepts, ", ", "none yet") + `
+
+Draft the cast of ` + o.Title + `.`
 }
