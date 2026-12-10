@@ -13,7 +13,11 @@
       <p class="note">{{.T "placementNote"}} {{.T "placementReplaces"}}</p>
       <div class="cta-row"><button class="btn go big" id="pl-start">{{.T "placementStart"}} {{icon "arrow-right" 17}}</button><span class="num note">{{.T "placementCount" $d.Blocks}}</span></div>
     {{else}}
-      <p class="lead">{{.T "placementNone"}}</p>
+      <div class="pl-none">
+        <p class="pl-none-cmd"><span aria-hidden="true">$</span> placement --status</p>
+        <p>{{.T "placementNone"}}</p>
+        <a class="btn go" href="/">{{.T "courses"}} {{icon "arrow-right" 15}}</a>
+      </div>
     {{end}}
   </section>
   <section class="pl-run" id="pl-run" hidden>

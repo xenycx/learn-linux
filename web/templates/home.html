@@ -1,20 +1,16 @@
 {{define "main"}}{{$d := .Data}}{{$p := .}}{{$lang := .Lang}}
 {{if $p.User}}
 <section class="me-strip" aria-label="{{.T "home.upNext"}}">
-  <p class="ms-hi"><span class="ms-ps" aria-hidden="true">[{{$d.LabName}}@rocky9 ~]$</span> <b>{{$p.T "home.welcome" (or $p.User.Name $d.LabName)}}</b></p>
+  <p class="ms-hi"><span class="ms-ps" aria-hidden="true">[{{$d.LabName}}@rocky9 ~]$</span> <b>{{$p.T "home.welcome" $d.Hi}}</b></p>
   {{with $d.Next}}
   <a class="ms-next" href="/c/{{.Slug}}">
     <span class="ms-lab">{{$p.T "home.upNext"}}</span>
     <b class="ms-title">{{.Title}}</b>
-    {{if .Total}}<span class="meter" aria-hidden="true"><i style="--p:{{pct .Done .Total}}"></i></span>
+    {{if .Total}}<span class="ms-meter" aria-hidden="true">{{range $i, $_ := seq .Total}}<i{{if lt $i $.Data.Next.Done}} class="on"{{end}}></i>{{end}}</span>
     <span class="num ms-prog">{{$p.T "courseProgress" .Done .Total}}</span>{{end}}
-    <span class="ms-go">{{if .Done}}{{$p.T "continue"}}{{else}}{{$p.T "openCourse"}}{{end}} {{icon "arrow-right" 15}}</span>
+    <span class="btn go small ms-go">{{if .Done}}{{$p.T "continue"}}{{else}}{{$p.T "openCourse"}}{{end}} {{icon "arrow-right" 15}}</span>
   </a>
   {{else}}{{if $d.Items}}<p class="ms-next ms-done">{{icon "trophy" 18}} {{.T "home.allDone"}}</p>{{end}}{{end}}
-  {{with $p.Bar}}
-  <a class="ms-stat{{if .Done}} lit{{end}}" href="/me"><span class="streak-mark" aria-hidden="true">&gt;&gt;</span><span class="num">{{$p.T "home.streakN" .Streak}}</span></a>
-  <a class="ms-stat coin" href="/shop">{{icon "coin" 16}}<span class="num">{{$p.T "home.coinsN" .Coins}}</span></a>
-  {{end}}
 </section>
 {{end}}
 {{if and (not $p.User) $d.Invited}}<section class="f-invite" aria-label="{{.T "invitedBy" $d.Invited}}">
@@ -27,9 +23,9 @@
     <h1>{{$d.HeroTitle}}</h1>
     <p class="lead">{{$d.HeroLead}}</p>
     <div class="cta">
-      {{with $d.Next}}
+      {{if not $p.User}}{{with $d.Next}}
         <a class="btn go big" href="/c/{{.Slug}}">{{if .Done}}{{$p.T "continue"}}{{else if eq .Index 1}}{{$p.T "startHere"}}{{else}}{{$p.T "nextForYou"}}{{end}}: {{.Title}} {{icon "arrow-right" 17}}</a>
-      {{end}}
+      {{end}}{{end}}
       {{if $d.Placement}}<a class="btn big" href="{{$d.PlaceHref}}">{{if and $d.Subject (ne $d.Subject.ID "linux")}}{{.T "placementCtaIn" ($d.Subject.Title.Pick $lang)}}{{else}}{{.T "placementCta"}}{{end}}</a>{{end}}
     </div>
     {{if $d.Linux}}<p class="jspi" data-jspi data-ok="{{.T "home.jspiOk"}}" data-old="{{.T "home.jspiOld"}}"><span class="jspi-dot" aria-hidden="true"></span><span><b data-jspi-text></b> <span class="jspi-need" data-jspi-need>{{.T "home.jspiNeed"}}</span></span></p>{{end}}
@@ -37,7 +33,7 @@
   {{with $d.First}}
   <div class="hterm{{if not $d.Linux}} cast{{end}}" data-hterm data-state="done" data-user="{{$d.LabName}}" aria-label="{{$p.T "home.termLabel"}}" role="region">
     <div class="ht-win">
-      <div class="ht-bar" aria-hidden="true"><i></i><i></i><i></i><span data-u>{{if $d.Linux}}{{$d.LabName}}@rocky9:~{{else}}{{$d.Subject.Title.Pick $lang}}{{end}}</span></div>
+      <div class="ht-bar" aria-hidden="true"><span data-u>{{if $d.Linux}}{{$d.LabName}}@rocky9:~{{else}}{{$d.Subject.Title.Pick $lang}}{{end}}</span><i class="ht-min"></i><i class="ht-max"></i><i class="ht-x"></i></div>
       <div class="ht-screen" aria-hidden="true">
         <div class="ht-line"><span class="ht-ps" data-u>{{if $d.Linux}}[{{$d.LabName}}@rocky9 ~]${{else}}&gt;{{end}}</span> <span class="ht-cmd" data-ht-cmd>{{.Cmd}}</span><span class="ht-caret ht-c1"></span></div>
         {{if $d.Linux}}<pre class="ht-out" data-ht-out>{{.Out}}</pre>
@@ -54,13 +50,15 @@
   {{end}}
 </section>
 
+{{if $p.User}}{{template "home-path" .}}{{end}}
+
 <section class="nums" aria-label="{{.T "home.numsLabel"}}">
   <ul>
-    <li style="--rib:var(--nav)"><b class="num" data-count="{{$d.Stats.Courses}}">{{$d.Stats.Courses}}</b><span>{{.T "home.numCourses"}}</span></li>
-    <li style="--rib:var(--files)"><b class="num" data-count="{{$d.Stats.Days}}">{{$d.Stats.Days}}</b><span>{{.T "home.numDays"}}</span></li>
-    <li style="--rib:var(--textc)"><b class="num" data-count="{{$d.Stats.Exercises}}">{{$d.Stats.Exercises}}</b><span>{{.T "home.numEx"}}</span></li>
-    <li style="--rib:var(--users)"><b class="num" data-count="{{$d.Stats.Learners}}">{{$d.Stats.Learners}}</b><span>{{.T "home.numLearners"}}</span></li>
-    <li style="--rib:var(--system)"><b class="num" data-count="{{$d.Stats.Crew}}">{{$d.Stats.Crew}}</b><span>{{.T "home.numCrew"}}</span></li>
+    <li><b class="num" data-count="{{$d.Stats.Courses}}">{{$d.Stats.Courses}}</b><span>{{.T "home.numCourses"}}</span></li>
+    <li><b class="num" data-count="{{$d.Stats.Days}}">{{$d.Stats.Days}}</b><span>{{.T "home.numDays"}}</span></li>
+    <li><b class="num" data-count="{{$d.Stats.Exercises}}">{{$d.Stats.Exercises}}</b><span>{{.T "home.numEx"}}</span></li>
+    <li><b class="num" data-count="{{$d.Stats.Learners}}">{{$d.Stats.Learners}}</b><span>{{.T "home.numLearners"}}</span></li>
+    <li><b class="num" data-count="{{$d.Stats.Crew}}">{{$d.Stats.Crew}}</b><span>{{.T "home.numCrew"}}</span></li>
   </ul>
 </section>
 
@@ -157,6 +155,9 @@
 </div>
 {{end}}
 
+{{if not $p.User}}{{template "home-path" .}}{{end}}
+{{end}}
+{{define "home-path"}}{{$d := .Data}}{{$p := .}}
 <section class="path" aria-labelledby="path-h">
   <div class="path-head">
     <h2 id="path-h">{{.T "pathTitle"}}</h2>

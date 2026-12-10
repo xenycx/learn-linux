@@ -85,10 +85,18 @@
 </header>
 <main id="main">{{template "main" .}}</main>
 {{if ne .Class "day"}}<footer class="site-foot">
-  <p class="sf-about">{{.T "footer"}}</p>
-  <p>{{icon "terminal" 15}} {{.T "footLab"}}</p>
-  <p>{{icon "shield" 15}} {{.T "footPrivacy"}}{{if .User}} <a href="/me/export">{{.T "footExport"}}</a>{{end}}</p>
-  <p><a href="https://github.com/xenycx/learn-linux" rel="noopener">{{icon "external" 14}} {{.T "footSource"}}</a></p>
+  <div class="sf-col">
+    <p class="sf-brand">{{face "bash" 22}}<b>{{.T "siteName"}}</b></p>
+    <p>{{.T "footer"}}</p>
+  </div>
+  <div class="sf-col">
+    <p>{{icon "terminal" 15}} {{.T "footLab"}}</p>
+    <p>{{icon "shield" 15}} {{.T "footPrivacy"}}</p>
+  </div>
+  <div class="sf-col sf-links">
+    {{if .User}}<a href="/me/export">{{icon "download" 15}} {{.T "footExport"}}</a>{{end}}
+    <a href="https://github.com/xenycx/learn-linux" rel="noopener">{{icon "external" 15}} {{.T "footSource"}}</a>
+  </div>
 </footer>{{end}}
 <div class="toasts" aria-live="polite" data-toasts></div>
 <dialog class="ask" data-ask aria-labelledby="ask-h">

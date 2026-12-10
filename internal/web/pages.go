@@ -99,6 +99,7 @@ type homeData struct {
 	Subjects  []subjCard // the card row, only with 2+ live subjects
 
 	LabName string     // "guest" or the learner's lab name
+	Hi      string     // the name in the greeting: first name, else the lab name
 	Linux   bool       // the hero terminal runs Linux demos
 	Faces   []demoFace // faces under the hero terminal
 	First   *demoFace  // the demo shown without JS
@@ -256,6 +257,10 @@ func (s *Server) renderHome(w http.ResponseWriter, r *http.Request, lang string,
 	d.LabName = "guest"
 	if u := UserOf(r); u != nil {
 		d.LabName = u.LabName()
+		d.Hi = d.LabName
+		if f := strings.Fields(u.Name); len(f) > 0 {
+			d.Hi = f[0]
+		}
 	}
 	d.Linux = sub == nil || sub.ID == learn.DefaultSubject || sub.Pack == "linux"
 	d.Faces = demoFaces(d.Roster, d.Linux, lang, d.LabName)

@@ -42,6 +42,38 @@ if (ht) {
 	let timer = 0;
 	let idx = 0;
 
+	/** Prints output, coloured like GNU ls: folders blue, scripts green. */
+	const paintOut = (cmd: string, out: string) => {
+		if (!outEl) return;
+		if (!/^ls(\s|$)/.test(cmd)) return void (outEl.textContent = out);
+		const kind = (w: string) => (w.endsWith('/') || !/[.]/.test(w) ? 'di' : /\.sh$/.test(w) ? 'ex' : '');
+		const long = /\s-\w*l/.test(cmd);
+		outEl.replaceChildren(
+			...out.split('\n').flatMap((line, i) => {
+				const parts: (string | Node)[] = i ? ['\n'] : [];
+				if (long) {
+					const m = line.match(/^(\S+)(.*\s)(\S+)$/);
+					if (!m || line.startsWith('total')) return [...parts, line];
+					const span = document.createElement('span');
+					span.className = m[1].startsWith('d') ? 'di' : m[1].includes('x') ? 'ex' : '';
+					span.textContent = m[3];
+					return [...parts, m[1] + m[2], span];
+				}
+				for (const tok of line.split(/(\s+)/)) {
+					const k = tok.trim() && kind(tok);
+					if (!k) parts.push(tok);
+					else {
+						const span = document.createElement('span');
+						span.className = k;
+						span.textContent = tok;
+						parts.push(span);
+					}
+				}
+				return parts;
+			}),
+		);
+	};
+
 	const setCap = (b: HTMLButtonElement) => {
 		cap.style.setProperty('--rib', b.style.getPropertyValue('--rib'));
 		const face = b.querySelector('svg')?.cloneNode(true) as SVGElement | undefined;
@@ -77,7 +109,7 @@ if (ht) {
 			if (token !== run) return;
 		}
 		cmdEl.textContent = cmd;
-		if (outEl) outEl.textContent = out;
+		paintOut(cmd, out);
 		ht!.dataset.state = 'done';
 		setCap(b);
 		if (byUser) say.textContent = `${cmd}. ${out ? out + '. ' : ''}${b.dataset.name}: ${b.dataset.bio}`;
@@ -110,6 +142,7 @@ if (ht) {
 			faces[n].focus();
 		}
 	});
+	if (faces[0]) paintOut(faces[0].dataset.cmd ?? '', withUser(faces[0].dataset.out ?? ''));
 	ht.addEventListener('pointerenter', () => (paused = true));
 	ht.addEventListener('pointerleave', () => (paused = false));
 	ht.addEventListener('focusin', () => (paused = true));
