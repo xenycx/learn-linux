@@ -1,0 +1,110 @@
+{{define "crumbs"}}<nav class="crumbs" aria-label="Breadcrumb"><a href="/admin">Admin</a></nav>{{end}}
+{{define "main"}}{{$d := .Data}}{{$r := $d.Routes}}
+<div class="ahead"><div><h1>AI models</h1><p class="sub">Pick which provider writes courses and which answers learners. The env provider stays as the fallback and can't be removed.</p></div>
+  <dl class="spend"><div><dt>Spent, 24 h</dt><dd>{{cost $d.Total}}</dd></div></dl></div>
+{{template "flash" $d.Flash}}
+{{with $d.Err}}<p class="flash aim-err" role="alert">{{icon "alert" 14}} {{.}}</p>{{end}}
+{{if $d.Fake}}<p class="flash aim-err" role="status">{{icon "alert" 14}} AI_FAKE=1: every model call fails at once, tests too.</p>{{end}}
+
+<section class="panel" aria-labelledby="aim-picks-h">
+  <h2 id="aim-picks-h">Who does what</h2>
+  <form method="post" action="/admin/ai/routes" class="aform aim-picks">
+    <label>Writes courses
+      <select name="writer">
+        <option value="0" {{if eq $r.Writer 0}}selected{{end}}>{{$d.Env.Name}} ({{$d.Env.Model}})</option>
+        {{range $d.Providers}}<option value="{{.ID}}" {{if eq $r.Writer .ID}}selected{{end}}>{{.Name}} ({{.Model}})</option>{{end}}
+      </select></label>
+    <label>Answers learners
+      <select name="tutor">
+        <option value="0" {{if eq $r.Tutor 0}}selected{{end}}>{{$d.Env.Name}} ({{$d.Env.Model}})</option>
+        {{range $d.Providers}}<option value="{{.ID}}" {{if eq $r.Tutor .ID}}selected{{end}}>{{.Name}} ({{.Model}})</option>{{end}}
+      </select></label>
+    <button class="btn">Save picks</button>
+  </form>
+  <p class="dim small">A running job keeps its provider for the call in flight; the next call uses the new pick.</p>
+</section>
+
+<section class="panel" aria-labelledby="aim-prov-h">
+  <h2 id="aim-prov-h">Providers <span class="count">{{len $d.Providers}} added</span></h2>
+  <ul class="aim-list">
+    {{template "aim-row" (dict "P" $d.Env "R" $r)}}
+    {{range $d.Providers}}{{template "aim-row" (dict "P" . "R" $r)}}{{end}}
+  </ul>
+  {{if not $d.Providers}}<p class="dim small">No providers added yet. Add one below, for example Claude.</p>{{end}}
+</section>
+
+<section class="panel" aria-labelledby="aim-add-h">
+  <h2 id="aim-add-h">{{icon "plus" 16}} Add provider</h2>
+  <form method="post" action="/admin/ai/providers" class="aform" autocomplete="off">
+    {{template "aim-fields" (dict "New" true)}}
+    <button class="btn">Add provider</button>
+  </form>
+</section>
+
+<section class="panel" aria-labelledby="aim-spend-h">
+  <h2 id="aim-spend-h">Spend, last 24 h</h2>
+  {{if $d.Spend}}
+  <div class="twrap"><table class="atable">
+    <thead><tr><th>Provider</th><th>Purpose</th><th class="r">Calls</th><th class="r">Tokens in</th><th class="r">Tokens out</th><th class="r">Cost</th></tr></thead>
+    <tbody>{{range $d.Spend}}<tr>
+      <td>{{or .Provider "older calls (env)"}}</td>
+      <td class="mono">{{or .Purpose "writer"}}</td>
+      <td class="mono r">{{.Calls}}</td><td class="mono r">{{.In}}</td><td class="mono r">{{.Out}}</td>
+      <td class="mono r">{{cost .Cost}}</td>
+    </tr>{{end}}</tbody>
+  </table></div>
+  {{else}}<div class="aempty">{{icon "activity" 20}}<b>No AI calls in the last 24 hours.</b></div>{{end}}
+</section>
+{{end}}
+
+{{define "aim-row"}}{{$p := .P}}{{$r := .R}}
+<li class="aim-row" id="prov-{{$p.ID}}">
+  <div class="aim-main">
+    <div class="aim-name"><b>{{$p.Name}}</b>
+      {{if eq $r.Writer $p.ID}}<span class="st st-published">writes courses</span>{{end}}
+      {{if eq $r.Tutor $p.ID}}<span class="st st-published">answers learners</span>{{end}}
+      {{if $p.Env}}<span class="st">env</span>{{end}}</div>
+    <div class="meta mono">{{if eq $p.Kind "anthropic"}}Anthropic{{else}}OpenAI compatible{{end}} · {{$p.Model}} · {{or $p.BaseURL "default URL"}}</div>
+  </div>
+  <dl class="aim-facts">
+    <div><dt>Key</dt><dd class="mono {{if not $p.APIKey}}bad{{end}}">{{if $p.Env}}{{if $p.APIKey}}set{{else}}missing{{end}}{{else}}{{$p.MaskedKey}}{{end}}</dd></div>
+    <div><dt>USD per 1M in / cached / out</dt><dd class="mono">{{printf "%g" $p.PriceIn}} / {{printf "%g" $p.PriceCached}} / {{printf "%g" $p.PriceOut}}</dd></div>
+  </dl>
+  <div class="row-actions">
+    <form method="post" action="/admin/ai/providers/{{$p.ID}}/test"><button class="btn small">{{icon "play" 14}} Test</button></form>
+    {{if not $p.Env}}
+    <form method="post" action="/admin/ai/providers/{{$p.ID}}/delete" data-confirm="Delete {{$p.Name}}?" data-confirm-body="Its key is removed. Picks that use it go back to the env provider." data-confirm-yes="Delete" data-danger><button class="btn small danger">Delete</button></form>
+    {{end}}
+  </div>
+  {{if $p.Test}}{{with $p.Test}}<p class="aim-test {{if .OK}}ok{{else}}bad{{end}} mono small" role="status">{{if .OK}}{{icon "check" 14}} ok in {{.Ms}} ms{{else}}{{icon "x" 14}} failed after {{.Ms}} ms{{end}} <span class="dim">{{when .At}} UTC</span><span class="aim-msg">{{.Msg}}</span></p>{{end}}{{end}}
+  {{if $p.Env}}<p class="dim small aim-note">Set in env: AI_BASE_URL, AI_MODEL, AI_API_KEY, AI_PRICE_IN, AI_PRICE_CACHED, AI_PRICE_OUT.</p>
+  {{else}}
+  <details class="aim-edit"><summary>Edit</summary>
+    <form method="post" action="/admin/ai/providers/{{$p.ID}}" class="aform" autocomplete="off">
+      {{template "aim-fields" (dict "P" $p)}}
+      <button class="btn small">Save</button>
+    </form>
+  </details>
+  {{end}}
+</li>
+{{end}}
+
+{{define "aim-fields"}}{{$p := .P}}{{$new := .New}}
+<div class="grid3">
+  <label>Name<input name="name" required maxlength="60" value="{{with $p}}{{.Name}}{{end}}" placeholder="Claude Sonnet"></label>
+  <label>Kind<select name="kind">
+    <option value="anthropic" {{with $p}}{{if eq .Kind "anthropic"}}selected{{end}}{{else}}selected{{end}}>Anthropic</option>
+    <option value="openai" {{with $p}}{{if eq .Kind "openai"}}selected{{end}}{{end}}>OpenAI compatible</option>
+  </select></label>
+  <label>Model<input name="model" required maxlength="100" class="mono" value="{{with $p}}{{.Model}}{{end}}" placeholder="claude-sonnet-5-5"></label>
+</div>
+<div class="grid2">
+  <label>Base URL <small>optional</small><input name="base_url" type="url" class="mono" value="{{with $p}}{{.BaseURL}}{{end}}" placeholder="https://api.anthropic.com"></label>
+  <label>API key {{if $new}}<small>stored on the server, shown masked</small>{{else}}<small>blank keeps the old key</small>{{end}}<input name="api_key" type="password" class="mono" autocomplete="new-password" spellcheck="false" {{if $new}}required{{end}} placeholder="{{if $new}}sk-...{{else}}{{with $p}}{{.MaskedKey}}{{end}}{{end}}"></label>
+</div>
+<div class="grid3">
+  <label>Price in <small>USD per 1M</small><input name="price_in" inputmode="decimal" class="mono" value="{{with $p}}{{printf "%g" .PriceIn}}{{end}}" placeholder="2"></label>
+  <label>Price cached <small>USD per 1M</small><input name="price_cached" inputmode="decimal" class="mono" value="{{with $p}}{{printf "%g" .PriceCached}}{{end}}" placeholder="0.1"></label>
+  <label>Price out <small>USD per 1M</small><input name="price_out" inputmode="decimal" class="mono" value="{{with $p}}{{printf "%g" .PriceOut}}{{end}}" placeholder="10"></label>
+</div>
+{{end}}

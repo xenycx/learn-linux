@@ -1,12 +1,12 @@
 {{/* Profile pieces shared by /me and /u/{handle}. Each takes the Page. */}}
 
 {{define "prof-head"}}{{$v := .Data}}{{$p := .}}{{$u := $v.P}}
-<header class="login-card{{if $u.Banner}} has-banner{{end}}" style="--rib:{{rib $u}}">
+<header class="login-card{{if or $u.Banner $u.BannerImg}} has-banner{{end}}" style="--rib:{{rib $u}}">
   <div class="lc-term">
     <p class="lc-cmd"><span aria-hidden="true">[<b>{{$u.Handle}}</b>@rocky9 ~]$ whoami<i class="caret"></i></span></p>
     <p class="lc-last num">{{.T "memberSince" (ym $u.Joined)}}</p>
   </div>
-  {{with $u.Banner}}<div class="lc-banner bn-{{.}}" aria-hidden="true"></div>{{end}}
+  {{if or $u.Banner $u.BannerImg}}<div class="lc-banner{{with $u.Banner}} bn-{{.}}{{end}}{{if $u.BannerImg}} has-photo{{end}}" aria-hidden="true">{{with $u.BannerImg}}<img class="bn-photo" src="{{.}}" alt="" decoding="async">{{end}}</div>{{end}}
   <div class="lc-body">
     <div class="lc-ava">{{ava $u.Person 96}}</div>
     <div class="lc-who">
@@ -23,18 +23,18 @@
     </div>
     <div class="lc-actions">
       {{if $v.Own}}
-        <a class="btn small" href="/{{.Lang}}/me/settings">{{icon "gear" 15}} {{.T "settings"}}</a>
-        {{if $u.Settings.Profile}}<a class="btn small plain" href="/{{.Lang}}/u/{{$u.Handle}}?as=public">{{icon "eye" 15}} {{.T "previewPublic"}}</a>
+        <a class="btn small" href="/me/settings">{{icon "gear" 15}} {{.T "settings"}}</a>
+        {{if $u.Settings.Profile}}<a class="btn small plain" href="/u/{{$u.Handle}}?as=public">{{icon "eye" 15}} {{.T "previewPublic"}}</a>
         <button type="button" class="btn small plain" data-share="{{$v.URL}}" data-share-title="{{dname $u.Person}}" data-share-img="/og/u/{{$u.Handle}}.png?lang={{.Lang}}">{{icon "share" 15}} {{.T "share"}}</button>
-        {{else}}<a class="btn small plain" href="/{{.Lang}}/me/settings#privacy">{{icon "eye" 15}} {{.T "makePublic"}}</a>{{end}}
+        {{else}}<a class="btn small plain" href="/me/settings#privacy">{{icon "eye" 15}} {{.T "makePublic"}}</a>{{end}}
       {{else if $v.Preview}}
         <span class="preview-tag">{{icon "eye" 15}} {{.T "previewNote"}}</span>
-        <a class="btn small" href="/{{.Lang}}/me">{{.T "backToMe"}}</a>
+        <a class="btn small" href="/me">{{.T "backToMe"}}</a>
       {{else}}
         {{if $v.CanFollow}}<button type="button" class="btn small{{if not $v.Follow.Following}} go{{end}}" data-follow="{{$u.ID}}" data-on="{{if $v.Follow.Following}}1{{end}}"
           data-t-follow="{{.T "follow"}}" data-t-unfollow="{{.T "unfollow"}}">{{if $v.Follow.Following}}{{.T "unfollow"}}{{else}}{{.T "follow"}}{{end}}</button>
           {{if $v.Follow.FollowsYou}}<span class="dim small">{{.T "followsYou"}}</span>{{end}}{{end}}
-        {{if not .User}}<a class="btn small go" href="/{{.Lang}}/login?next=/{{.Lang}}/u/{{$u.Handle}}">{{.T "follow"}}</a>{{end}}
+        {{if not .User}}<a class="btn small go" href="/login?next=/u/{{$u.Handle}}">{{.T "follow"}}</a>{{end}}
         <button type="button" class="btn small plain" data-share="{{$v.URL}}" data-share-title="{{dname $u.Person}}" data-share-img="/og/u/{{$u.Handle}}.png?lang={{.Lang}}">{{icon "share" 15}} {{.T "share"}}</button>
         {{if .User}}<button type="button" class="btn small plain icon-only" popovertarget="prof-more" aria-label="{{.T "more"}}">···</button>
         <div popover id="prof-more" class="pop-menu">
@@ -75,8 +75,8 @@
     <span class="dim small">{{if $k.DoneToday}}{{.T "streakDoneToday"}}{{else if $k.Current}}{{.T "streakKeep" $k.Current}}{{else}}{{.T "streakStart"}}{{end}}</span>
     {{if eq $k.GoalKind "weekly"}}<span class="dim small">{{.T "weekProgress" $k.ThisWeek $k.WeeklyTarget}}</span>{{end}}
   </div>
-  {{if $k.RepairOpen}}<div class="repair">{{icon "retry" 16}} <span>{{.T "repairOffer" $k.RepairLen}}</span>{{if $v.Own}} <a href="/{{.Lang}}/shop">{{.T "repairBuy"}}</a>{{end}}</div>{{end}}
-  {{if and $v.Own (lt $k.Freezes 3)}}<a class="sp-shop" href="/{{.Lang}}/shop">{{icon "snow" 14}} {{.T "freezeGet"}} {{icon "arrow-right" 14}}</a>{{end}}
+  {{if $k.RepairOpen}}<div class="repair">{{icon "retry" 16}} <span>{{.T "repairOffer" $k.RepairLen}}</span>{{if $v.Own}} <a href="/shop">{{.T "repairBuy"}}</a>{{end}}</div>{{end}}
+  {{if and $v.Own (lt $k.Freezes 3)}}<a class="sp-shop" href="/shop">{{icon "snow" 14}} {{.T "freezeGet"}} {{icon "arrow-right" 14}}</a>{{end}}
 </section>
 {{end}}
 
@@ -107,7 +107,7 @@
 <section class="path-map-sec" aria-labelledby="pm-h">
   <div class="sec-head"><h2 id="pm-h">{{.T "pathTitle"}}</h2></div>
   <ol class="path-map">
-    {{range $v.Path}}<li class="pm {{.State}}" style="--rib:{{.Color}}"><a href="/{{$p.Lang}}/c/{{.Slug}}" title="{{.Title}}">
+    {{range $v.Path}}<li class="pm {{.State}}" style="--rib:{{.Color}}"><a href="/c/{{.Slug}}" title="{{.Title}}">
       <span class="pm-dot num">{{if eq .State "done"}}{{icon "check" 14}}{{else if eq .State "tested"}}T{{else}}{{.Index}}{{end}}</span>
       <span class="pm-t">{{.Title}}</span>
       <span class="pm-s">{{$p.T (printf "pm.%s" .State)}}</span></a></li>{{end}}
@@ -119,11 +119,11 @@
 {{define "badge-case"}}{{$v := .Data}}{{$p := .}}
 <section class="badge-case" aria-labelledby="bc-h">
   <div class="sec-head"><h2 id="bc-h">{{.T "badgesTitle"}} <span class="dim num small">{{.T "badgeCount" $v.BadgeN $v.BadgeAll}}</span></h2>
-    {{if $v.Own}}<a class="btn small plain" href="/{{.Lang}}/badges">{{.T "allBadges"}} {{icon "arrow-right" 14}}</a>{{else if $v.P.Handle}}<a class="btn small plain" href="/{{.Lang}}/u/{{$v.P.Handle}}/badges">{{.T "allBadges"}} {{icon "arrow-right" 14}}</a>{{end}}</div>
+    {{if $v.Own}}<a class="btn small plain" href="/badges">{{.T "allBadges"}} {{icon "arrow-right" 14}}</a>{{else if $v.P.Handle}}<a class="btn small plain" href="/u/{{$v.P.Handle}}/badges">{{.T "allBadges"}} {{icon "arrow-right" 14}}</a>{{end}}</div>
   {{if $v.Badges}}
   <ul class="keys">
     {{range $i, $b := $v.Badges}}{{if lt $i 18}}<li class="key{{if .Pinned}} pinned{{end}}" style="--rim:{{.Color}}">
-      <a href="/{{$p.Lang}}/badges/{{.ID}}" title="{{.Text}}">{{.SVG}}<span class="key-n">{{.Name}}</span>{{with .TierName}}<span class="key-t">{{.}}</span>{{end}}</a>
+      <a href="/badges/{{.ID}}" title="{{.Text}}">{{.SVG}}<span class="key-n">{{.Name}}</span>{{with .TierName}}<span class="key-t">{{.}}</span>{{end}}</a>
       {{if $v.Own}}<button type="button" class="pin" data-pin="{{.ID}}" data-on="{{if .Pinned}}1{{end}}" aria-pressed="{{if .Pinned}}true{{else}}false{{end}}" title="{{$p.T "pinBadge"}}">{{if .Pinned}}{{$p.T "unpin"}}{{else}}{{$p.T "pin"}}{{end}}</button>{{end}}
     </li>{{end}}{{end}}
   </ul>
@@ -136,7 +136,7 @@
 <section class="close-to" aria-labelledby="ct-h">
   <div class="sec-head"><h2 id="ct-h">{{.T "closeTo"}}</h2></div>
   <ul>
-    {{range $v.Close}}<li><a href="/{{$p.Lang}}/badges/{{.ID}}">{{.SVG}}<div><b>{{.Name}}{{with .TierName}} · {{.}}{{end}}</b><span class="dim small">{{.Text}}</span>
+    {{range $v.Close}}<li><a href="/badges/{{.ID}}">{{.SVG}}<div><b>{{.Name}}{{with .TierName}} · {{.}}{{end}}</b><span class="dim small">{{.Text}}</span>
       <span class="ct-bar" role="img" aria-label="{{.Have}} / {{.Need}}"><i style="--p:{{pct .Have .Need}}%;--rim:{{.Color}}"></i></span><span class="num small">{{.Have}} / {{.Need}}</span></div></a></li>{{end}}
   </ul>
 </section>
@@ -148,7 +148,7 @@
 <section class="cert-cards" aria-labelledby="cc-h">
   <div class="sec-head"><h2 id="cc-h">{{.T "certsTitle"}}</h2></div>
   <ul>
-    {{range $v.Certs}}<li class="{{.Status}}"><a href="/{{$p.Lang}}/cert/{{.ID}}">
+    {{range $v.Certs}}<li class="{{.Status}}"><a href="/cert/{{.ID}}">
       {{icon "shield" 22}}<div><b>{{pickm .Title $p.Lang}}</b>
       <span class="dim small num">{{.ID}} · {{ymd .IssuedAt}}{{if eq .Status "pending"}} · {{$p.T "certPendingShort"}}{{end}}</span></div>
       <span class="verify">{{$p.T "verify"}} {{icon "arrow-right" 14}}</span></a></li>{{end}}
@@ -201,9 +201,9 @@
     <h3>{{.Label}}</h3>
     <ul>
       {{range .Items}}<li class="fi k-{{.Kind}}">
-        {{if $who}}<a class="fi-who" href="/{{$p.Lang}}/u/{{.Who.Handle}}">{{ava .Who 28}}</a>{{end}}
+        {{if $who}}<a class="fi-who" href="/u/{{.Who.Handle}}">{{ava .Who 28}}</a>{{end}}
         <span class="fi-g">{{if .Glyph}}{{.Glyph}}{{else if .Count}}<span class="ex-count num">{{.Count}}</span>{{end}}</span>
-        <span class="fi-t">{{if $who}}<a class="fi-name" href="/{{$p.Lang}}/u/{{.Who.Handle}}">{{dname .Who}}</a> {{end}}{{if .Href}}<a href="{{.Href}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}</span>
+        <span class="fi-t">{{if $who}}<a class="fi-name" href="/u/{{.Who.Handle}}">{{dname .Who}}</a> {{end}}{{if .Href}}<a href="{{.Href}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}</span>
         {{if or .CanKudos .Kudos}}<button type="button" class="kudos{{if .Mine}} on{{end}}" {{if .CanKudos}}data-kudos="{{.ID}}"{{else}}disabled{{end}} aria-pressed="{{if .Mine}}true{{else}}false{{end}}" title="{{$p.T "kudosTitle"}}"><span class="bell-g">\a</span> <span class="num">{{.Kudos}}</span></button>{{end}}
       </li>{{end}}
     </ul>
@@ -213,7 +213,7 @@
 {{end}}
 
 {{define "person"}}{{$p := .P}}{{$x := .X}}
-<li class="person"><a href="/{{$p.Lang}}/u/{{$x.Handle}}">{{ava $x.Person 40}}<span><b>{{dname $x.Person}}</b><span class="dim small">@{{$x.Handle}}</span></span></a>
+<li class="person"><a href="/u/{{$x.Handle}}">{{ava $x.Person 40}}<span><b>{{dname $x.Person}}</b><span class="dim small">@{{$x.Handle}}</span></span></a>
   {{if $p.User}}<button type="button" class="btn small{{if not $x.Following}} go{{end}}" data-follow="{{$x.ID}}" data-on="{{if $x.Following}}1{{end}}" data-t-follow="{{$p.T "follow"}}" data-t-unfollow="{{$p.T "unfollow"}}">{{if $x.Following}}{{$p.T "unfollow"}}{{else}}{{$p.T "follow"}}{{end}}</button>{{end}}
 </li>
 {{end}}
@@ -221,18 +221,18 @@
 {{define "me-side"}}{{$t := .Path}}{{$l := .Lang}}
 <aside class="me-side" aria-label="{{.T "profile"}}">
   <nav class="ms-nav">
-    <a href="/{{$l}}/me" {{if eq $t "/me"}}aria-current="page"{{end}}>{{icon "home" 18}}<span>{{.T "tabOverview"}}</span></a>
-    <a href="/{{$l}}/me/activity" {{if eq $t "/me/activity"}}aria-current="page"{{end}}>{{icon "activity" 18}}<span>{{.T "tabActivity"}}</span></a>
-    <a href="/{{$l}}/badges" {{if eq $t "/badges"}}aria-current="page"{{end}}>{{icon "spark" 18}}<span>{{.T "badgesTitle"}}</span></a>
-    <a href="/{{$l}}/feed" {{if eq $t "/feed"}}aria-current="page"{{end}}>{{icon "list" 18}}<span>{{.T "feedTitle"}}</span></a>
-    <a href="/{{$l}}/notifications" {{if eq $t "/notifications"}}aria-current="page"{{end}}>{{icon "bell" 18}}<span>{{.T "notesTitle"}}</span>{{with .Bar}}{{if .Unread}}<b class="ms-n num">{{.Unread}}</b>{{end}}{{end}}</a>
-    <a href="/{{$l}}/shop" {{if eq $t "/shop"}}aria-current="page"{{end}}>{{icon "bag" 18}}<span>{{.T "shopTitle"}}</span>{{with .Bar}}<b class="ms-n coin num">{{.Coins}}</b>{{end}}</a>
-    <a href="/{{$l}}/me/settings" {{if eq $t "/me/settings"}}aria-current="page"{{end}}>{{icon "gear" 18}}<span>{{.T "settings"}}</span></a>
+    <a href="/me" {{if eq $t "/me"}}aria-current="page"{{end}}>{{icon "home" 18}}<span>{{.T "tabOverview"}}</span></a>
+    <a href="/me/activity" {{if eq $t "/me/activity"}}aria-current="page"{{end}}>{{icon "activity" 18}}<span>{{.T "tabActivity"}}</span></a>
+    <a href="/badges" {{if eq $t "/badges"}}aria-current="page"{{end}}>{{icon "spark" 18}}<span>{{.T "badgesTitle"}}</span></a>
+    <a href="/feed" {{if eq $t "/feed"}}aria-current="page"{{end}}>{{icon "list" 18}}<span>{{.T "feedTitle"}}</span></a>
+    <a href="/notifications" {{if eq $t "/notifications"}}aria-current="page"{{end}}>{{icon "bell" 18}}<span>{{.T "notesTitle"}}</span>{{with .Bar}}{{if .Unread}}<b class="ms-n num">{{.Unread}}</b>{{end}}{{end}}</a>
+    <a href="/shop" {{if eq $t "/shop"}}aria-current="page"{{end}}>{{icon "bag" 18}}<span>{{.T "shopTitle"}}</span>{{with .Bar}}<b class="ms-n coin num">{{.Coins}}</b>{{end}}</a>
+    <a href="/me/settings" {{if eq $t "/me/settings"}}aria-current="page"{{end}}>{{icon "gear" 18}}<span>{{.T "settings"}}</span></a>
   </nav>
   <nav class="ms-nav ms-more" aria-label="{{.T "community"}}">
     <p class="ms-h">{{.T "community"}}</p>
-    <a href="/{{$l}}/people" {{if eq $t "/people"}}aria-current="page"{{end}}>{{icon "users" 18}}<span>{{.T "peopleTitle"}}</span></a>
-    <a href="/{{$l}}/boards" {{if eq $t "/boards"}}aria-current="page"{{end}}>{{icon "trophy" 18}}<span>{{.T "boardsTitle"}}</span></a>
+    <a href="/people" {{if eq $t "/people"}}aria-current="page"{{end}}>{{icon "users" 18}}<span>{{.T "peopleTitle"}}</span></a>
+    <a href="/boards" {{if eq $t "/boards"}}aria-current="page"{{end}}>{{icon "trophy" 18}}<span>{{.T "boardsTitle"}}</span></a>
   </nav>
   <button type="button" class="ms-fold" data-side-toggle="me" aria-label="{{.T "sideFold"}}" title="{{.T "sideFold"}}">{{icon "chevrons-left" 16}}<span>{{.T "sideFold"}}</span></button>
 </aside>

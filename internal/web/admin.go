@@ -32,11 +32,13 @@ func (s *Server) adminRoutes() {
 	m.HandleFunc("GET /admin/subjects", s.admin(s.adminSubjects))
 	m.HandleFunc("GET /admin/subjects/new", s.admin(s.adminSubjectNew))
 	m.HandleFunc("POST /admin/subjects/new", s.admin(s.adminSubjectSave))
+	m.HandleFunc("POST /admin/subjects/draft", s.admin(s.adminSubjectDraft))
 	m.HandleFunc("GET /admin/subjects/{id}", s.admin(s.adminSubjectEdit))
 	m.HandleFunc("POST /admin/subjects/{id}", s.admin(s.adminSubjectSave))
 	m.HandleFunc("GET /admin/api/live", s.admin(s.adminLive))
 	m.HandleFunc("POST /admin/{action}", s.admin(s.adminHomeAction))
 	m.HandleFunc("POST /admin/courses/{id}/{action}", s.admin(s.adminCourseAction))
+	s.adminAIRoutes()
 }
 
 // admin wraps a handler: signed-in admins only.
@@ -44,7 +46,7 @@ func (s *Server) admin(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		u := UserOf(r)
 		if u == nil {
-			http.Redirect(w, r, "/en/login?next="+r.URL.Path, http.StatusSeeOther)
+			http.Redirect(w, r, "/login?next="+r.URL.Path, http.StatusSeeOther)
 			return
 		}
 		if !u.IsAdmin() {
@@ -215,6 +217,8 @@ type adminHomeData struct {
 	// AllCourses is every course (the prereq picker), Courses the filtered list.
 	AllCourses []adminCourseRow
 	OpenNew    bool
+	// Placement banks: published courses with a usable bank, all published, first one without.
+	Banks, BankTotal, BankMissing int
 }
 
 func releaseLabel(r string) string {
@@ -367,6 +371,7 @@ func (s *Server) adminHome(w http.ResponseWriter, r *http.Request) {
 			logErr(r, err)
 		}
 	}
+	d.Banks, d.BankTotal, d.BankMissing = s.bankCounts(ctx)
 	s.render(w, r, 200, "admin/home", Page{Lang: "en", Title: "Admin · Courses", Path: "/admin", Class: "admin", Data: d})
 }
 

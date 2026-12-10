@@ -1,0 +1,45 @@
+{{define "crumbs"}}<nav class="crumbs" aria-label="Breadcrumb"><a href="/admin">Admin</a></nav>{{end}}
+{{define "main"}}{{$d := .Data}}{{$s := $d.S}}
+<div class="ahead"><div><h1>AI helper</h1><p class="sub">Learners select lesson text and ask. Limits count tokens in plus out, per learner.</p></div>
+  <div class="row-actions"><span class="st {{if $s.On}}st-done{{else}}st-cancelled{{end}}">{{if $s.On}}on{{else}}off{{end}}</span></div></div>
+{{with $d.Flash}}{{template "flash" (printf "Done: %s" .)}}{{end}}
+{{if $d.NoAI}}<p class="flash bad" role="status">{{icon "alert" 14}} The AI client is not wired on this server, so the helper answers nothing.</p>{{end}}
+<dl class="spend">
+  <div><dt>Questions, 24 h</dt><dd>{{$d.Tot.Calls24}}</dd></div>
+  <div><dt>Tokens, 24 h</dt><dd>{{$d.TotTokens24}}</dd></div>
+  <div><dt>Cost, 24 h</dt><dd>{{cost $d.Tot.Cost24}}</dd></div>
+  <div><dt>Cost, 7 days</dt><dd>{{cost $d.Tot.Cost7}}</dd></div>
+  <div><dt>Learners, 7 days</dt><dd>{{$d.Tot.Learners7}}</dd></div>
+</dl>
+
+<section class="panel" data-fold="tutor-set"><div class="phead"><h2>{{icon "gear" 18}} Settings</h2></div>
+  <form method="post" action="/admin/tutor" class="aform">
+    <div class="grid3">
+      <label class="check"><input type="checkbox" name="on" {{if $s.On}}checked{{end}}> Helper on <small>off hides the Ask button</small></label>
+      <label>Tokens per 5 hours <input name="five_hour" type="number" min="0" step="1000" value="{{$s.FiveHour}}" required></label>
+      <label>Tokens per 24 hours <input name="daily" type="number" min="0" step="1000" value="{{$s.Daily}}" required></label>
+      <label>Tokens per 7 days <input name="weekly" type="number" min="0" step="1000" value="{{$s.Weekly}}" required></label>
+    </div>
+    <p class="dim small">Defaults for every learner. Set one learner's own limits or block them on their page under Learners. One question costs about 1.5k to 3k tokens.</p>
+    <button class="btn small go">Save</button>
+  </form>
+</section>
+
+<section class="panel" data-fold="tutor-users"><div class="phead"><h2>{{icon "users" 18}} Usage per learner <span class="count">{{len $d.Users}}</span></h2><span class="dim small">last 7 days, tokens</span></div>
+  {{if $d.Users}}<div class="twrap"><table class="atable"><thead><tr><th>Learner</th><th class="r">5 h</th><th class="r">24 h</th><th class="r">7 d</th><th class="r">Asked</th><th class="r">Cost 7 d</th><th>Limits</th></tr></thead><tbody>
+  {{range $d.Users}}<tr><td><a href="/admin/users/{{.ID}}">{{if .Name}}{{.Name}}{{else}}{{.Email}}{{end}}</a></td>
+    <td class="r mono">{{.K .H5}}</td><td class="r mono">{{.K .D1}}</td><td class="r mono">{{.K .W1}}</td><td class="r mono">{{.Calls}}</td><td class="r mono">{{cost .Cost}}</td>
+    <td>{{if .Blocked}}<span class="st st-failed">blocked</span>{{else if .Own}}<span class="st st-approved">own</span>{{else}}<span class="dim small">default</span>{{end}}</td></tr>{{end}}
+  </tbody></table></div>{{else}}<p class="dim small">Nobody asked the helper in the last 7 days.</p>{{end}}
+  {{if $d.Quiet}}<h3>Own limits, no questions this week</h3>
+  <ul class="alist">{{range $d.Quiet}}<li><a href="/admin/users/{{.ID}}">{{if .Name}}{{.Name}}{{else}}{{.Email}}{{end}}</a> {{if .Blocked}}<span class="st st-failed">blocked</span>{{else}}<span class="st st-approved">own</span>{{end}}</li>{{end}}</ul>{{end}}
+</section>
+
+<section class="panel" data-fold="tutor-qs"><div class="phead"><h2>{{icon "bulb" 18}} Recent questions <span class="count">{{len $d.Questions}}</span></h2></div>
+  {{if $d.Questions}}<div class="twrap"><table class="atable"><thead><tr><th>When</th><th>Learner</th><th>Page</th><th>Question</th><th class="r">Tokens</th></tr></thead><tbody>
+  {{range $d.Questions}}<tr><td class="mono dim">{{when .At}}</td><td><a href="/admin/users/{{.UserID}}">{{.Name}}</a></td>
+    <td class="mono small">{{if .Href}}<a href="{{.Href}}">{{.Page}}</a>{{else}}{{.Page}}{{end}} <span class="dim">{{.Lang}}</span></td>
+    <td>{{.Question}}</td><td class="r mono">{{.K .Tokens}}</td></tr>{{end}}
+  </tbody></table></div>{{else}}<p class="dim small">No questions yet.</p>{{end}}
+</section>
+{{end}}

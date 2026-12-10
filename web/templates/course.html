@@ -1,4 +1,4 @@
-{{define "crumbs"}}<nav class="crumbs" aria-label="breadcrumb"><a href="/{{.Lang}}">{{.T "courses"}}</a>{{with .Data.Subject}}<span class="sep">/</span><a href="/{{$.Lang}}/{{.Slug}}">{{.Title}}</a>{{end}}</nav>{{end}}
+{{define "crumbs"}}<nav class="crumbs" aria-label="breadcrumb"><a href="/">{{.T "courses"}}</a>{{with .Data.Subject}}<span class="sep">/</span><a href="/{{.Slug}}">{{.Title}}</a>{{end}}</nav>{{end}}
 {{define "main"}}{{$d := .Data}}{{$p := .}}{{$lang := .Lang}}
 <header class="course-top">
   <div>
@@ -14,7 +14,7 @@
   <div class="go">
     {{if $d.Days}}<div class="meter" style="width:220px" role="img" aria-label="{{.T "courseProgress" $d.Done (len $d.Days)}}"><i style="--p:{{pct $d.Done (len $d.Days)}}"></i></div>
     <span class="num" style="color:var(--quiet);font-size:.9rem">{{.T "courseProgress" $d.Done (len $d.Days)}}</span>{{end}}
-    {{if and $d.SignedIn $d.Days (eq $d.Done (len $d.Days))}}<a class="btn go big" href="/{{$lang}}/c/{{$d.Course.Slug}}/certificate">{{icon "spark" 17}} {{.T "getCertificate"}}</a>{{end}}
+    {{if and $d.SignedIn $d.Days (eq $d.Done (len $d.Days))}}<a class="btn go big" href="/c/{{$d.Course.Slug}}/certificate">{{icon "spark" 17}} {{.T "getCertificate"}}</a>{{end}}
     {{with $d.Resume}}<a class="btn go big" href="{{.Href}}">{{if $d.Done}}{{$p.T "continue"}}{{else}}{{$p.T "start"}}{{end}}: {{$p.T "day"}} {{.N}} {{icon "arrow-right" 17}}</a>{{end}}
   </div>
 </header>
@@ -39,10 +39,16 @@
     </li>
     {{end}}
   </ol>
+  {{with $d.Badge}}<section class="f-cbadge" aria-labelledby="cb-h">
+    <h2 id="cb-h">{{$p.T "courseBadges"}}</h2>
+    <a class="f-badge{{if not .Earned}} locked{{end}}" href="/badges/{{.ID}}" style="--rim:{{.Color}}">{{.SVG}}
+      <span><b>{{.Name}}</b><span class="dim">{{.Text}}</span>
+      <span class="f-badge-st">{{if .Earned}}{{icon "check" 14}} {{$p.T "badgeEarned"}}{{else}}{{$p.T "badgeFinishCourse"}}{{end}}</span></span></a>
+  </section>{{end}}
   {{if or $d.Before $d.After}}
   <div class="links">
-    {{if $d.Before}}<section><h2>{{.T "beforeThis"}}</h2><ul>{{range $d.Before}}<li><a href="/{{$lang}}/c/{{.Slug}}">{{icon "arrow-left" 15}} {{.Title}}</a></li>{{end}}</ul></section>{{end}}
-    {{if $d.After}}<section><h2>{{.T "afterThis"}}</h2><ul>{{range $d.After}}<li><a href="/{{$lang}}/c/{{.Slug}}">{{.Title}} {{icon "arrow-right" 15}}</a></li>{{end}}</ul></section>{{end}}
+    {{if $d.Before}}<section><h2>{{.T "beforeThis"}}</h2><ul>{{range $d.Before}}<li><a href="/c/{{.Slug}}">{{icon "arrow-left" 15}} {{.Title}}</a></li>{{end}}</ul></section>{{end}}
+    {{if $d.After}}<section><h2>{{.T "afterThis"}}</h2><ul>{{range $d.After}}<li><a href="/c/{{.Slug}}">{{.Title}} {{icon "arrow-right" 15}}</a></li>{{end}}</ul></section>{{end}}
   </div>
   {{end}}
 </div>
@@ -52,4 +58,5 @@ try {
   const met = JSON.parse(localStorage.getItem('ll-crew-v1') ?? '{}');
   for (const el of document.querySelectorAll('.member[data-crew]')) if (el.dataset.crew in met) el.classList.replace('unmet', 'lit');
 } catch {}
-</script>{{end}}
+</script>
+{{template "tutor" (dict "P" . "Kind" "course" "ID" .Data.Course.ID)}}{{end}}

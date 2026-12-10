@@ -1,7 +1,23 @@
 {{define "crumbs"}}<nav class="crumbs" aria-label="Breadcrumb"><a href="/admin">Admin</a> / <a href="/admin/subjects">Subjects</a></nav>{{end}}
 {{define "main"}}{{$d := .Data}}{{$f := $d.F}}
+{{if $f.Prompt}}
+<div class="ahead"><div><h1>New subject</h1><p class="sub">A subject is its own learning path. Say what it is about and the AI drafts the rest. You check it before anything is saved.</p></div></div>
+{{with $f.Error}}<p class="aerr" role="alert">{{.}}</p>{{end}}
+<form method="post" action="/admin/subjects/draft" class="aform sform snew">
+<section class="panel" aria-labelledby="s-ask">
+  <h2 id="s-ask">What should learners learn?</h2>
+  <label><span class="sr">Topic</span><textarea name="topic" rows="3" maxlength="500" required autofocus placeholder="Math for programmers, Git, SQL with sqlite3, Python basics">{{$f.Topic}}</textarea></label>
+  <p class="dim small">The AI drafts names in English and Georgian, a colour, a short glyph, the scope for the course planner, and a practice plan for the Linux lab. One call, about $0.005. It takes 20 to 60 seconds.</p>
+  <div class="sform-foot">
+    <a class="btn small" href="/admin/subjects/new?hand=1">Fill in by hand</a>
+    <button class="btn small go" data-pending="Drafting, up to a minute...">{{icon "spark" 14}} Draft the subject</button>
+  </div>
+</section>
+</form>
+{{else}}
 <div class="ahead"><div>
-  {{if $f.New}}<h1>New subject</h1><p class="sub">A subject is its own learning path. Start it as draft, set it to building to let the autopilot write courses while it is hidden, then make it live.</p>
+  {{if $f.New}}<h1>New subject</h1>{{if $f.Draft}}<p class="sub">The AI's draft for "{{$f.Topic}}". Change what you like, then create it. It starts as draft: nothing happens until you change the status.</p>
+  {{else}}<p class="sub">A subject is its own learning path. Start it as draft, set it to building to let the autopilot write courses while it is hidden, then make it live.</p>{{end}}
   {{else}}<p class="mono dim">{{$f.ID}} · created {{when $f.CreatedAt}}</p><h1><span class="sglyph mono" style="--sa: {{$f.Colour}}" aria-hidden="true">{{$f.Glyph}}</span> {{$f.Title.Pick "en"}}</h1>{{end}}
   </div>
   {{if not $f.New}}<div class="row-actions"><a class="btn small" href="/admin?subject={{$f.ID}}">Courses</a><a class="btn small" href="/admin/subjects/{{$f.ID}}/cast">Cast</a><a class="btn small" href="/admin?subject={{$f.ID}}&amp;new=1">{{icon "spark" 14}} New course</a></div>{{end}}
@@ -9,12 +25,11 @@
 {{template "flash" $d.Flash}}
 {{with $f.Error}}<p class="aerr" role="alert">{{.}}</p>{{end}}
 <form method="post" action="{{if $f.New}}/admin/subjects/new{{else}}/admin/subjects/{{$f.ID}}{{end}}" class="aform sform">
+{{if $f.Draft}}<input type="hidden" name="draft" value="1">{{end}}
+{{if $f.New}}<input type="hidden" name="practice_note" value="{{$f.Keep}}">{{end}}
 <section class="panel" aria-labelledby="s-name">
   <h2 id="s-name">Name and look</h2>
   <div class="grid2">
-    {{if $f.New}}<label><span>Id <small>part of the URL, cannot change later</small></span><input name="id" class="mono" required pattern="[a-z][a-z0-9\-]{1,23}" maxlength="24" placeholder="git" value="{{$f.ID}}"></label>
-    {{else}}<label><span>Id <small>fixed</small></span><input class="mono" value="{{$f.ID}}" disabled></label>{{end}}
-    <label><span>Position <small>lower comes first</small></span><input name="position" type="number" min="-1000" max="1000" value="{{$f.Pos}}"></label>
     <label>Title, English <input name="title_en" required maxlength="60" placeholder="Git" value="{{index $f.Title "en"}}"></label>
     <label>Title, Georgian <input name="title_ka" maxlength="60" value="{{index $f.Title "ka"}}"></label>
     <label>Tagline, English <input name="tagline_en" maxlength="160" placeholder="Version control you can trust." value="{{index $f.Tagline "en"}}"></label>
@@ -28,10 +43,33 @@
     </fieldset>
     <label><span>Glyph <small>1 to 3 characters</small></span><span class="glyph-in"><input name="glyph" class="mono" required maxlength="3" value="{{$f.Glyph}}"><span class="sglyph mono" style="--sa: {{$f.Colour}}" aria-hidden="true" data-glyph-preview>{{$f.Glyph}}</span></span></label>
   </div>
+  {{if $f.New}}<p class="dim small">Status: <b>draft</b>. Learners do not see it and the autopilot leaves it alone.{{if $f.Draft}} URL name: <span class="mono">{{$f.ID}}</span>{{if $f.Taken}} (the AI's pick was taken, so it got a number){{end}}.{{end}}</p>
+  {{else}}<label class="s-status">Status <select name="status">
+      {{range $f.Statuses}}<option {{if eq . $f.Status}}selected{{end}}>{{.}}</option>{{end}}
+    </select></label>
+  <p class="dim small">draft: nothing happens. building: the autopilot writes courses, learners do not see them. live: learners see it. archived: hidden, old course links still work.</p>{{end}}
 </section>
 
-<section class="panel" aria-labelledby="s-ai">
-  <h2 id="s-ai">Practice and AI</h2>
+{{if or $f.Tools $f.Missing $f.Note}}
+<section class="panel spractice" aria-labelledby="s-prac">
+  <h2 id="s-prac">{{icon "terminal" 18}} Practice in the lab</h2>
+  {{if or $f.Tools $f.Missing}}
+    {{if $f.Tools}}<p class="dim small">Courses practise in the Rocky Linux 9 lab with these tools:</p>
+    <ul class="ptools">{{range $f.Tools}}<li><b class="mono">{{.Name}}</b> <span class="dim">{{.Use}}</span></li>{{end}}</ul>{{end}}
+    {{if $f.Missing}}<div class="pmiss" role="note"><b>The lab does not have everything this subject needs</b>
+      <ul>{{range $f.Missing}}<li><b>{{.Need}}</b>{{with .Instead}}. Instead: {{.}}{{end}}</li>{{end}}</ul></div>{{end}}
+    {{with $f.Note}}<p class="pnote">{{.}}</p>{{end}}
+  {{else}}<p class="pnote">{{$f.Note}}</p>{{end}}
+</section>
+{{end}}
+
+<details class="panel smore"{{if $f.Open}} open{{end}}>
+  <summary><h2>More settings</h2><span class="dim small">URL name, order, AI rules, autopilot</span></summary>
+  <div class="grid2">
+    {{if $f.New}}<label><span>Id <small>part of the URL, cannot change later</small></span><input name="id" class="mono" required pattern="[a-z][a-z0-9\-]{1,23}" maxlength="24" placeholder="git" value="{{$f.ID}}"></label>
+    {{else}}<label><span>Id <small>fixed</small></span><input class="mono" value="{{$f.ID}}" disabled></label>{{end}}
+    <label><span>Position <small>lower comes first</small></span><input name="position" type="number" min="-1000" max="1000" value="{{$f.Pos}}"></label>
+  </div>
   <div class="grid3">
     <label>Practice <select name="practice">
       {{range $f.Practices}}<option value="{{.}}" {{if eq . $f.Practice}}selected{{else if ne . "vm"}}disabled{{end}}>{{.}}{{if eq . "vm"}}, Linux lab{{else if ne . $f.Practice}}, later{{end}}</option>{{end}}
@@ -39,17 +77,13 @@
     <label><span>Pack <small>prompt rules for the AI</small></span><select name="pack">
       {{range $f.Packs}}<option {{if eq . $f.Pack}}selected{{end}}>{{.}}</option>{{end}}
     </select></label>
-    <label>Status <select name="status">
+    {{if $f.New}}<label>Status <select name="status">
       {{range $f.Statuses}}<option {{if eq . $f.Status}}selected{{end}}>{{.}}</option>{{end}}
-    </select></label>
+    </select></label>{{end}}
   </div>
-  <p class="dim small">draft: nothing happens. building: the autopilot writes courses, learners do not see them. live: learners see it. archived: hidden, old course links still work.</p>
   <label><span>Scope <small>English, the AI reads it</small></span><textarea name="scope" rows="4" maxlength="4000" placeholder="What this subject covers and what it leaves out. The AI plans and suggests courses inside this scope.">{{$f.Scope}}</textarea></label>
-  <label><span>Foundation <small>English, the AI reads it</small></span><textarea name="foundation" rows="4" maxlength="4000" placeholder="What a learner should know before the first course. The first course starts from here.">{{$f.Foundation}}</textarea></label>
-</section>
-
-<section class="panel" aria-labelledby="s-pilot">
-  <h2 id="s-pilot">{{icon "route" 18}} Autopilot for this subject</h2>
+  <label><span>Foundation <small>English, the AI reads it</small></span><textarea name="foundation" rows="3" maxlength="4000" placeholder="What a learner should know before the first course. The first course starts from here.">{{$f.Foundation}}</textarea></label>
+  <h3>{{icon "route" 16}} Autopilot for this subject</h3>
   <label class="check"><input type="checkbox" name="autopilot" {{if $f.Settings.Autopilot}}checked{{end}}> On <span class="dim small">the global autopilot must be on too</span></label>
   <div class="grid3">
     <label><span>Weight <small>share of the work</small></span><input name="weight" type="number" step="0.1" min="0" max="100" placeholder="1" value="{{$f.Weight}}"></label>
@@ -59,10 +93,11 @@
     <label>Suggestions per day <input name="maxSuggestsPerDay" type="number" min="0" max="100" placeholder="8" value="{{$f.MaxSuggests}}"></label>
   </div>
   <p class="dim small">Leave a field empty to use the default.</p>
-</section>
+</details>
 <div class="sform-foot">
-  <a class="btn small" href="/admin/subjects">Cancel</a>
+  {{if $f.Draft}}<a class="btn small" href="/admin/subjects/new">Start over</a>{{else}}<a class="btn small" href="/admin/subjects">Cancel</a>{{end}}
   <button class="btn small go" data-pending="Saving...">{{if $f.New}}Create subject{{else}}Save{{end}}</button>
 </div>
 </form>
+{{end}}
 {{end}}

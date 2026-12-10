@@ -2,13 +2,13 @@
 <div class="me-shell">{{template "me-side" .}}<div class="page-wide prof">
   <header class="sec-head page-h"><h1>{{.T "tabActivity"}}</h1>
     <nav class="chips" aria-label="{{.T "filter"}}">
-      <a href="/{{.Lang}}/me/activity" {{if eq $v.GoalName ""}}aria-current="true"{{end}}>{{.T "fAll"}}</a>
-      <a href="/{{.Lang}}/me/activity?kind=exercises" {{if eq $v.GoalName "exercises"}}aria-current="true"{{end}}>{{.T "fExercises"}}</a>
-      <a href="/{{.Lang}}/me/activity?kind=days" {{if eq $v.GoalName "days"}}aria-current="true"{{end}}>{{.T "fDays"}}</a>
-      <a href="/{{.Lang}}/me/activity?kind=badges" {{if eq $v.GoalName "badges"}}aria-current="true"{{end}}>{{.T "fBadges"}}</a>
+      <a href="/me/activity" {{if eq $v.GoalName ""}}aria-current="true"{{end}}>{{.T "fAll"}}</a>
+      <a href="/me/activity?kind=exercises" {{if eq $v.GoalName "exercises"}}aria-current="true"{{end}}>{{.T "fExercises"}}</a>
+      <a href="/me/activity?kind=days" {{if eq $v.GoalName "days"}}aria-current="true"{{end}}>{{.T "fDays"}}</a>
+      <a href="/me/activity?kind=badges" {{if eq $v.GoalName "badges"}}aria-current="true"{{end}}>{{.T "fBadges"}}</a>
     </nav>
   </header>
   {{template "feed-list" (dict "P" $p "Days" $v.Feed "Who" false)}}
-  {{if $v.MoreFeed}}<p class="more"><a class="btn small plain" href="/{{.Lang}}/me/activity?before={{$v.MoreFeed}}{{with $v.GoalName}}&kind={{.}}{{end}}">{{.T "older"}} {{icon "arrow-right" 14}}</a></p>{{end}}
+  {{if $v.MoreFeed}}<p class="more"><a class="btn small plain" href="/me/activity?before={{$v.MoreFeed}}{{with $v.GoalName}}&kind={{.}}{{end}}">{{.T "older"}} {{icon "arrow-right" 14}}</a></p>{{end}}
 </div></div>
 {{end}}

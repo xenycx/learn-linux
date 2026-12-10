@@ -1,9 +1,9 @@
 {{define "main"}}{{$v := .Data}}{{$p := .}}
 <div class="page-wide prof">
-  <p class="crumb"><a href="/{{.Lang}}/u/{{$v.P.Handle}}">{{ava $v.P.Person 24}} {{dname $v.P.Person}}</a></p>
+  <p class="crumb"><a href="/u/{{$v.P.Handle}}">{{ava $v.P.Person 24}} {{dname $v.P.Person}}</a></p>
   <header class="sec-head page-h"><h1>{{.T "badgesTitle"}} <span class="num dim small">{{.T "badgeCount" $v.BadgeN $v.BadgeAll}}</span></h1></header>
   <ul class="keys big">
-    {{range $v.Badges}}<li class="key" style="--rim:{{.Color}}"><a href="/{{$p.Lang}}/badges/{{.ID}}" title="{{.Text}}">{{.SVG}}<span class="key-n">{{.Name}}</span>{{with .TierName}}<span class="key-t">{{.}}</span>{{end}}
+    {{range $v.Badges}}<li class="key" style="--rim:{{.Color}}"><a href="/badges/{{.ID}}" title="{{.Text}}">{{.SVG}}<span class="key-n">{{.Name}}</span>{{with .TierName}}<span class="key-t">{{.}}</span>{{end}}
       {{if ge .Rarity 0}}<span class="key-r num">{{$p.T "rarity" .Rarity}}</span>{{end}}</a></li>{{else}}<li class="dim">{{.T "noBadges"}}</li>{{end}}
   </ul>
 </div>

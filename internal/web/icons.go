@@ -54,6 +54,8 @@ var iconPaths = map[string]string{
 	"chevrons-left": "M11 17l-5-5 5-5M18 17l-5-5 5-5",
 	"briefcase":     "M4 8h16v11H4zM9 8V5.5h6V8M4 13h16",
 	"alert":         "M12 4l9 16H3zM12 10v4.5M12 17.5h.01",
+	"upload":        "M12 15V4M7.5 8.5L12 4l4.5 4.5M5 19.5h14",
+	"image":         "M4 5h16v14H4zM4 16l4.5-4.5 4 4 2.5-2.5L20 18M15.5 9h.01",
 }
 
 func icon(name string, size int) template.HTML {

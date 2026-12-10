@@ -1,6 +1,6 @@
 {{define "main"}}{{$v := .Data}}{{$p := .}}{{$c := $v.Card}}
 <div class="page-narrow badge-page" style="--rim:{{$c.Color}}">
-  <p class="crumb"><a href="/{{.Lang}}/badges">{{icon "arrow-left" 14}} {{.T "badgesTitle"}}</a></p>
+  <p class="crumb"><a href="/badges">{{icon "arrow-left" 14}} {{.T "badgesTitle"}}</a></p>
   <section class="badge-hero">
     <div class="bh-key">{{$v.Big}}</div>
     <div>
@@ -8,7 +8,7 @@
       {{with $c.TierName}}<p class="key-t">{{.}}</p>{{end}}
       <p class="lead">{{$c.Text}}</p>
       <p class="dim small num">{{if $c.Earned}}{{.T "earnedOn" (ymd $c.At)}} · {{end}}{{.T "holders" $v.Holders}}{{if ge $c.Rarity 0}} · {{.T "rarity" $c.Rarity}}{{end}}</p>
-      {{if and $c.Earned .Bar}}<button type="button" class="btn small plain" data-share="{{if .Bar.Handle}}/{{.Lang}}/u/{{.Bar.Handle}}/badges{{else}}/{{.Lang}}/badges/{{$c.ID}}{{end}}" data-share-title="{{$c.Name}}" data-share-img="/og/badge/{{.Bar.Handle}}/{{$c.ID}}.png?lang={{.Lang}}">{{icon "share" 15}} {{.T "share"}}</button>{{end}}
+      {{if and $c.Earned .Bar}}<button type="button" class="btn small plain" data-share="{{if .Bar.Handle}}/u/{{.Bar.Handle}}/badges{{else}}/badges/{{$c.ID}}{{end}}" data-share-title="{{$c.Name}}" data-share-img="/og/badge/{{.Bar.Handle}}/{{$c.ID}}.png?lang={{.Lang}}">{{icon "share" 15}} {{.T "share"}}</button>{{end}}
     </div>
   </section>
   {{if $v.Tiers}}
@@ -19,7 +19,7 @@
   {{end}}
   {{if $v.Recent}}
   <section><h2>{{.T "recentlyEarned"}}</h2>
-    <ul class="faces">{{range $v.Recent}}<li><a href="/{{$p.Lang}}/u/{{.Handle}}" title="{{dname .}}">{{ava . 36}}</a></li>{{end}}</ul>
+    <ul class="faces">{{range $v.Recent}}<li><a href="/u/{{.Handle}}" title="{{dname .}}">{{ava . 36}}</a></li>{{end}}</ul>
   </section>
   {{end}}
 </div>

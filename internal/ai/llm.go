@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -31,6 +32,11 @@ type Opts struct {
 	Temperature *float64 // default 0.4
 	MaxTokens   int      // default 32000
 	Retries     *int     // default 2
+	// Purpose picks the provider: "" or "writer" for course work, "tutor"
+	// for the learner explainer. Stored in ai_calls.purpose.
+	Purpose string
+	// UserID is the learner a call is for (tutor). Stored in ai_calls.user_id.
+	UserID string
 }
 
 // Client is an OpenAI-compatible chat client (DeepSeek by default) in JSON
@@ -46,7 +52,8 @@ func NewClient(pool *pgxpool.Pool, cfg config.Config) *Client {
 	return &Client{DB: pool, Cfg: cfg, HTTP: &http.Client{Timeout: 15 * time.Minute}}
 }
 
-// ChatJSON sends the messages and returns the model's JSON reply (compact).
+// ChatJSON sends the messages to the provider picked for o.Purpose (see
+// providers.go) and returns the model's JSON reply (compact).
 func (c *Client) ChatJSON(ctx context.Context, msgs []Msg, o Opts) (json.RawMessage, error) {
 	label := o.Label
 	if label == "" {
@@ -56,8 +63,28 @@ func (c *Client) ChatJSON(ctx context.Context, msgs []Msg, o Opts) (json.RawMess
 	if c.Cfg.AIFake {
 		return nil, fmt.Errorf("%s: AI_FAKE=1, model calls are off", label)
 	}
-	if c.Cfg.AIKey == "" {
-		return nil, errors.New("AI_API_KEY is not set")
+	p, err := c.Resolve(ctx, o.Purpose)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", label, err)
+	}
+	return c.ChatWith(ctx, p, msgs, o)
+}
+
+// ChatWith sends the messages to one given provider (the admin Test button
+// uses it directly).
+func (c *Client) ChatWith(ctx context.Context, p Provider, msgs []Msg, o Opts) (json.RawMessage, error) {
+	label := o.Label
+	if label == "" {
+		label = "call"
+	}
+	if c.Cfg.AIFake {
+		return nil, fmt.Errorf("%s: AI_FAKE=1, model calls are off", label)
+	}
+	if p.APIKey == "" {
+		if p.Env() {
+			return nil, errors.New("AI_API_KEY is not set")
+		}
+		return nil, fmt.Errorf("%s: provider %q has no API key", label, p.Name)
 	}
 	temp := 0.4
 	if o.Temperature != nil {
@@ -71,18 +98,34 @@ func (c *Client) ChatJSON(ctx context.Context, msgs []Msg, o Opts) (json.RawMess
 	if o.Retries != nil {
 		retries = *o.Retries
 	}
-	base := c.Cfg.AIBaseURL
-	if base == "" {
-		base = "https://api.deepseek.com"
+	anthropic := p.Kind == "anthropic"
+	base := strings.TrimRight(p.BaseURL, "/")
+	model := p.Model
+	var body []byte
+	var url string
+	var err error
+	if anthropic {
+		if base == "" {
+			base = "https://api.anthropic.com"
+		}
+		if model == "" {
+			model = "claude-sonnet-5-5"
+		}
+		url = base + "/v1/messages"
+		body, err = anthropicBody(model, msgs, maxTokens)
+	} else {
+		if base == "" {
+			base = "https://api.deepseek.com"
+		}
+		if model == "" {
+			model = "deepseek-flash"
+		}
+		url = base + "/chat/completions"
+		body, err = json.Marshal(map[string]any{
+			"model": model, "messages": msgs, "temperature": temp, "max_tokens": maxTokens,
+			"response_format": map[string]string{"type": "json_object"},
+		})
 	}
-	model := c.Cfg.AIModel
-	if model == "" {
-		model = "deepseek-flash"
-	}
-	body, err := json.Marshal(map[string]any{
-		"model": model, "messages": msgs, "temperature": temp, "max_tokens": maxTokens,
-		"response_format": map[string]string{"type": "json_object"},
-	})
 	if err != nil {
 		return nil, err
 	}
@@ -92,12 +135,17 @@ func (c *Client) ChatJSON(ctx context.Context, msgs []Msg, o Opts) (json.RawMess
 	}
 	for attempt := 0; ; attempt++ {
 		t0 := time.Now()
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/chat/completions", bytes.NewReader(body))
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 		if err != nil {
 			return nil, err
 		}
 		req.Header.Set("content-type", "application/json")
-		req.Header.Set("authorization", "Bearer "+c.Cfg.AIKey)
+		if anthropic {
+			req.Header.Set("x-api-key", p.APIKey)
+			req.Header.Set("anthropic-version", "2023-06-01")
+		} else {
+			req.Header.Set("authorization", "Bearer "+p.APIKey)
+		}
 		res, err := hc.Do(req)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", label, err)
@@ -118,45 +166,72 @@ func (c *Client) ChatJSON(ctx context.Context, msgs []Msg, o Opts) (json.RawMess
 			}
 			return nil, fmt.Errorf("%s: AI HTTP %d %s", label, res.StatusCode, cut(string(raw), 300))
 		}
-		var out struct {
-			Model string `json:"model"`
-			Usage struct {
-				PromptTokens     int `json:"prompt_tokens"`
-				CompletionTokens int `json:"completion_tokens"`
-				CacheHit         int `json:"prompt_cache_hit_tokens"`
-			} `json:"usage"`
-			Choices []struct {
-				Message struct {
-					Content string `json:"content"`
-				} `json:"message"`
-				FinishReason string `json:"finish_reason"`
-			} `json:"choices"`
+		// tokensIn counts all prompt tokens, cached ones included (like DeepSeek).
+		var text, finish, usedModel string
+		var tokensIn, cached, tokensOut int
+		if anthropic {
+			t, out, err := parseAnthropic(raw)
+			if err != nil {
+				return nil, fmt.Errorf("%s: bad reply from the AI: %w", label, err)
+			}
+			u := out.Usage
+			text, finish, usedModel = t, out.StopReason, out.Model
+			tokensIn, cached, tokensOut = u.InputTokens+u.CacheCreationTokens+u.CacheReadTokens, u.CacheReadTokens, u.OutputTokens
+		} else {
+			var out struct {
+				Model string `json:"model"`
+				Usage struct {
+					PromptTokens     int `json:"prompt_tokens"`
+					CompletionTokens int `json:"completion_tokens"`
+					CacheHit         int `json:"prompt_cache_hit_tokens"`
+				} `json:"usage"`
+				Choices []struct {
+					Message struct {
+						Content string `json:"content"`
+					} `json:"message"`
+					FinishReason string `json:"finish_reason"`
+				} `json:"choices"`
+			}
+			if err := json.Unmarshal(raw, &out); err != nil {
+				return nil, fmt.Errorf("%s: bad reply from the AI: %w", label, err)
+			}
+			u := out.Usage
+			usedModel = out.Model
+			tokensIn, cached, tokensOut = u.PromptTokens, u.CacheHit, u.CompletionTokens
+			if len(out.Choices) > 0 {
+				text, finish = out.Choices[0].Message.Content, out.Choices[0].FinishReason
+			}
 		}
-		if err := json.Unmarshal(raw, &out); err != nil {
-			return nil, fmt.Errorf("%s: bad reply from the AI: %w", label, err)
-		}
-		u := out.Usage
-		cost := (float64(u.PromptTokens-u.CacheHit)*c.Cfg.AIPriceIn + float64(u.CacheHit)*c.Cfg.AIPriceCached + float64(u.CompletionTokens)*c.Cfg.AIPriceOut) / 1e6
-		usedModel := out.Model
+		cost := (float64(tokensIn-cached)*p.PriceIn + float64(cached)*p.PriceCached + float64(tokensOut)*p.PriceOut) / 1e6
 		if usedModel == "" {
 			usedModel = model
 		}
-		var job any
+		var job, user any
 		if o.JobID != 0 {
 			job = o.JobID
 		}
-		if _, err := c.DB.Exec(ctx, `insert into ai_calls (job_id, label, model, tokens_in, tokens_cached, tokens_out, cost_usd, ms)
-			values ($1, $2, $3, $4, $5, $6, $7, $8)`,
-			job, label, usedModel, u.PromptTokens, u.CacheHit, u.CompletionTokens, cost, time.Since(t0).Milliseconds()); err != nil {
-			return nil, err
+		if o.UserID != "" {
+			user = o.UserID
 		}
-		text, finish := "", ""
-		if len(out.Choices) > 0 {
-			text, finish = out.Choices[0].Message.Content, out.Choices[0].FinishReason
+		purpose := o.Purpose
+		if purpose == "" {
+			purpose = "writer"
 		}
-		var buf bytes.Buffer
-		if json.Valid([]byte(text)) && json.Compact(&buf, []byte(text)) == nil {
-			return buf.Bytes(), nil
+		if c.DB != nil {
+			if _, err := c.DB.Exec(ctx, `insert into ai_calls (job_id, label, model, tokens_in, tokens_cached, tokens_out, cost_usd, ms, user_id, purpose, provider)
+				values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+				job, label, usedModel, tokensIn, cached, tokensOut, cost, time.Since(t0).Milliseconds(), user, purpose, p.Name); err != nil {
+				return nil, err
+			}
+		}
+		if anthropic && finish == "refusal" {
+			return nil, fmt.Errorf("%s: %w", label, errRefusal)
+		}
+		if b, ok := compactJSON(text); ok {
+			return b, nil
+		}
+		if b, ok := compactJSON(stripFences(text)); ok {
+			return b, nil
 		}
 		if attempt >= retries {
 			return nil, fmt.Errorf("%s: no JSON from the model (finish_reason=%s, %d chars)", label, finish, len([]rune(text)))

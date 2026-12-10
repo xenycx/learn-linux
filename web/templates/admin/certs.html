@@ -1,22 +1,53 @@
 {{define "crumbs"}}<nav class="crumbs" aria-label="Breadcrumb"><a href="/admin">Admin</a></nav>{{end}}
 {{define "main"}}{{$d := .Data}}
-<div class="ahead"><div><h1>Certificates <span class="count">{{len $d.Certs}}</span></h1><p class="sub">Pending ones wait for you because the learner has open flags.</p></div></div>
-<section class="panel">
+<div class="ahead"><div><h1>Certificates <span class="count">{{len $d.Certs}}</span></h1>
+  <p class="sub">{{with index $d.Counts "issued"}}{{.}} issued{{else}}None issued yet{{end}}{{with index $d.Counts "pending"}} · {{.}} waiting for you{{end}}{{with index $d.Counts "revoked"}} · {{.}} revoked{{end}}</p></div></div>
+{{template "flash" $d.Flash}}
+
+<section class="panel" aria-labelledby="ch-how" data-fold="certs-how">
+  <h2 id="ch-how">How learners get one</h2>
+  <ul class="chow">
+    <li><b>Course certificate, automatic.</b> When a learner finishes every day of a course and passes every exercise on its lab days, the site makes it on the spot.</li>
+    <li><b>Path certificate, automatic.</b> When a learner has a certificate for every published course of one level (beginner, intermediate or advanced, at least two courses), they also get the path certificate.</li>
+    <li><b>Pending.</b> If the learner has open flags on that course (for example a day done too fast), the certificate waits here until you approve it.</li>
+    <li><b>By hand.</b> Use the form below for special cases. It skips the completion check and records that you issued it.</li>
+  </ul>
+</section>
+
+<section class="panel" id="issue" aria-labelledby="ch-issue">
+  <h2 id="ch-issue">Issue a certificate</h2>
+  {{with $d.Error}}<p class="aerr" role="alert">{{.}}</p>{{end}}
+  {{if $d.Courses}}
+  <form method="post" action="/admin/certs/issue" class="aform cissue" data-confirm="Issue this certificate?" data-confirm-body="The learner gets it now, with no completion check, and a notification." data-confirm-yes="Issue">
+    <div class="grid3">
+      <label><span>Learner <small>email or handle</small></span><input name="who" placeholder="nino@example.com or @nino" value="{{$d.Who}}" autocomplete="off"></label>
+      <label><span>or pick a recent one</span><select name="user"><option value="">Choose...</option>{{range $d.Learners}}<option value="{{.ID}}">{{.Label}}</option>{{end}}</select></label>
+      <label>Course <select name="course" required><option value="">Choose...</option>{{range $d.Courses}}<option value="{{.ID}}">{{.Label}}</option>{{end}}</select></label>
+    </div>
+    <div class="sform-foot"><button class="btn small go" data-pending="Issuing...">{{icon "check" 14}} Issue certificate</button></div>
+  </form>
+  {{else}}<p class="dim small">No published course yet. Publish one first.</p>{{end}}
+</section>
+
+<section class="panel" aria-labelledby="ch-all">
+<h2 id="ch-all">All certificates</h2>
 {{if $d.Certs}}
 <div class="twrap"><table class="atable">
-  <thead><tr><th>ID</th><th>Name</th><th>Title</th><th>Issued</th><th class="r">Views</th><th>Status</th><th></th></tr></thead>
+  <thead><tr><th>ID</th><th>Learner</th><th>Course or path</th><th>Issued</th><th class="r">Views</th><th>Status</th><th></th></tr></thead>
   <tbody>{{range $d.Certs}}<tr>
-    <td><a class="mono" href="/en/cert/{{.ID}}">{{.ID}}</a></td>
-    <td><a href="/admin/users/{{.UserID}}">{{.Name}}</a></td><td>{{.Title}} <span class="dim mono">{{.Kind}}</span></td>
+    <td><a class="mono" href="/cert/{{.ID}}" target="_blank" rel="noopener">{{.ID}}</a></td>
+    <td><a href="/admin/users/{{.UserID}}">{{.Name}}</a>{{with .Email}}<div class="dim small">{{.}}</div>{{end}}</td>
+    <td>{{.Title}} <span class="dim mono">{{.Kind}}</span>{{with .IssuedBy}}<div class="dim small">by hand, {{.}}</div>{{end}}</td>
     <td class="mono dim">{{when .At}}</td><td class="mono r">{{.Views}}</td>
     <td>{{if .Revoked}}<span class="st st-failed">revoked</span>{{with .Reason}}<div class="dim small">{{.}}</div>{{end}}{{else}}{{template "status" .Status}}{{end}}</td>
     <td class="r row-actions">
-      {{if eq .Status "pending"}}<form method="post" action="/admin/certs/{{.ID}}/approve"><button class="btn small go">Approve</button></form>{{end}}
+      <a class="btn small" href="/cert/{{.ID}}" target="_blank" rel="noopener">View</a>
+      {{if and (eq .Status "pending") (not .Revoked)}}<form method="post" action="/admin/certs/{{.ID}}/approve"><button class="btn small go">Approve</button></form>{{end}}
       {{if .Revoked}}<form method="post" action="/admin/certs/{{.ID}}/restore"><button class="btn small">Restore</button></form>
-      {{else}}<form method="post" action="/admin/certs/{{.ID}}/revoke" onsubmit="const r = prompt('Reason (shown on the certificate page)'); if (r === null) return false; this.reason.value = r"><input type="hidden" name="reason"><button class="btn small">Revoke</button></form>{{end}}
+      {{else}}<form method="post" action="/admin/certs/{{.ID}}/revoke" data-confirm="Revoke {{.ID}}?" data-confirm-body="Its page will say it was revoked by the admin. You can restore it later." data-confirm-yes="Revoke" data-danger><button class="btn small">Revoke</button></form>{{end}}
     </td>
   </tr>{{end}}</tbody>
 </table></div>
-{{else}}<div class="aempty">{{icon "shield" 20}}<b>No certificates yet.</b><p>Learners get one when they finish every day and exercise of a course.</p></div>{{end}}
+{{else}}<div class="aempty">{{icon "shield" 20}}<b>No certificates yet.</b><p>They appear here when a learner finishes a whole course. To give one by hand, use <a href="#issue">Issue a certificate</a> above.</p></div>{{end}}
 </section>
 {{end}}

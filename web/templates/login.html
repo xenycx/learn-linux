@@ -8,7 +8,7 @@
     {{if $d.Providers.GitHub}}<a class="btn go big" href="/auth/github?next={{$d.Next}}">{{.T "signInWith" "GitHub"}}</a>{{end}}
     {{if $d.Providers.Google}}<a class="btn big" href="/auth/google?next={{$d.Next}}">{{.T "signInWith" "Google"}}</a>{{end}}
     {{if $d.Providers.Dev}}<form method="post" action="/auth/dev?next={{$d.Next}}"><button class="btn big" style="width:100%">{{.T "devLogin"}}</button></form>{{end}}
-    <a class="btn plain" href="/{{.Lang}}">{{.T "guestNote"}}</a>
+    <a class="btn plain" href="/">{{.T "guestNote"}}</a>
   </div>
 </section>
 {{end}}

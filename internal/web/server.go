@@ -78,7 +78,6 @@ func (s *Server) routes() {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 	})
 
-	m.HandleFunc("GET /{$}", s.rootRedirect)
 	s.pageRoutes()
 	s.adminRoutes()
 	s.pathRoutes()
@@ -87,6 +86,8 @@ func (s *Server) routes() {
 	s.socialRoutes()
 	s.adminSocialRoutes()
 	s.shopRoutes()
+	s.mediaRoutes()
+	s.tutorRoutes()
 }
 
 func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
@@ -97,23 +98,6 @@ func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, _ = w.Write([]byte("ok"))
-}
-
-// rootRedirect sends / to the learner's language.
-func (s *Server) rootRedirect(w http.ResponseWriter, r *http.Request) {
-	lang := ""
-	if c, err := r.Cookie("lang"); err == nil {
-		lang = c.Value
-	}
-	if lang == "" {
-		if u := UserOf(r); u != nil {
-			lang = u.Lang
-		}
-	}
-	if lang != "en" {
-		lang = "ka"
-	}
-	http.Redirect(w, r, "/"+lang, http.StatusTemporaryRedirect)
 }
 
 // ServeHTTP: session, security headers, origin check, logging.
@@ -140,6 +124,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+	r, ok := s.langPath(w, r)
+	if !ok {
+		return
+	}
 	s.mux.ServeHTTP(w, r)
 	if d := time.Since(start); d > time.Second {
 		log.Printf("slow %s %s %s", r.Method, p, d.Round(time.Millisecond))

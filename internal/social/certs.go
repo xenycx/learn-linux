@@ -192,6 +192,29 @@ func IssueCourseCert(ctx context.Context, q db.Q, secret []byte, userID string, 
 	if err != nil || !miss.None() {
 		return "", err
 	}
+	return issueCourseCert(ctx, q, secret, userID, courseID, lang, "")
+}
+
+// IssueCertByAdmin gives a learner a course certificate by hand: no
+// completion check and no flag hold. score.issuedBy records the admin.
+// It fails when the learner already has one for this course.
+func IssueCertByAdmin(ctx context.Context, q db.Q, secret []byte, userID string, courseID int, admin string) (string, error) {
+	old, err := CourseCertOf(ctx, q, userID, courseID)
+	if err != nil {
+		return "", err
+	}
+	if old != nil {
+		return "", fmt.Errorf("This learner already has certificate %s for this course", old.ID)
+	}
+	if admin == "" {
+		admin = "admin"
+	}
+	return issueCourseCert(ctx, q, secret, userID, courseID, "", admin)
+}
+
+// issueCourseCert writes a course certificate. byAdmin is "" for the
+// automatic path; else the issuer, and the certificate is issued at once.
+func issueCourseCert(ctx context.Context, q db.Q, secret []byte, userID string, courseID int, lang, byAdmin string) (string, error) {
 	if !i18n.IsLang(lang) {
 		_ = q.QueryRow(ctx, `select lang from users where id = $1`, userID).Scan(&lang)
 	}
@@ -212,7 +235,7 @@ func IssueCourseCert(ctx context.Context, q db.Q, secret []byte, userID string, 
 		return "", err
 	}
 	c.IssuedAt = time.Now()
-	if last != nil {
+	if last != nil && byAdmin == "" {
 		c.IssuedAt = *last
 	}
 	c.IssuedAt = c.IssuedAt.Truncate(time.Second)
@@ -249,8 +272,11 @@ func IssueCourseCert(ctx context.Context, q db.Q, secret []byte, userID string, 
 	var flagged bool
 	_ = q.QueryRow(ctx, `select exists(select 1 from flags where user_id = $1 and course_id = $2 and status = 'open')`, userID, courseID).Scan(&flagged)
 	c.Status = "issued"
-	if flagged {
+	if flagged && byAdmin == "" {
 		c.Status = "pending"
+	}
+	if byAdmin != "" {
+		c.Score["issuedBy"] = byAdmin
 	}
 	if err := insertCert(ctx, q, secret, c); err != nil {
 		return "", err

@@ -22,7 +22,7 @@ type loginData struct {
 func (s *Server) login(w http.ResponseWriter, r *http.Request, lang string) {
 	next := auth.SafeNext(r.URL.Query().Get("next"))
 	if next == "/" {
-		next = "/" + lang
+		next = "/"
 	}
 	if UserOf(r) != nil {
 		http.Redirect(w, r, next, http.StatusSeeOther)
@@ -52,6 +52,7 @@ type meData struct {
 	Weak      []learn.Concept
 	Reviews   []learn.Review
 	CanReview bool
+	Block     string // why no review workbook now: "pending", "limit" or ""
 	Placement bool
 	Passed    bool
 	Families  []rosterFamily
@@ -64,11 +65,11 @@ func (s *Server) requestReview(w http.ResponseWriter, r *http.Request, lang stri
 	ctx := r.Context()
 	u := UserOf(r)
 	if u == nil {
-		http.Redirect(w, r, "/"+lang+"/login?next=/"+lang+"/me", http.StatusSeeOther)
+		http.Redirect(w, r, "/login?next=/"+lang+"/me", http.StatusSeeOther)
 		return
 	}
 	if !s.Learn.CanRequestReview(ctx, u.ID) {
-		http.Redirect(w, r, "/"+lang+"/me", http.StatusSeeOther)
+		http.Redirect(w, r, "/me", http.StatusSeeOther)
 		return
 	}
 	pick, _ := s.Learn.WeakConcepts(ctx, u.ID)
@@ -77,7 +78,7 @@ func (s *Server) requestReview(w http.ResponseWriter, r *http.Request, lang stri
 		pick = known[len(known)-min(4, len(known)):]
 	}
 	if len(pick) == 0 {
-		http.Redirect(w, r, "/"+lang+"/me", http.StatusSeeOther)
+		http.Redirect(w, r, "/me", http.StatusSeeOther)
 		return
 	}
 	ids := make([]string, len(pick))
@@ -92,7 +93,7 @@ func (s *Server) requestReview(w http.ResponseWriter, r *http.Request, lang stri
 		s.fail(w, r, err)
 		return
 	}
-	http.Redirect(w, r, "/"+lang+"/me?review=queued", http.StatusSeeOther)
+	http.Redirect(w, r, "/me?review=queued", http.StatusSeeOther)
 }
 
 // ---------- review workbooks ----------
@@ -101,7 +102,7 @@ func (s *Server) review(w http.ResponseWriter, r *http.Request, lang string) {
 	ctx := r.Context()
 	u := UserOf(r)
 	if u == nil {
-		http.Redirect(w, r, "/"+lang+"/login?next="+r.URL.Path, http.StatusSeeOther)
+		http.Redirect(w, r, "/login?next="+r.URL.Path, http.StatusSeeOther)
 		return
 	}
 	id, _ := strconv.Atoi(r.PathValue("id"))
@@ -125,7 +126,7 @@ func (s *Server) review(w http.ResponseWriter, r *http.Request, lang string) {
 	}
 	prefix := "review-" + strconv.Itoa(rv.ID)
 	attempts, _ := s.Learn.AttemptsFor(ctx, u.ID, prefix+":")
-	base := "/" + lang + "/review/" + strconv.Itoa(rv.ID)
+	base := "/review/" + strconv.Itoa(rv.ID)
 	d := dayData{WB: wb, Translated: true, Step: step, Base: base, Review: rv.ID, Unlock: learn.Open, CourseTitle: i18n.T(lang, "reviewWorkbook"), Subject: rv.SubjectID}
 	cex, cexample, answers := s.fillLesson(&d, wb, prefix, attempts)
 	d.Client = map[string]any{

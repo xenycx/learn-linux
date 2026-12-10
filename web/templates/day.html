@@ -1,11 +1,11 @@
 {{define "crumbs"}}{{$d := .Data}}<nav class="crumbs" aria-label="breadcrumb">
-  {{if $d.Review}}<a href="/{{.Lang}}/me">{{.T "profile"}}</a><span class="sep">/</span><span>{{.T "reviewWorkbook"}}</span>
-  {{else}}<a class="course-crumb" href="/{{.Lang}}/c/{{$d.Course.Slug}}">{{$d.CourseTitle}}</a>
+  {{if $d.Review}}<a href="/me">{{.T "profile"}}</a><span class="sep">/</span><span>{{.T "reviewWorkbook"}}</span>
+  {{else}}<a class="course-crumb" href="/c/{{$d.Course.Slug}}">{{$d.CourseTitle}}</a>
   <span class="sep">/</span>
   <button type="button" class="crumb-btn num" popovertarget="outline-pop" aria-label="{{.T "courseOutline"}}">{{.T "dayOf" $d.Day.Day (len $d.Nav)}} {{icon "chevron-down" 14}}</button>{{end}}
 </nav>
 {{if not $d.Review}}<div popover id="outline-pop" class="bar-pop outline-pop">
-  <div class="op-head"><b>{{$d.CourseTitle}}</b><a href="/{{.Lang}}/c/{{$d.Course.Slug}}">{{.T "courseOutlineAll"}}</a></div>
+  <div class="op-head"><b>{{$d.CourseTitle}}</b><a href="/c/{{$d.Course.Slug}}">{{.T "courseOutlineAll"}}</a></div>
   <ol class="op-list">
     {{range $d.Nav}}<li>{{if eq .Unlock "published"}}<a href="{{.Href}}" class="{{if eq .N $d.Day.Day}}here{{end}}{{if .Done}} done{{end}}" {{if eq .N $d.Day.Day}}aria-current="page"{{end}}>
       <span class="op-n num">{{if .Done}}{{icon "check" 13}}{{else}}{{.N}}{{end}}</span><span>{{.Title}}</span></a>
@@ -153,10 +153,21 @@
       <div class="row">
         <button type="button" class="btn go big" id="finish-btn" {{if $d.Completed}}hidden{{end}}>{{icon "check" 17}} {{.T "markComplete"}}</button>
         {{with $d.Next}}<a class="btn big{{if $d.Completed}} go{{end}}" id="next-day" href="{{.Href}}">{{$p.T "nextDay"}}: {{.Title}} {{icon "arrow-right" 16}}</a>{{end}}
-        {{with $d.NextCourse}}<a class="btn big" href="/{{$lang}}/c/{{.Slug}}">{{$p.T "nextCourse"}}: {{.Title}} {{icon "arrow-right" 16}}</a>{{end}}
-        <a class="btn plain big" href="/{{$lang}}/c/{{$d.Course.Slug}}">{{.T "backToCourse"}}</a>
+        {{with $d.NextCourse}}<a class="btn big" href="/c/{{.Slug}}">{{$p.T "nextCourse"}}: {{.Title}} {{icon "arrow-right" 16}}</a>{{end}}
+        <a class="btn plain big" href="/c/{{$d.Course.Slug}}">{{.T "backToCourse"}}</a>
       </div>
       {{if not .User}}<p style="margin:0;color:var(--faint);font-size:.88rem">{{.T "guestNote"}}</p>{{end}}
+      {{if or $d.Badge $d.Offer}}<div class="f-finish-extra">
+        {{with $d.Badge}}<a class="f-badge{{if not .Earned}} locked{{end}}" href="/badges/{{.ID}}" style="--rim:{{.Color}}">{{.SVG}}
+          <span><span class="f-badge-k">{{$p.T "courseBadges"}}</span><b>{{.Name}}</b>
+          <span class="f-badge-st">{{if .Earned}}{{icon "check" 14}} {{$p.T "badgeEarned"}}{{else}}{{$p.T "badgeFinishCourse"}}{{end}}</span></span></a>{{end}}
+        {{with $d.Offer}}<div class="f-offer">
+          <b>{{$p.T "reviewOffer"}}</b>
+          <span class="concepts">{{range $i, $c := .Weak}}{{if lt $i 4}}<span class="concept weak">{{$c.Name}}</span>{{end}}{{end}}</span>
+          {{if .Block}}<p class="dim small">{{$p.T (printf "reviewBlock.%s" .Block)}} <a href="/me#rev-h">{{$p.T "reviewSee"}}</a></p>
+          {{else}}<form method="post" action="/me/review"><button class="btn small">{{icon "book" 15}} {{$p.T "makeReview"}}</button></form>{{end}}
+        </div>{{end}}
+      </div>{{end}}
     </div>{{end}}
   </section>
   </div>
@@ -191,4 +202,5 @@
 <link rel="stylesheet" href="{{call .Assets "day.css"}}">
 <script id="day-data" type="application/json">{{json $d.Client}}</script>
 <script type="module" src="{{call .Assets "day.js"}}"></script>
+{{if not $d.Review}}{{template "tutor" (dict "P" . "Kind" "day" "ID" $d.Day.ID)}}{{end}}
 {{end}}

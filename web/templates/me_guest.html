@@ -11,7 +11,7 @@
       <li>{{icon "check" 16}} {{.T "perkCert"}}</li>
       <li>{{icon "check" 16}} {{.T "perkProfile"}}</li>
     </ul>
-    <a class="btn go" href="/{{.Lang}}/login?next=/{{.Lang}}/me">{{.T "signIn"}}</a>
+    <a class="btn go" href="/login?next=/me">{{.T "signIn"}}</a>
   </section>
   <section class="roster" aria-labelledby="roster-h">
     <div class="sec-head"><h2 id="roster-h">{{.T "rosterTitle"}} <span class="num dim small" id="roster-count"></span></h2></div>
@@ -26,7 +26,7 @@
   {{if $d.Placement}}
   <section class="guest-card">
     <div><h2>{{.T "placementTitle"}}</h2><p class="dim">{{.T "placementMeLead"}}</p></div>
-    <a class="btn" href="/{{.Lang}}/placement">{{.T "placementStart"}}</a>
+    <a class="btn" href="/placement">{{.T "placementStart"}}</a>
   </section>
   {{end}}
 </div>

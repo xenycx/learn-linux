@@ -7,16 +7,16 @@
       <a href="?tab=courses" {{if eq $v.Tab "courses"}}aria-current="true"{{end}}>{{.T "boardCourses"}}</a>
     </nav>
   </header>
-  {{if and $v.Signed (not $v.OptIn)}}<p class="note-banner">{{icon "eye" 16}} <span>{{.T "boardsOptIn"}}</span> <a class="btn small" href="/{{.Lang}}/me/settings#privacy">{{.T "settings"}}</a></p>{{end}}
+  {{if and $v.Signed (not $v.OptIn)}}<p class="note-banner">{{icon "eye" 16}} <span>{{.T "boardsOptIn"}}</span> <a class="btn small" href="/me/settings#privacy">{{.T "settings"}}</a></p>{{end}}
   {{if eq $v.Tab "courses"}}
     <p class="dim">{{.T "boardCoursesLead"}}</p>
-    {{range $v.Course}}{{$cb := .}}<section class="cboard"><h2><a href="/{{$p.Lang}}/c/{{.Slug}}">{{.Title}}</a></h2>
-      <ul class="faces">{{range $i, $x := .People}}<li><a href="/{{$p.Lang}}/u/{{$x.Handle}}" title="{{dname $x}} · {{ymd (index $cb.Dates $i)}}">{{ava $x 36}}</a></li>{{end}}</ul></section>
-    {{else}}<p class="dim">{{.T "boardEmpty"}}</p>{{end}}
+    <div class="cboards">{{range $v.Course}}{{$cb := .}}<section class="cboard"><h2><a href="/c/{{.Slug}}">{{.Title}}</a></h2>
+      <ul class="faces">{{range $i, $x := .People}}<li><a href="/u/{{$x.Handle}}" title="{{dname $x}} · {{ymd (index $cb.Dates $i)}}">{{ava $x 36}}</a></li>{{end}}</ul></section>
+    {{else}}<p class="dim">{{.T "boardEmpty"}}</p>{{end}}</div>
   {{else}}
     <p class="dim">{{.T "boardWeekLead"}}</p>
     <ol class="board">
-      {{range $v.Lines}}<li class="{{if .Me}}me{{end}}"><span class="rk num">{{.Rank}}</span><a href="/{{$p.Lang}}/u/{{.Person.Handle}}">{{ava .Person 32}} <span>{{dname .Person}}</span></a><span class="pts num">{{$p.T "points" .Points}}</span></li>
+      {{range $v.Lines}}<li class="{{if .Me}}me{{end}}"><span class="rk num">{{.Rank}}</span><a href="/u/{{.Person.Handle}}">{{ava .Person 32}} <span>{{dname .Person}}</span></a><span class="pts num">{{$p.T "points" .Points}}</span></li>
       {{else}}<li class="dim">{{.T "boardEmpty"}}</li>{{end}}
     </ol>
     {{with $v.Mine}}{{if gt .Rank 50}}<p class="board-me num">{{$p.T "yourRank" .Rank .Points}}</p>{{end}}{{end}}

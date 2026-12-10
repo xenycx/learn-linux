@@ -11,7 +11,7 @@
       <h2 id="live-h" class="set-live-h">{{.T "setLive"}}</h2>
       <div class="pv" data-pv style="--rib:{{rib $u}}" data-fav-rib="{{if $u.Fav}}{{(crew $u.Fav).Color}}{{else}}var(--nav){{end}}">
         <p class="pv-term" aria-hidden="true">[<b data-pv-handle>{{$u.Handle}}</b>@rocky9 ~]$ whoami<i class="caret"></i></p>
-        <div class="pv-banner lc-banner{{with $u.Banner}} bn-{{.}}{{end}}" data-pv-banner {{if not $u.Banner}}hidden{{end}} aria-hidden="true"></div>
+        <div class="pv-banner lc-banner{{with $u.Banner}} bn-{{.}}{{end}}" data-pv-banner {{if not (or $u.Banner $u.BannerImg)}}hidden{{end}} aria-hidden="true">{{with $u.BannerImg}}<img class="bn-photo" src="{{.}}" alt="" data-pv-bimg>{{end}}</div>
         <div class="pv-body">
           <span class="pv-ava">
             <span data-pv-ava="oauth" {{if eq $u.AvatarKind "crew"}}hidden{{end}}>{{if $u.Avatar}}<img class="ava" src="{{$u.Avatar}}" alt="" width="64" height="64" referrerpolicy="no-referrer">{{else}}<span class="ava crew">{{face "bash" 64}}</span>{{end}}</span>
@@ -29,12 +29,13 @@
           <ul class="lc-ints pv-ints" data-pv-ints {{if not $u.Interests}}hidden{{end}}>{{range $u.Interests}}<li>{{interest $p.Lang .}}</li>{{end}}</ul>
         </div>
       </div>
-      <p class="pv-foot">{{if $s.Profile}}<a href="/{{.Lang}}/u/{{$u.Handle}}?as=public">{{icon "eye" 14}} {{.T "previewPublic"}}</a>
+      <p class="pv-foot">{{if $s.Profile}}<a href="/u/{{$u.Handle}}?as=public">{{icon "eye" 14}} {{.T "previewPublic"}}</a>
         {{else}}{{icon "eye" 14}} <a href="#privacy">{{.T "makePublic"}}</a>{{end}}</p>
     </section>
 
     <nav class="set-nav" aria-label="{{.T "setJump"}}" data-set-nav>
       <a href="#profile">{{icon "user" 15}} {{.T "setProfile"}}</a>
+      <a href="#media">{{icon "image" 15}} {{.T "setMedia"}}</a>
       <a href="#looks">{{icon "palette" 15}} {{.T "setLooks"}}</a>
       <a href="#handle">{{icon "link" 15}} {{.T "setHandle"}}</a>
       <a href="#privacy">{{icon "eye" 15}} {{.T "setPrivacy"}}</a>
@@ -112,7 +113,7 @@
         <div class="row-c ava-opts">
           <label class="ava-opt"><input type="radio" name="avatar" value="oauth" {{if ne $u.AvatarKind "crew"}}checked{{end}}>
             <span class="ao-pic">{{if $u.Avatar}}<img class="ava" src="{{$u.Avatar}}" alt="" width="48" height="48" referrerpolicy="no-referrer">{{else}}<span class="ava crew">{{face "bash" 48}}</span>{{end}}</span>
-            <span>{{.T "avaOauth"}}</span></label>
+            <span>{{if $u.Uploaded}}{{.T "avaMine"}}{{else}}{{.T "avaOauth"}}{{end}}</span></label>
           <label class="ava-opt"><input type="radio" name="avatar" value="crew" {{if eq $u.AvatarKind "crew"}}checked{{end}}>
             <span class="ao-pic"><span class="ava crew" data-ao-face>{{if $u.Fav}}{{face $u.Fav 48}}{{else}}{{face "bash" 48}}{{end}}</span></span>
             <span>{{.T "avaCrew"}}</span></label>
@@ -126,6 +127,38 @@
     </footer>
   </form>
 
+  <section id="media" class="set-sec{{if eq $v.Saved "media"}} just-saved{{end}}" aria-labelledby="media-h">
+    <header class="set-h"><h2 id="media-h">{{.T "setMedia"}}</h2><p>{{.T "mediaHelp"}}</p></header>
+    <div class="set-rows">
+      <form class="row up-row" method="post" action="/me/media" enctype="multipart/form-data" data-up="avatar">
+        <input type="hidden" name="kind" value="avatar">
+        <span class="row-l">{{.T "fPhoto"}} <small>{{.T "photoHelp"}}</small></span>
+        <div class="row-c up-c">
+          <span class="up-ava" data-up-prev>{{if $u.Uploaded}}<img src="{{$u.Avatar}}" alt="" width="72" height="72">{{else if $u.Avatar}}<img src="{{$u.Avatar}}" alt="" width="72" height="72" referrerpolicy="no-referrer">{{else}}{{face "bash" 72}}{{end}}</span>
+          <div class="up-acts">
+            <label class="btn small up-pick">{{icon "image" 15}} <span data-up-name>{{.T "pickFile"}}</span><input type="file" name="file" accept="image/png,image/jpeg,image/webp,image/gif" required data-up-file data-max="2097152"></label>
+            <button class="btn small go" name="do" value="upload" data-up-go disabled>{{icon "upload" 15}} {{.T "upload"}}</button>
+            {{if $u.Uploaded}}<button class="btn small plain danger-tx" name="do" value="remove" formnovalidate>{{icon "x" 15}} {{.T "removePic"}}</button>{{end}}
+          </div>
+          <p class="up-err" data-up-err hidden role="alert">{{icon "x" 14}} <span data-big="{{.T "err.mediaBig"}}" data-type="{{.T "err.mediaType"}}"></span></p>
+        </div>
+      </form>
+      <form class="row up-row" method="post" action="/me/media" enctype="multipart/form-data" data-up="banner">
+        <input type="hidden" name="kind" value="banner">
+        <span class="row-l">{{.T "fBannerImg"}} <small>{{.T "bannerImgHelp"}}</small></span>
+        <div class="row-c up-c">
+          <span class="up-bn lc-banner{{with $u.Banner}} bn-{{.}}{{else}} bn-none{{end}}" style="--rib:{{rib $u}}" data-up-prev>{{with $u.BannerImg}}<img class="bn-photo" src="{{.}}" alt="">{{end}}</span>
+          <div class="up-acts">
+            <label class="btn small up-pick">{{icon "image" 15}} <span data-up-name>{{.T "pickFile"}}</span><input type="file" name="file" accept="image/png,image/jpeg,image/webp,image/gif" required data-up-file data-max="3145728"></label>
+            <button class="btn small go" name="do" value="upload" data-up-go disabled>{{icon "upload" 15}} {{.T "upload"}}</button>
+            {{if $u.BannerImg}}<button class="btn small plain danger-tx" name="do" value="remove" formnovalidate>{{icon "x" 15}} {{.T "removePic"}}</button>{{end}}
+          </div>
+          <p class="up-err" data-up-err hidden role="alert">{{icon "x" 14}} <span data-big="{{.T "err.mediaBig"}}" data-type="{{.T "err.mediaType"}}"></span></p>
+        </div>
+      </form>
+    </div>
+  </section>
+
   <form id="looks" class="set-sec{{if eq $v.Saved "looks"}} just-saved{{end}}" method="post" data-set>
     <input type="hidden" name="section" value="looks">
     <header class="set-h"><h2>{{.T "setLooks"}}</h2><p>{{.T "looksHelp"}}</p></header>
@@ -134,7 +167,7 @@
         <div class="look-pick" style="--rib:{{rib $u}}" data-rib-box>
           {{range $v.Banners}}<label class="lp{{if not .Have}} lp-lock{{end}}"><input type="radio" name="banner" value="{{.Name}}" {{if .On}}checked{{end}} {{if not .Have}}disabled{{end}} data-pv-banner-in>
             <span class="lp-art lc-banner{{with .Name}} bn-{{.}}{{else}} bn-none{{end}}" aria-hidden="true"></span>
-            <span class="lp-name">{{if .Name}}{{$p.T (printf "bn.%s" .Name)}}{{else}}{{$p.T "none"}}{{end}}{{if not .Have}} <a class="lp-price num" href="/{{$p.Lang}}/shop#sh-banner">{{icon "coin" 12}} {{.Price}}</a>{{end}}</span></label>{{end}}
+            <span class="lp-name">{{if .Name}}{{$p.T (printf "bn.%s" .Name)}}{{else}}{{$p.T "none"}}{{end}}{{if not .Have}} <a class="lp-price num" href="/shop#sh-banner">{{icon "coin" 12}} {{.Price}}</a>{{end}}</span></label>{{end}}
         </div>
       </div>
       <div class="row row-full" role="radiogroup" aria-labelledby="ac-l"><span class="row-l" id="ac-l">{{.T "fAccent"}}</span>
@@ -147,12 +180,12 @@
         <div class="look-pick bd" style="--acc:{{rib $u}}" data-rib-box>
           {{range $v.Backdrops}}<label class="lp{{if not .Have}} lp-lock{{end}}"><input type="radio" name="backdrop" value="{{.Name}}" {{if .On}}checked{{end}} {{if not .Have}}disabled{{end}}>
             <span class="lp-art bd-art{{with .Name}} bd-{{.}}{{end}}" aria-hidden="true"></span>
-            <span class="lp-name">{{if .Name}}{{$p.T (printf "bd.%s" .Name)}}{{else}}{{$p.T "none"}}{{end}}{{if not .Have}} <a class="lp-price num" href="/{{$p.Lang}}/shop#sh-backdrop">{{icon "coin" 12}} {{.Price}}</a>{{end}}</span></label>{{end}}
+            <span class="lp-name">{{if .Name}}{{$p.T (printf "bd.%s" .Name)}}{{else}}{{$p.T "none"}}{{end}}{{if not .Have}} <a class="lp-price num" href="/shop#sh-backdrop">{{icon "coin" 12}} {{.Price}}</a>{{end}}</span></label>{{end}}
         </div>
       </div>
     </div>
     <footer class="set-foot">
-      <a class="btn plain small" href="/{{.Lang}}/shop#sh-banner">{{icon "bag" 15}} {{.T "moreInShop"}}</a>
+      <a class="btn plain small" href="/shop#sh-banner">{{icon "bag" 15}} {{.T "moreInShop"}}</a>
       <span class="sf-note sf-saved">{{icon "check" 15}} {{.T "saved"}}</span>
       <span class="sf-note sf-dirty"><i></i> {{.T "unsaved"}}</span>
       <button class="btn go">{{.T "save"}}</button>
@@ -190,7 +223,7 @@
       {{if $u.GitHub}}<label class="row tog-row"><span class="row-l">{{.T "showGitHub"}}</span><span class="row-c"><input type="checkbox" class="tog" name="github" {{if $s.GitHub}}checked{{end}}></span></label>{{end}}
     </div>
     <footer class="set-foot">
-      {{if $s.Profile}}<a class="btn plain small" href="/{{.Lang}}/u/{{$u.Handle}}?as=public">{{icon "eye" 15}} {{.T "previewPublic"}}</a>{{end}}
+      {{if $s.Profile}}<a class="btn plain small" href="/u/{{$u.Handle}}?as=public">{{icon "eye" 15}} {{.T "previewPublic"}}</a>{{end}}
       <span class="sf-note sf-saved">{{icon "check" 15}} {{.T "saved"}}</span>
       <span class="sf-note sf-dirty"><i></i> {{.T "unsaved"}}</span>
       <button class="btn go">{{.T "save"}}</button>
@@ -238,7 +271,7 @@
     <header class="set-h"><h2>{{.T "setData"}}</h2></header>
     <div class="set-rows">
       <div class="row"><span class="row-l">{{.T "exportHelp"}}</span>
-        <span class="row-c"><a class="btn" href="/{{.Lang}}/me/export" download>{{icon "download" 15}} {{.T "export"}}</a></span></div>
+        <span class="row-c"><a class="btn" href="/me/export" download>{{icon "download" 15}} {{.T "export"}}</a></span></div>
     </div>
     <details class="danger">
       <summary>{{icon "x" 15}} {{.T "deleteAccount"}}</summary>

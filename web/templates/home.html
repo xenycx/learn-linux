@@ -1,25 +1,75 @@
 {{define "main"}}{{$d := .Data}}{{$p := .}}{{$lang := .Lang}}
-<section class="hero">
+{{if $p.User}}
+<section class="me-strip" aria-label="{{.T "home.upNext"}}">
+  <p class="ms-hi"><span class="ms-ps" aria-hidden="true">[{{$d.LabName}}@rocky9 ~]$</span> <b>{{$p.T "home.welcome" (or $p.User.Name $d.LabName)}}</b></p>
+  {{with $d.Next}}
+  <a class="ms-next" href="/c/{{.Slug}}">
+    <span class="ms-lab">{{$p.T "home.upNext"}}</span>
+    <b class="ms-title">{{.Title}}</b>
+    {{if .Total}}<span class="meter" aria-hidden="true"><i style="--p:{{pct .Done .Total}}"></i></span>
+    <span class="num ms-prog">{{$p.T "courseProgress" .Done .Total}}</span>{{end}}
+    <span class="ms-go">{{if .Done}}{{$p.T "continue"}}{{else}}{{$p.T "openCourse"}}{{end}} {{icon "arrow-right" 15}}</span>
+  </a>
+  {{else}}{{if $d.Items}}<p class="ms-next ms-done">{{icon "trophy" 18}} {{.T "home.allDone"}}</p>{{end}}{{end}}
+  {{with $p.Bar}}
+  <a class="ms-stat{{if .Done}} lit{{end}}" href="/me"><span class="streak-mark" aria-hidden="true">&gt;&gt;</span><span class="num">{{$p.T "home.streakN" .Streak}}</span></a>
+  <a class="ms-stat coin" href="/shop">{{icon "coin" 16}}<span class="num">{{$p.T "home.coinsN" .Coins}}</span></a>
+  {{end}}
+</section>
+{{end}}
+{{if and (not $p.User) $d.Invited}}<section class="f-invite" aria-label="{{.T "invitedBy" $d.Invited}}">
+  <p><span class="f-inv-ps" aria-hidden="true">$ </span><b>{{.T "invitedBy" $d.Invited}}</b> <span class="dim">{{.T "invitedLead"}}</span></p>
+  <div class="f-inv-go">{{with $d.Next}}<a class="btn go small" href="/c/{{.Slug}}">{{$p.T "start"}}: {{.Title}} {{icon "arrow-right" 15}}</a>{{end}}
+  <a class="btn small" href="/login">{{.T "signIn"}}</a></div>
+</section>{{end}}
+<section class="hero{{if not $d.Faces}} solo{{end}}">
   <div>
     <h1>{{$d.HeroTitle}}</h1>
     <p class="lead">{{$d.HeroLead}}</p>
     <div class="cta">
       {{with $d.Next}}
-        <a class="btn go big" href="/{{$lang}}/c/{{.Slug}}">{{if .Done}}{{$p.T "continue"}}{{else if eq .Index 1}}{{$p.T "startHere"}}{{else}}{{$p.T "nextForYou"}}{{end}}: {{.Title}} {{icon "arrow-right" 17}}</a>
+        <a class="btn go big" href="/c/{{.Slug}}">{{if .Done}}{{$p.T "continue"}}{{else if eq .Index 1}}{{$p.T "startHere"}}{{else}}{{$p.T "nextForYou"}}{{end}}: {{.Title}} {{icon "arrow-right" 17}}</a>
       {{end}}
       {{if $d.Placement}}<a class="btn big" href="{{$d.PlaceHref}}">{{if and $d.Subject (ne $d.Subject.ID "linux")}}{{.T "placementCtaIn" ($d.Subject.Title.Pick $lang)}}{{else}}{{.T "placementCta"}}{{end}}</a>{{end}}
     </div>
+    {{if $d.Linux}}<p class="jspi" data-jspi data-ok="{{.T "home.jspiOk"}}" data-old="{{.T "home.jspiOld"}}"><span class="jspi-dot" aria-hidden="true"></span><span><b data-jspi-text></b> <span class="jspi-need" data-jspi-need>{{.T "home.jspiNeed"}}</span></span></p>{{end}}
   </div>
-  {{if $d.Roster}}<div class="shelf" aria-hidden="true">
-    {{range $i, $m := $d.Roster}}{{if lt $i 32}}<span style="--rib:{{$m.Color}}" title="{{$m.Name}}: {{$m.Bio $lang}}">{{face $m.Key 52}}<span>{{$m.Name}}</span></span>{{end}}{{end}}
-  </div>{{end}}
+  {{with $d.First}}
+  <div class="hterm{{if not $d.Linux}} cast{{end}}" data-hterm data-state="done" data-user="{{$d.LabName}}" aria-label="{{$p.T "home.termLabel"}}" role="region">
+    <div class="ht-win">
+      <div class="ht-bar" aria-hidden="true"><i></i><i></i><i></i><span data-u>{{if $d.Linux}}{{$d.LabName}}@rocky9:~{{else}}{{$d.Subject.Title.Pick $lang}}{{end}}</span></div>
+      <div class="ht-screen" aria-hidden="true">
+        <div class="ht-line"><span class="ht-ps" data-u>{{if $d.Linux}}[{{$d.LabName}}@rocky9 ~]${{else}}&gt;{{end}}</span> <span class="ht-cmd" data-ht-cmd>{{.Cmd}}</span><span class="ht-caret ht-c1"></span></div>
+        {{if $d.Linux}}<pre class="ht-out" data-ht-out>{{.Out}}</pre>
+        <div class="ht-line ht-next"><span class="ht-ps" data-u>[{{$d.LabName}}@rocky9 ~]$</span> <span class="ht-caret"></span></div>{{end}}
+      </div>
+      <p class="ht-cap" data-ht-cap style="--rib:{{.Color}}"><span class="ht-cap-face">{{face .Key 30}}</span><b>{{.Name}}</b><span class="ht-bio">{{.Bio}}</span></p>
+    </div>
+    <p class="sr" aria-live="polite" data-ht-say></p>
+    <div class="ht-faces" role="group" aria-label="{{$p.T "home.facesLabel"}}">
+      {{range $i, $f := $d.Faces}}<button type="button" class="ht-face" style="--rib:{{$f.Color}}" data-key="{{$f.Key}}" data-name="{{$f.Name}}" data-cmd="{{$f.Cmd}}" data-out="{{$f.Out}}" data-bio="{{$f.Bio}}" aria-pressed="{{if eq $i 0}}true{{else}}false{{end}}" aria-label="{{if $d.Linux}}{{$p.T "home.runFace" $f.Cmd}}{{else}}{{$p.T "home.meetFace" $f.Name}}{{end}}">{{face $f.Key 40}}<span>{{$f.Name}}</span></button>{{end}}
+    </div>
+    <p class="ht-hint">{{if $d.Linux}}{{$p.T "home.termHint"}}{{else}}{{$p.T "home.castHint"}}{{end}}</p>
+  </div>
+  {{end}}
 </section>
+
+<section class="nums" aria-label="{{.T "home.numsLabel"}}">
+  <ul>
+    <li style="--rib:var(--nav)"><b class="num" data-count="{{$d.Stats.Courses}}">{{$d.Stats.Courses}}</b><span>{{.T "home.numCourses"}}</span></li>
+    <li style="--rib:var(--files)"><b class="num" data-count="{{$d.Stats.Days}}">{{$d.Stats.Days}}</b><span>{{.T "home.numDays"}}</span></li>
+    <li style="--rib:var(--textc)"><b class="num" data-count="{{$d.Stats.Exercises}}">{{$d.Stats.Exercises}}</b><span>{{.T "home.numEx"}}</span></li>
+    <li style="--rib:var(--users)"><b class="num" data-count="{{$d.Stats.Learners}}">{{$d.Stats.Learners}}</b><span>{{.T "home.numLearners"}}</span></li>
+    <li style="--rib:var(--system)"><b class="num" data-count="{{$d.Stats.Crew}}">{{$d.Stats.Crew}}</b><span>{{.T "home.numCrew"}}</span></li>
+  </ul>
+</section>
+
 {{if $d.Subjects}}
 <section class="subj-row" aria-labelledby="subj-h">
   <h2 id="subj-h">{{.T "subj.title"}}</h2>
   <ul>
     {{range $d.Subjects}}
-    <li style="--sa:{{.Accent}}"><a href="/{{$lang}}/{{.ID}}">
+    <li style="--sa:{{.Accent}}"><a href="/{{.ID}}">
       <span class="glyph" aria-hidden="true">{{.Glyph}}</span>
       <span class="txt"><b>{{.Title}}</b>{{if .Tagline}}<span class="tl">{{.Tagline}}</span>{{end}}</span>
       <span class="num n">{{if eq .Courses 1}}{{$p.T "subj.course1"}}{{else}}{{$p.T "subj.courses" .Courses}}{{end}}</span>
@@ -27,6 +77,84 @@
     {{end}}
   </ul>
 </section>
+{{end}}
+
+<section class="how" aria-labelledby="how-h">
+  <div class="path-head">
+    <h2 id="how-h">{{.T "home.howTitle"}}</h2>
+    <p>{{.T "home.howLead"}}</p>
+  </div>
+  <ol class="how-cards">
+    <li class="how-card" style="--rib:var(--nav)">
+      <span class="how-n num" aria-hidden="true">01</span>
+      <h3>{{.T "stepLearn"}}</h3>
+      <p>{{.T "home.learnB"}}</p>
+      <div class="how-mock mock-learn">
+        <p>{{.T "home.mockLearnA"}} <span class="chip" style="--rib:var(--nav)">{{face "pwd" 18}}<code>pwd</code></span> {{.T "home.mockLearnB"}}</p>
+        <span class="ghost" aria-hidden="true"><i></i><i></i><i></i></span>
+      </div>
+    </li>
+    <li class="how-card" style="--rib:var(--files)">
+      <span class="how-n num" aria-hidden="true">02</span>
+      <h3>{{.T "stepPractice"}}</h3>
+      <p>{{.T "home.practiseB"}}</p>
+      <div class="how-mock mock-term">
+        <p><span class="ht-ps" data-u>[{{$d.LabName}}@rocky9 ~]$</span> mkdir -p notes/2026</p>
+        <p><span class="ht-ps" data-u>[{{$d.LabName}}@rocky9 ~]$</span> ls notes</p>
+        <p class="ht-o">2026</p>
+        <p class="pass">{{icon "check" 15}} <span>{{.T "home.passed"}}</span></p>
+      </div>
+    </li>
+    <li class="how-card" style="--rib:var(--textc)">
+      <span class="how-n num" aria-hidden="true">03</span>
+      <h3>{{.T "stepQuiz"}}</h3>
+      <p>{{.T "home.quizB"}}</p>
+      <div class="how-mock mock-quiz" data-mquiz>
+        <p class="mq-q" id="mq-q">{{.T "home.quizQ"}}</p>
+        <div class="mq-opts" role="group" aria-labelledby="mq-q">
+          <button type="button" class="mq-o" data-right="0"><code>ls</code></button>
+          <button type="button" class="mq-o" data-right="1"><code>pwd</code></button>
+          <button type="button" class="mq-o" data-right="0"><code>cd</code></button>
+        </div>
+        <p class="mq-say" aria-live="polite" data-mq-say data-right-text="{{.T "home.quizRight"}}" data-wrong-text="{{.T "home.quizWrong"}}"></p>
+      </div>
+    </li>
+  </ol>
+</section>
+
+{{if or (not $p.User) $d.Fresh}}
+<div class="duo">
+  {{if not $p.User}}
+  <section class="yours" aria-labelledby="yours-h" data-yours data-hello="{{$d.Hello}}">
+    <h2 id="yours-h">{{.T "home.yoursTitle"}}</h2>
+    <p class="dim">{{.T "home.yoursLead"}}</p>
+    <label class="yours-l" for="yours-in">{{.T "home.yoursLabel"}}</label>
+    <input class="yours-in" id="yours-in" type="text" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="{{.T "home.yoursPh"}}" aria-describedby="yours-prev">
+    <div class="yours-term" id="yours-prev">
+      <p class="yh" data-yours-hello>{{$d.HelloGuest}}</p>
+      <p><span class="ht-ps" data-yours-ps>[guest@rocky9 ~]$</span> <span class="ht-caret"></span></p>
+    </div>
+    <p class="dim small">{{.T "home.yoursNote"}}</p>
+    <div class="yours-acts">
+      {{with $d.Next}}<a class="btn go" href="/c/{{.Slug}}">{{$p.T "home.yoursStart"}} {{icon "arrow-right" 15}}</a>{{end}}
+      <a class="btn" href="/login">{{.T "signIn"}}</a>
+    </div>
+  </section>
+  {{end}}
+  {{if $d.Fresh}}
+  <section class="fresh" aria-labelledby="fresh-h">
+    <h2 id="fresh-h">{{.T "home.freshTitle"}}</h2>
+    <p class="dim">{{.T "home.freshLead"}}</p>
+    <ol class="fresh-list">
+      {{range $d.Fresh}}<li><a href="{{.Href}}">
+        <span class="fr-day num">{{$p.T "home.dayN" .Day}}</span>
+        <span class="fr-t"><b>{{.Title}}</b><span>{{.Course}}</span></span>
+        <span class="fr-ago num">{{.Ago}}</span>
+      </a></li>{{end}}
+    </ol>
+  </section>
+  {{end}}
+</div>
 {{end}}
 
 <section class="path" aria-labelledby="path-h">
@@ -40,7 +168,7 @@
     <li class="stop {{.State}}" data-course="{{.ID}}" data-total="{{.Total}}">
       <span class="pin num">{{if eq .State "done"}}{{icon "check" 20}}{{else}}{{.Index}}{{end}}</span>
       <div>
-        <h3><a href="/{{$lang}}/c/{{.Slug}}">{{.Title}}</a></h3>
+        <h3><a href="/c/{{.Slug}}">{{.Title}}</a></h3>
         {{if .Summary}}<p class="sum">{{.Summary}}</p>{{end}}
         <div class="facts">
           {{if eq .State "next"}}<span class="tag-next">{{if eq .Index 1}}{{$p.T "startHere"}}{{else}}{{$p.T "nextForYou"}}{{end}}</span>{{end}}
@@ -53,7 +181,7 @@
       <div class="side">
         {{if .Total}}<div class="meter" role="img" aria-label="{{$p.T "courseProgress" .Done .Total}}"><i style="--p:{{pct .Done .Total}}"></i></div>
         <span class="num prog">{{$p.T "courseProgress" .Done .Total}}</span>{{end}}
-        <a class="btn{{if eq .State "next"}} go{{end}}" href="/{{$lang}}/c/{{.Slug}}">{{if .Done}}{{$p.T "continue"}}{{else}}{{$p.T "openCourse"}}{{end}} {{icon "arrow-right" 15}}</a>
+        <a class="btn{{if eq .State "next"}} go{{end}}" href="/c/{{.Slug}}">{{if .Done}}{{$p.T "continue"}}{{else}}{{$p.T "openCourse"}}{{end}} {{icon "arrow-right" 15}}</a>
       </div>
     </li>
     {{end}}
@@ -62,12 +190,5 @@
   <div class="empty">{{face "ls" 72}}<p>{{.T "noCourses"}}</p></div>
   {{end}}
 </section>
-<footer class="foot">{{.T "footer"}}</footer>
 {{end}}
-{{define "scripts"}}<script type="module">
-// Faces of commands you have met light up.
-try {
-  const met = JSON.parse(localStorage.getItem('ll-crew-v1') ?? '{}');
-  for (const el of document.querySelectorAll('[data-crew]')) if (el.dataset.crew in met) el.classList.remove('unmet');
-} catch {}
-</script>{{end}}
+{{define "scripts"}}<script type="module" src="{{call .Assets "home.js"}}"></script>{{end}}

@@ -10,7 +10,7 @@
     {{template "status" $c.Status}}
     <form method="post" action="{{$base}}/publish"><input type="hidden" name="on" value="{{if $c.Published}}0{{else}}1{{end}}">
       <button class="btn small{{if not $c.Published}} go{{end}}">{{if $c.Published}}Hide from learners{{else}}{{icon "check" 14}} Publish{{end}}</button></form>
-    {{if $c.Published}}<a class="btn small" href="/en/c/{{$c.Slug}}" target="_blank" rel="noopener">{{icon "external" 14}} Open</a>{{end}}
+    {{if $c.Published}}<a class="btn small" href="/c/{{$c.Slug}}" target="_blank" rel="noopener">{{icon "external" 14}} Open</a>{{end}}
     <button class="btn small" data-open="d-settings">Settings</button>
     <button class="btn small icon-only" popovertarget="m-course" aria-label="Course actions">{{template "dots"}}</button>
     <div popover id="m-course" class="menu">
@@ -95,16 +95,21 @@
 
 <section class="panel" aria-labelledby="pl-h" data-fold="c-pl">
   <div class="phead"><h2 id="pl-h">Placement test</h2>
-  {{with $d.Bank}}<button class="btn small" data-open="d-bank">View {{len .Quizzes}} questions, {{len .Tasks}} tasks</button>{{end}}</div>
+  <div class="row-actions">
+    {{with $d.Bank}}<button class="btn small" data-open="d-bank">View {{len .Quizzes}} questions, {{len .Tasks}} tasks</button>{{end}}
+    {{if $c.Published}}<a class="btn small" href="/placement" target="_blank" rel="noopener">{{icon "external" 14}} Open the test</a>{{end}}
+    <form method="post" action="{{$base}}/placement"{{if $d.Bank}} data-confirm="Write the placement bank again?" data-confirm-body="The AI writes new questions and a lab task. About $0.01 to $0.03." data-confirm-yes="Rewrite bank"{{end}}><button class="btn small{{if not $d.Bank}} go{{end}}" data-pending="Starting...">{{if $d.Bank}}Rewrite bank{{else}}{{icon "spark" 14}} Write bank{{end}}</button></form>
+  </div></div>
+  <p class="dim small">New learners can take a placement test at <span class="mono">/placement</span>. It walks the learning path in order and asks, per course, 3 quiz questions and 1 task in the lab from this course's bank. The first course they fail is where they start; the ones they pass count as done. The AI writes one bank per published course.</p>
   {{with $d.Bank}}
-    <p class="mono dim">{{template "status" .Status}} v{{.Version}} · {{join .Langs ", "}} · {{when .UpdatedAt}}</p>
+    <p class="mono dim">{{template "status" .Status}} v{{.Version}} · {{len .Quizzes}} {{plural (len .Quizzes) "question" "questions"}}, {{len .Tasks}} {{plural (len .Tasks) "task" "tasks"}} · {{join .Langs ", "}} · written {{when .UpdatedAt}}</p>
     {{with .Error}}<p class="bad mono small">{{.}}</p>{{end}}
     <dialog id="d-bank" class="dlg wide" aria-labelledby="bank-h">
       <header><h2 id="bank-h">Placement test</h2>{{template "x"}}</header>
       {{with .Quizzes}}<h3>Quiz items <span class="count">{{len .}}</span></h3><ol class="bank">{{range .}}<li>{{.Question}} <span class="ok">{{.Answer}}</span></li>{{end}}</ol>{{end}}
       {{with .Tasks}}<h3>Lab tasks <span class="count">{{len .}}</span></h3><ol class="bank">{{range .}}<li>{{.Task}}</li>{{end}}</ol>{{end}}
     </dialog>
-  {{else}}<p class="dim small">None yet. The autopilot writes one when the course has published days (about $0.01 to $0.03), or use the menu above.</p>{{end}}
+  {{else}}<p class="dim small"><b>No bank yet</b>, so the test skips this course. The autopilot writes one when the course has published days and the queue is free (about $0.01 to $0.03), or press Write bank.</p>{{end}}
 </section>
 
 <section class="panel" aria-labelledby="badge-h" data-fold="c-badge">

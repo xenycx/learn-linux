@@ -16,7 +16,7 @@
   <a class="brand" href="/admin">{{face "sudo" 30}}<span>Learn Linux <b class="tag">admin</b></span></a>
   {{block "crumbs" .}}{{end}}
   <span class="spacer"></span>
-  <a class="btn small plain" href="/en">{{icon "external" 14}} Learner view</a>
+  <a class="btn small plain" href="/">{{icon "external" 14}} Learner view</a>
   {{with .User}}<span class="who">{{if .Avatar}}<img src="{{.Avatar}}" alt="" referrerpolicy="no-referrer">{{else}}{{icon "user" 20}}{{end}}<span>{{.LabName}}</span></span>{{end}}
 </header>
 <div class="admin-shell">
@@ -29,6 +29,7 @@
     <a href="/admin/path" {{if hasPrefix $p "/admin/path"}}aria-current="page"{{end}}>{{icon "route" 18}}<span>Path board</span></a>
     <a href="/admin#ideas-h">{{icon "bulb" 18}}<span>Ideas</span></a>
     <a href="/admin#jobs-h" {{if hasPrefix $p "/admin/jobs"}}aria-current="page"{{end}}>{{icon "terminal" 18}}<span>Jobs</span>{{if .Queued}}<b class="as-n busy" title="Queued or running">{{.Queued}}</b>{{end}}</a>
+    <a href="/admin/ai" {{if hasPrefix $p "/admin/ai"}}aria-current="page"{{end}}>{{icon "bulb" 18}}<span>AI models</span></a>
   </nav>
   <nav class="as-nav">
     <p class="as-h">Learners</p>
@@ -36,6 +37,7 @@
     <a href="/admin/reports" {{if hasPrefix $p "/admin/reports"}}aria-current="page"{{end}}>{{icon "flag" 18}}<span>Reports</span>{{if .Reports}}<b class="as-n bad" title="Open reports">{{.Reports}}</b>{{end}}</a>
     <a href="/admin/certs" {{if hasPrefix $p "/admin/certs"}}aria-current="page"{{end}}>{{icon "shield" 18}}<span>Certificates</span>{{if .Certs}}<b class="as-n busy" title="Waiting for you">{{.Certs}}</b>{{end}}</a>
     <a href="/admin/social" {{if hasPrefix $p "/admin/social"}}aria-current="page"{{end}}>{{icon "activity" 18}}<span>Social</span>{{if .Flags}}<b class="as-n" title="Open flags">{{.Flags}}</b>{{end}}</a>
+    <a href="/admin/tutor" {{if hasPrefix $p "/admin/tutor"}}aria-current="page"{{end}}>{{icon "activity" 18}}<span>AI helper</span></a>
   </nav>
   <button type="button" class="as-fold" data-side-toggle="admin" aria-label="Fold menu" title="Fold menu">{{icon "chevrons-left" 16}}<span>Fold menu</span></button>
 </aside>

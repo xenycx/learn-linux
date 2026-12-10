@@ -4,7 +4,7 @@
 {{if or $d.OpenReports $d.Pending $d.Flags}}<section class="panel"><p>
   {{if $d.OpenReports}}<a class="btn small" href="/admin/reports">{{$d.OpenReports}} open {{plural $d.OpenReports "report" "reports"}}</a>{{end}}
   {{if $d.Pending}}<a class="btn small" href="/admin/certs">{{$d.Pending}} pending {{plural $d.Pending "certificate" "certificates"}}</a>{{end}}
-  {{if $d.Flags}}<a class="btn small" href="/admin/users">{{$d.Flags}} open {{plural $d.Flags "flag" "flags"}}</a>{{end}}
+  {{if $d.Flags}}<a class="btn small" href="/admin/users?flags=1">{{$d.Flags}} open {{plural $d.Flags "flag" "flags"}}</a>{{end}}
 </p></section>{{end}}
 <dl class="spend big">
   <div><dt>Learners</dt><dd>{{$d.Users}}</dd></div>

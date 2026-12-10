@@ -703,6 +703,7 @@ func (s *Server) barOf(ctx context.Context, userID string) *barInfo {
 	b.Unread = social.Unread(ctx, s.DB, userID)
 	wl := social.LoadWallet(ctx, s.DB, userID)
 	b.Coins, b.Term = wl.Balance, wl.Term
+	b.Public = social.LoadSettings(ctx, s.DB, userID).Profile
 	return b
 }
 

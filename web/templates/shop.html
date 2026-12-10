@@ -14,7 +14,7 @@
       <span class="purse-meta">{{if $v.Today}}<span class="up num">+{{$v.Today}} {{.T "coinToday"}}</span>{{end}}<span class="dim num">{{.T "coinEarnedAll" $w.Earned}}</span></span>
     </div>
     {{else}}
-    <a class="btn go" href="/{{$l}}/login?next=/{{$l}}/shop">{{.T "shopSignIn"}}</a>
+    <a class="btn go" href="/login?next=/shop">{{.T "shopSignIn"}}</a>
     {{end}}
   </header>
 

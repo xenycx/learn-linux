@@ -135,7 +135,7 @@ func (s *Store) upsertOAuthUser(ctx context.Context, provider string, p Profile)
 			if s.Cfg.IsAdminEmail(p.Email) {
 				role = "admin"
 			}
-			if _, err := s.DB.Exec(ctx, `insert into users (id, email, name, avatar, username, role) values ($1, $2, $3, nullif($4, ''), $5, $6)`,
+			if _, err := s.DB.Exec(ctx, `insert into users (id, email, name, avatar, oauth_avatar, username, role) values ($1, $2, $3, nullif($4, ''), nullif($4, ''), $5, $6)`,
 				userID, lower(p.Email), p.Name, p.Avatar, LinuxUsername(p.Login, p.Email, p.Name), role); err != nil {
 				return "", false, err
 			}
@@ -147,6 +147,11 @@ func (s *Store) upsertOAuthUser(ctx context.Context, provider string, p Profile)
 	}
 	if s.Cfg.IsAdminEmail(p.Email) {
 		_, _ = s.DB.Exec(ctx, `update users set role = 'admin' where id = $1`, userID)
+	}
+	if p.Avatar != "" {
+		// Keep the provider picture in oauth_avatar. A custom upload (/media/...) stays.
+		_, _ = s.DB.Exec(ctx, `update users set oauth_avatar = $2,
+			avatar = case when coalesce(avatar, '') like '/media/%' then avatar else $2 end where id = $1`, userID, p.Avatar)
 	}
 	if p.Login != "" {
 		_, _ = s.DB.Exec(ctx, `update users set username = $2 where id = $1`, userID, LinuxUsername(p.Login, p.Email))

@@ -55,7 +55,7 @@
     <button class="btn small icon-only" popovertarget="m-c{{.ID}}" aria-label="Actions for {{.Name}}">{{template "dots"}}</button>
     <div popover id="m-c{{.ID}}" class="menu">
       <a href="/admin/courses/{{.ID}}">Open in admin</a>
-      {{if .Published}}<a href="/en/c/{{.Slug}}" target="_blank" rel="noopener">Learner view {{icon "external" 12}}</a>{{end}}
+      {{if .Published}}<a href="/c/{{.Slug}}" target="_blank" rel="noopener">Learner view {{icon "external" 12}}</a>{{end}}
       <form method="post" action="/admin/courses/{{.ID}}/publish" {{if .Published}}data-confirm="Hide {{.Name}} from learners?" data-confirm-body="Learners lose access until you publish it again. Progress is kept." data-confirm-yes="Hide"{{end}}><input type="hidden" name="on" value="{{if .Published}}0{{else}}1{{end}}"><button>{{if .Published}}Hide from learners{{else}}Publish{{end}}</button></form>
       <form method="post" action="/admin/courses/{{.ID}}/recheck"><button>Re-check days <small>no AI cost</small></button></form>
       {{if not .Stats.Written}}<hr><button class="danger" data-open="d-rc{{.ID}}">Reject course...</button>{{end}}
@@ -68,6 +68,7 @@
 <div class="aempty">{{icon "terminal" 20}}<b>No courses {{if $d.Filter}}in this subject {{end}}yet.</b><p>Create one, or turn on the autopilot.</p></div>
 {{end}}
 </section>
+{{/* E: placement bank status */}}{{if $d.BankTotal}}<p class="abanks dim small">{{icon "route" 14}} Placement banks: <b>{{$d.Banks}} of {{$d.BankTotal}}</b> published {{plural $d.BankTotal "course" "courses"}}.{{if $d.BankMissing}} <a href="/admin/courses/{{$d.BankMissing}}#pl-h">Write the next one</a> ·{{end}} <a href="/placement" target="_blank" rel="noopener">Open the test</a></p>{{end}}
 
 <section class="panel" aria-labelledby="ideas-h" data-fold="a-ideas">
   <div class="phead"><h2 id="ideas-h">{{icon "bulb" 18}} Course ideas {{with $d.Ideas}}<span class="count">{{len .}}</span>{{end}}</h2>

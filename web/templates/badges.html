@@ -8,12 +8,12 @@
       <a href="?show=locked" {{if eq $v.Filter "locked"}}aria-current="true"{{end}}>{{.T "fLocked"}}</a>{{end}}
     </nav>
   </header>
-  {{if not $v.SignedIn}}<p class="dim">{{.T "badgesGuest"}} <a href="/{{.Lang}}/login?next=/{{.Lang}}/badges">{{.T "signIn"}}</a></p>{{end}}
+  {{if not $v.SignedIn}}<p class="dim">{{.T "badgesGuest"}} <a href="/login?next=/badges">{{.T "signIn"}}</a></p>{{end}}
   {{range $v.Groups}}
   <section class="badge-group">
     <h2>{{$p.T (printf "bg.%s" .Key)}}</h2>
     <ul class="keys big">
-      {{range .Cards}}<li class="key{{if not .Earned}} key-locked{{end}}" style="--rim:{{.Color}}"><a href="/{{$p.Lang}}/badges/{{.ID}}">{{.SVG}}<span class="key-n">{{.Name}}</span>
+      {{range .Cards}}<li class="key{{if not .Earned}} key-locked{{end}}" style="--rim:{{.Color}}"><a href="/badges/{{.ID}}">{{.SVG}}<span class="key-n">{{.Name}}</span>
         {{if .Earned}}{{with .TierName}}<span class="key-t">{{.}}</span>{{end}}{{end}}
         <span class="key-d dim">{{.Text}}</span>
         {{if and (not .Earned) .Need}}<span class="ct-bar" role="img" aria-label="{{.Have}} / {{.Need}}"><i style="--p:{{pct .Have .Need}}%"></i></span>{{end}}

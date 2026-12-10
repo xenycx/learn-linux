@@ -231,14 +231,14 @@ async function finish() {
 			const o = outcomes.find((x) => x.courseId === c.id);
 			const st = o?.passed ? T.passedByTest : o?.stopped ? T.placementStopped : o ? T.placementFailed : !tested.has(c.id) ? T.placementNoTest : T.placementNotReached;
 			const sc = o && !o.stopped ? `${o.score.quiz}/${o.score.of}${o.score.task !== null ? ` · ${T.placementTaskShort} ${o.score.task ? 'ok' : 'no'}` : ''}` : '';
-			return `<li class="${o ? (o.passed ? 'done' : '') : ''}"><a href="/${D.lang}/c/${c.slug}"><span class="dn num">${i + 1}</span><div><div class="t">${esc(c.title)}</div><div class="m"><span>${st}</span><span class="num">${sc}</span></div></div><span class="st">${rec?.id === c.id ? ARROW : ''}</span></a></li>`;
+			return `<li class="${o ? (o.passed ? 'done' : '') : ''}"><a href="/c/${c.slug}"><span class="dn num">${i + 1}</span><div><div class="t">${esc(c.title)}</div><div class="m"><span>${st}</span><span class="num">${sc}</span></div></div><span class="st">${rec?.id === c.id ? ARROW : ''}</span></a></li>`;
 		})
 		.join('');
 	main.innerHTML = `<h1 class="pl-title" tabindex="-1">${T.placementResult}</h1><p class="lead">${lead}</p>
-	${rec ? `<p><a class="btn go big" href="/${D.lang}/c/${rec.slug}">${T.placementContinueWith}: ${esc(rec.title)} ${ARROW}</a></p>` : ''}
+	${rec ? `<p><a class="btn go big" href="/c/${rec.slug}">${T.placementContinueWith}: ${esc(rec.title)} ${ARROW}</a></p>` : ''}
 	<ol class="days">${rows}</ol>
 	<p class="note" id="saved">…</p>
-	<div class="row"><a class="btn" href="${D.retake ?? `/${D.lang}/placement`}">${T.placementRetake}</a>${D.signedIn ? '' : `<a class="btn plain" href="/${D.lang}/login?next=/${D.lang}/me">${T.signIn}</a>`}</div>`;
+	<div class="row"><a class="btn" href="${D.retake ?? `/placement`}">${T.placementRetake}</a>${D.signedIn ? '' : `<a class="btn plain" href="/login?next=/me">${T.signIn}</a>`}</div>`;
 	focusTop();
 	try {
 		await savePlacement(

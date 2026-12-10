@@ -15,7 +15,7 @@
     </div>
     <aside class="prof-side">
       {{template "skills" .}}
-      {{if not .User}}<section class="guest-card small-card"><p>{{.T "joinToo"}}</p><a class="btn small go" href="/{{.Lang}}">{{.T "startLearning"}}</a></section>{{end}}
+      {{if not .User}}<section class="guest-card small-card"><p>{{.T "joinToo"}}</p><a class="btn small go" href="/">{{.T "startLearning"}}</a></section>{{end}}
     </aside>
   </div>
   {{template "crew-wall" .}}

@@ -21,6 +21,7 @@ func (s *Server) adminSocialRoutes() {
 	m.HandleFunc("POST /admin/reports/{id}/{action}", s.admin(s.adminReportAction))
 	m.HandleFunc("GET /admin/certs", s.admin(s.adminCerts))
 	m.HandleFunc("POST /admin/certs/{id}/{action}", s.admin(s.adminCertAction))
+	m.HandleFunc("POST /admin/certs/issue", s.admin(s.adminCertIssue))
 	m.HandleFunc("GET /admin/social", s.admin(s.adminSocial))
 	m.HandleFunc("POST /admin/courses/{id}/badge", s.admin(s.adminCourseBadge))
 }
@@ -31,18 +32,22 @@ type adminUserRow struct {
 	Last                    *time.Time
 	Days, Exercises, Flags  int
 	Banned, Public          bool
+	P                       social.Person // for the small avatar
 }
 
 func (s *Server) adminUsers(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	flagged := r.URL.Query().Get("flags") == "1"
 	rows, err := s.DB.Query(ctx, `select u.id, u.email, u.name, coalesce(u.handle, ''), u.created_at, (select max(at) from activity a where a.user_id = u.id),
 		(select count(*)::int from progress p where p.user_id = u.id and p.status = 'completed'),
 		(select count(*)::int from exercise_attempts e where e.user_id = u.id and e.passed),
 		(select count(*)::int from flags f where f.user_id = u.id and f.status = 'open'),
-		u.social_banned, coalesce((select (value->>'profile')::boolean from user_settings st where st.user_id = u.id), false)
-		from users u where $1 = '' or u.email ilike '%'||$1||'%' or u.name ilike '%'||$1||'%' or u.handle ilike '%'||$1||'%'
-		order by 6 desc nulls last, u.created_at desc limit 300`, q)
+		u.social_banned, coalesce((select (value->>'profile')::boolean from user_settings st where st.user_id = u.id), false),
+		coalesce(u.avatar, ''), u.avatar_kind, coalesce(u.fav_command, '')
+		from users u where ($1 = '' or u.email ilike '%'||$1||'%' or u.name ilike '%'||$1||'%' or u.handle ilike '%'||$1||'%')
+		and (not $2 or exists (select 1 from flags f where f.user_id = u.id and f.status = 'open'))
+		order by 6 desc nulls last, u.created_at desc limit 300`, q, flagged)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -51,13 +56,13 @@ func (s *Server) adminUsers(w http.ResponseWriter, r *http.Request) {
 	var list []adminUserRow
 	for rows.Next() {
 		var u adminUserRow
-		if err := rows.Scan(&u.ID, &u.Email, &u.Name, &u.Handle, &u.Created, &u.Last, &u.Days, &u.Exercises, &u.Flags, &u.Banned, &u.Public); err != nil {
+		if err := rows.Scan(&u.ID, &u.Email, &u.Name, &u.Handle, &u.Created, &u.Last, &u.Days, &u.Exercises, &u.Flags, &u.Banned, &u.Public, &u.P.Avatar, &u.P.AvatarKind, &u.P.Fav); err != nil {
 			s.fail(w, r, err)
 			return
 		}
 		list = append(list, u)
 	}
-	s.render(w, r, 200, "admin/users", Page{Lang: "en", Title: "Learners · admin", Data: map[string]any{"Users": list, "Q": q}})
+	s.render(w, r, 200, "admin/users", Page{Lang: "en", Title: "Learners · admin", Data: map[string]any{"Users": list, "Q": q, "Flagged": flagged}})
 }
 
 type adminFlag struct {
@@ -68,6 +73,9 @@ type adminFlag struct {
 	Data     map[string]any
 	Status   string
 	At       time.Time
+	// Filled by nameFlags.
+	CourseSlug, CourseTitle, Note string
+	DayN                          int
 }
 
 type adminBadge struct {
@@ -100,7 +108,9 @@ func (s *Server) adminUser(w http.ResponseWriter, r *http.Request) {
 		}
 		rows.Close()
 	}
+	s.nameFlags(ctx, flags)
 	d["Flags"] = flags
+	s.adminUserExtras(ctx, p.ID, d)
 	var badges []adminBadge
 	if rows, err := s.DB.Query(ctx, `select badge_id, tier, earned_at from user_badges where user_id = $1 order by earned_at desc`, p.ID); err == nil {
 		for rows.Next() {
@@ -116,6 +126,7 @@ func (s *Server) adminUser(w http.ResponseWriter, r *http.Request) {
 	}
 	d["Badges"] = badges
 	d["Wallet"] = social.LoadWallet(ctx, s.DB, p.ID)
+	d["Tutor"] = s.tutorAdminUserOf(ctx, p.ID)
 	rows, _ := social.Rows(ctx, s.DB, social.Query{Users: []string{p.ID}, Kinds: append(social.ShownKinds, social.ExerciseFailed), Limit: 120})
 	d["Feed"] = s.feedDays(ctx, "en", rows, map[string]social.Person{p.ID: p.Person}, "", social.TodayOf(p.TZ))
 	s.render(w, r, 200, "admin/user", Page{Lang: "en", Title: displayName(p.Person) + " · admin", Data: d})
@@ -228,32 +239,7 @@ func (s *Server) adminReportAction(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/admin/reports", http.StatusSeeOther)
 }
 
-func (s *Server) adminCerts(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	rows, err := s.DB.Query(ctx, `select c.id, c.user_id, c.name_snapshot, c.title_snapshot->>'en', c.kind, c.status, c.issued_at, c.revoked_at, coalesce(c.revoke_reason, ''), c.views
-		from certificates c order by (c.status = 'pending') desc, c.issued_at desc limit 300`)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	defer rows.Close()
-	type row struct {
-		ID, UserID, Name, Title, Kind, Status, Reason string
-		At                                            time.Time
-		Revoked                                       *time.Time
-		Views                                         int
-	}
-	var list []row
-	for rows.Next() {
-		var c row
-		if err := rows.Scan(&c.ID, &c.UserID, &c.Name, &c.Title, &c.Kind, &c.Status, &c.At, &c.Revoked, &c.Reason, &c.Views); err != nil {
-			s.fail(w, r, err)
-			return
-		}
-		list = append(list, c)
-	}
-	s.render(w, r, 200, "admin/certs", Page{Lang: "en", Title: "Certificates · admin", Data: map[string]any{"Certs": list}})
-}
+// adminCerts is in admin_certs.go.
 
 func (s *Server) adminCertAction(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()

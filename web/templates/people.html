@@ -13,7 +13,9 @@
       <ul class="people grid">{{range $v.OnPath}}{{template "person" (dict "P" $p "X" .)}}{{end}}</ul></section>{{end}}
     {{if $v.People}}<section><div class="sec-head"><h2>{{.T "newPeople"}}</h2></div>
       <ul class="people grid">{{range $v.People}}{{template "person" (dict "P" $p "X" .)}}{{end}}</ul></section>{{end}}
-    {{if not (or $v.OnPath $v.People)}}<p class="dim">{{.T "noPeopleYet"}}</p>{{end}}
+    {{if not (or $v.OnPath $v.People)}}<div class="f-empty"><p class="dim">{{.T "noPeopleYet"}}</p>
+      {{if and .User $v.Empty.Private}}<p>{{.T "peopleBeFirst"}}</p><a class="btn small go" href="/me/settings#privacy">{{icon "users" 15}} {{.T "makePublic"}}</a>
+      {{else}}{{with $v.Empty.Next}}<a class="btn small go" href="/c/{{.Slug}}">{{$p.T "nextForYou"}}: {{.Title}} {{icon "arrow-right" 15}}</a>{{end}}{{end}}</div>{{end}}
   {{end}}
   <p class="dim small">{{.T "peopleNote"}}</p>
 </div>{{if .User}}</div>{{end}}

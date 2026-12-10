@@ -276,7 +276,7 @@ if (pv && pform) {
 		const pb = pv.querySelector<HTMLElement>('[data-pv-banner]');
 		if (pb) {
 			pb.className = 'pv-banner lc-banner' + (bn ? ' bn-' + bn : '');
-			pb.hidden = !bn;
+			pb.hidden = !bn && !pb.querySelector('[data-pv-bimg]');
 		}
 		const ints = pv.querySelector<HTMLElement>('[data-pv-ints]');
 		if (ints) {
@@ -358,4 +358,45 @@ if (rail && 'IntersectionObserver' in window) {
 		const el = document.getElementById(id);
 		if (el) io.observe(el);
 	}
+}
+
+// settings: picture and banner upload. Check type and size, preview, then a plain form post.
+for (const f of $$<HTMLFormElement>('form[data-up]')) {
+	const file = f.querySelector<HTMLInputElement>('[data-up-file]');
+	const go = f.querySelector<HTMLButtonElement>('[data-up-go]');
+	const prev = f.querySelector<HTMLElement>('[data-up-prev]');
+	const name = f.querySelector<HTMLElement>('[data-up-name]');
+	const err = f.querySelector<HTMLElement>('[data-up-err]');
+	if (!file || !go || !prev || !name || !err) continue;
+	const pickLabel = name.textContent ?? '';
+	const msg = err.querySelector<HTMLElement>('span')!;
+	const kinds = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+	let url = '';
+	file.addEventListener('change', () => {
+		const x = file.files?.[0];
+		if (url) URL.revokeObjectURL(url);
+		url = '';
+		err.hidden = true;
+		go.disabled = true;
+		name.textContent = pickLabel;
+		if (!x) return;
+		const bad = !kinds.includes(x.type) ? msg.dataset.type : x.size > Number(file.dataset.max) ? msg.dataset.big : '';
+		if (bad) {
+			msg.textContent = bad;
+			err.hidden = false;
+			file.value = '';
+			return;
+		}
+		name.textContent = x.name.length > 28 ? x.name.slice(0, 25) + '...' : x.name;
+		url = URL.createObjectURL(x);
+		const img = Object.assign(document.createElement('img'), { src: url, alt: '' });
+		if (f.dataset.up === 'banner') img.className = 'bn-photo';
+		prev.replaceChildren(img);
+		prev.classList.add('up-new');
+		go.disabled = false;
+	});
+	f.addEventListener('submit', (e) => {
+		const by = (e as SubmitEvent).submitter as HTMLButtonElement | null;
+		if (by?.value === 'upload') by.classList.add('busy');
+	});
 }

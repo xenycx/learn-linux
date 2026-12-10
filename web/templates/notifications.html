@@ -3,8 +3,10 @@
   <header class="page-h"><h1>{{.T "notesTitle"}}</h1></header>
   <ul class="notes">
     {{range $v.Notes}}<li class="{{if not .Read}}unread{{end}}"><a href="{{.Href}}">{{.Ava}}<span>{{.Text}}</span><time class="dim small num" datetime="{{.At.Format "2006-01-02T15:04:05Z07:00"}}">{{sdate $p.Lang .At}}</time></a></li>
-    {{else}}<li class="dim">{{.T "notesNone"}}</li>{{end}}
+    {{else}}<li class="f-empty"><p class="dim">{{.T "notesNone"}}</p>
+      <p class="f-empty-go">{{with $v.Empty.Next}}<a class="btn small go" href="/c/{{.Slug}}">{{$p.T "nextForYou"}}: {{.Title}} {{icon "arrow-right" 15}}</a>{{end}}
+      <a class="btn small" href="/people">{{icon "users" 15}} {{.T "notesFindPeople"}}</a></p></li>{{end}}
   </ul>
-  <p class="dim small"><a href="/{{.Lang}}/me/settings#notify">{{.T "setNotify"}}</a></p>
+  <p class="dim small"><a href="/me/settings#notify">{{.T "setNotify"}}</a></p>
 </div></div>
 {{end}}

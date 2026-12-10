@@ -222,3 +222,11 @@ npm run dev                   # the built-in browser uses .claude/launch.json "l
 - Before any deploy, open the changed pages in the browser, take screenshots and check for collapsed elements, overlaps and dead space. Fix them before pushing.
 - Match the existing visual style (colors, fonts, spacing) of sibling pages and docs. For docs, use the blue theme and font of my existing technical docs. Do not introduce new themes.
 - Login/OAuth: confirm an auth provider is configured before calling a deploy done.
+
+## Clean URLs, AI models, AI helper, uploads (2026-12-11, migrations 0012 and 0013)
+- **No language in URLs.** `internal/web/langpath.go` maps `/x` onto the `/{lang}/x` routes with `users.lang`, else cookie `lang`, else `ka`. `?lang=en` picks a language for one page (hreflang links use it). Old `/en/...` links save the language and redirect. New links never include the language.
+- **AI models (`/admin/ai`, `internal/ai/providers.go`):** extra providers in `ai_providers` (kind `openai` or `anthropic`). Settings key `ai_routes` picks one for `writer` (courses) and one for `tutor`; 0 = the env DeepSeek. `Opts.Purpose` routes the call. Keys are write-only in the UI.
+- **AI helper (`internal/web/tutor.go`, `web/js/tutor.ts`, `/admin/tutor`):** learners select text on a Learn step or course page and ask. Hidden on Practice and Quiz. Token limits per 5 h, day, week in settings key `tutor`, per learner overrides and blocking in `ai_limits` (also on `/admin/users/{id}`).
+- **Uploads:** profile picture and banner in `user_media`, served at `/media/{kind}/{id}`. `users.avatar` points at the upload; `users.oauth_avatar` keeps the sign-in picture.
+- **New subject:** one prompt, the AI drafts every field (`internal/ai/subject.go`) and says which lab tools it would use or lacks.
+- **Certificates:** `/admin/certs` explains how they are made and can issue one by hand.

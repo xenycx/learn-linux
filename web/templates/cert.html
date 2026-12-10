@@ -39,7 +39,7 @@
       <button type="button" class="btn plain" data-share="{{$v.URL}}" data-share-title="{{$v.Title}}" data-share-img="/og/cert/{{$c.ID}}.png?lang={{.Lang}}">{{icon "share" 15}} {{.T "share"}}</button>
       <button type="button" class="btn plain" data-copy="{{$v.URL}}" data-t-copied="{{.T "copied"}}">{{icon "link" 15}} {{.T "copyLink"}}</button>
     {{end}}{{end}}
-    {{if and $v.Public $v.Owner $v.Owner.Settings.Profile}}<a class="btn plain" href="/{{.Lang}}/u/{{$v.Owner.Handle}}">{{ava $v.Owner.Person 20}} {{dname $v.Owner.Person}}</a>{{end}}
+    {{if and $v.Public $v.Owner $v.Owner.Settings.Profile}}<a class="btn plain" href="/u/{{$v.Owner.Handle}}">{{ava $v.Owner.Person 20}} {{dname $v.Owner.Person}}</a>{{end}}
   </div>
   {{if and $v.Own (not $c.Renamed) (eq $c.Status "issued")}}
   <details class="set-card no-print"><summary>{{.T "certRename"}}</summary>

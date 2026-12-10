@@ -1,0 +1,30 @@
+{{/* D: the AI helper. Include with (dict "P" . "Kind" "day"|"course" "ID" id). */}}
+{{define "tutor"}}{{$p := .P}}
+<div class="tutor" id="tutor" data-kind="{{.Kind}}" data-id="{{.ID}}" data-lang="{{$p.Lang}}"{{if $p.User}} data-signed{{end}}>
+  <button type="button" class="tutor-fab" id="tutor-fab" hidden tabindex="-1">{{icon "bulb" 15}}<span>{{$p.T "tutorAsk"}}</span></button>
+  <button type="button" class="btn small plain tutor-open" id="tutor-open" aria-controls="tutor-panel" aria-expanded="false">{{icon "bulb" 15}} {{$p.T "tutorOpen"}}</button>
+  <section class="tutor-panel" id="tutor-panel" role="dialog" aria-modal="false" aria-labelledby="tutor-h" hidden>
+    <header class="tp-head">
+      <h2 id="tutor-h">{{icon "bulb" 17}} {{$p.T "tutorTitle"}}</h2>
+      {{if $p.User}}<button type="button" class="btn small plain" id="tutor-new" hidden>{{icon "plus" 14}} {{$p.T "tutorNew"}}</button>{{end}}
+      <button type="button" class="btn small plain tp-x" id="tutor-close" aria-label="{{$p.T "tutorClose"}}">{{icon "x" 16}}</button>
+    </header>
+    {{if $p.User}}
+    <div class="tp-meter" id="tutor-meter" hidden><span class="tp-bar"><i id="tutor-meter-i"></i></span><span class="num" id="tutor-left"></span></div>
+    <div class="tp-log" id="tutor-log" aria-live="polite">
+      <p class="tp-hint">{{$p.T "tutorHint"}}</p>
+    </div>
+    <form class="tp-form" id="tutor-form">
+      <figure class="tp-quote" id="tutor-quote" hidden><figcaption class="sr">{{$p.T "tutorQuoted"}}</figcaption><blockquote id="tutor-quote-t"></blockquote></figure>
+      <label for="tutor-q" class="sr">{{$p.T "tutorPlaceholder"}}</label>
+      <textarea id="tutor-q" rows="2" maxlength="500" placeholder="{{$p.T "tutorPlaceholder"}}"></textarea>
+      <div class="tp-row"><small>{{$p.T "tutorNote"}}</small><button type="submit" class="btn small go" id="tutor-send">{{$p.T "tutorSend"}} {{icon "arrow-right" 14}}</button></div>
+    </form>
+    {{else}}
+    <div class="tp-guest"><p>{{$p.T "tutorGuest"}}</p><a class="btn go" href="/login">{{$p.T "tutorSignIn"}} {{icon "arrow-right" 15}}</a></div>
+    {{end}}
+  </section>
+</div>
+<script id="tutor-t" type="application/json">{{json (dict "thinking" ($p.T "tutorThinking") "error" ($p.T "tutorError") "limit" ($p.T "tutorLimit") "left" ($p.T "tutorLeft") "you" ($p.T "tutorYou") "off" ($p.T "tutorOff") "defaultQ" ($p.T "tutorDefaultQ"))}}</script>
+<script type="module" src="{{call $p.Assets "tutor.js"}}"></script>
+{{end}}

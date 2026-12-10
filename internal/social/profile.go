@@ -24,6 +24,9 @@ type Person struct {
 	Frame      string // a bought profile frame item id, or ""
 }
 
+// Uploaded says the picture is the learner's own upload (/media/avatar/...).
+func (p Person) Uploaded() bool { return strings.HasPrefix(p.Avatar, "/media/") }
+
 // Profile is the full profile row.
 type Profile struct {
 	Person
@@ -44,6 +47,8 @@ type Profile struct {
 	Accent    string // accent key, "" for the favourite command's colour
 	Banner    string // worn banner name, "" for none
 	Backdrop  string // worn page background name, "" for none
+	BannerImg string // uploaded banner URL (/media/banner/...), "" for none
+	OAuthAva  string // the sign-in provider's picture, "" for none
 }
 
 // Rib is the profile's accent colour as CSS.
@@ -86,9 +91,11 @@ func loadProfile(ctx context.Context, q db.Q, where string, arg any) (*Profile, 
 	var links []byte
 	err := q.QueryRow(ctx, `select `+personCols+`, u.email, coalesce(u.username, ''), coalesce(u.bio, ''), coalesce(u.location, ''), coalesce(u.goal, ''),
 		u.tz, u.created_at, u.handle_changed_at, u.social_banned, exists(select 1 from oauth_accounts o where o.user_id = u.id and o.provider = 'github'),
-		u.links, u.interests, u.accent, coalesce(w.banner, ''), coalesce(w.backdrop, '')
+		u.links, u.interests, u.accent, coalesce(w.banner, ''), coalesce(w.backdrop, ''),
+		u.banner_img, coalesce(u.oauth_avatar, '')
 		from users u left join wallets w on w.user_id = u.id where `+where, arg).Scan(&p.ID, &p.Handle, &p.Name, &p.Avatar, &p.AvatarKind, &p.Fav, &p.Frame, &p.Email, &p.Username, &p.Bio, &p.Location, &p.Goal,
-		&p.TZ, &p.Joined, &p.HandleAt, &p.Banned, &gh, &links, &p.Interests, &p.Accent, &p.Banner, &p.Backdrop)
+		&p.TZ, &p.Joined, &p.HandleAt, &p.Banned, &gh, &links, &p.Interests, &p.Accent, &p.Banner, &p.Backdrop,
+		&p.BannerImg, &p.OAuthAva)
 	if err != nil {
 		return nil, err
 	}

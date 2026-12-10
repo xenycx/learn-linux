@@ -31,6 +31,7 @@ func (s *Server) pageRoutes() {
 		m.HandleFunc("GET /"+l+"/review/{id}", s.lang(l, s.review))
 		m.HandleFunc("GET /"+l+"/review/{id}/{step}", s.lang(l, s.review))
 		m.HandleFunc("POST /"+l+"/me/review", s.lang(l, s.requestReview))
+		m.HandleFunc("POST /"+l+"/me/review/{id}/retry", s.lang(l, s.retryReview))
 		// Subject pages. Every fixed path above and in the other route files
 		// is more specific, so it still wins.
 		m.HandleFunc("GET /"+l+"/{subject}", s.lang(l, s.subjectHome))
@@ -96,6 +97,17 @@ type homeData struct {
 	HeroLead  string
 	HeroCast  string     // the shelf label for a subject cast ("" for Linux)
 	Subjects  []subjCard // the card row, only with 2+ live subjects
+
+	LabName string     // "guest" or the learner's lab name
+	Linux   bool       // the hero terminal runs Linux demos
+	Faces   []demoFace // faces under the hero terminal
+	First   *demoFace  // the demo shown without JS
+	Stats   homeStats
+	Fresh   []freshDay
+	Hello   string // the lab greeting, with %[1]v and %[2]v for the name preview
+	// HelloGuest is the greeting for a guest, shown before any name is typed.
+	HelloGuest string
+	Invited    string // the handle that invited this guest (cookie ll_inv)
 }
 
 // subjCard is one subject in the card row on /{lang}.
@@ -181,7 +193,7 @@ func (s *Server) renderHome(w http.ResponseWriter, r *http.Request, lang string,
 		return false
 	}
 	next, hasNext := learn.NextCourse(entries, done)
-	d := homeData{SignedIn: UserOf(r) != nil, Subject: sub, PlaceHref: "/" + lang + "/placement",
+	d := homeData{SignedIn: UserOf(r) != nil, Subject: sub, PlaceHref: "/placement", Invited: s.inviter(r),
 		HeroTitle: i18n.T(lang, "heroTitle"), HeroLead: i18n.T(lang, "heroLead")}
 	title, path := i18n.T(lang, "siteName"), ""
 	if sub == nil {
@@ -198,7 +210,7 @@ func (s *Server) renderHome(w http.ResponseWriter, r *http.Request, lang string,
 			}
 		}
 	} else {
-		d.PlaceHref = "/" + lang + "/" + sub.ID + "/placement"
+		d.PlaceHref = "/" + sub.ID + "/placement"
 		if banks, err := s.Learn.UsableBanks(ctx); err == nil {
 			for _, e := range entries {
 				if _, ok := banks[e.ID]; ok {
@@ -241,7 +253,23 @@ func (s *Server) renderHome(w http.ResponseWriter, r *http.Request, lang string,
 			d.Next = &d.Items[i]
 		}
 	}
-	s.render(w, r, 200, "home", Page{Lang: lang, Title: title, Path: path, Class: "home", Data: d})
+	d.LabName = "guest"
+	if u := UserOf(r); u != nil {
+		d.LabName = u.LabName()
+	}
+	d.Linux = sub == nil || sub.ID == learn.DefaultSubject || sub.Pack == "linux"
+	d.Faces = demoFaces(d.Roster, d.Linux, lang, d.LabName)
+	if len(d.Faces) > 0 {
+		d.First = &d.Faces[0]
+	}
+	nums := s.homeNumbers(ctx, subID)
+	d.Stats = nums.stats
+	d.Stats.Crew = s.crewCount(ctx, sub)
+	d.Fresh = freshFor(nums.fresh, lang)
+	d.Hello = i18n.T("en", "labHello")
+	d.HelloGuest = i18n.T("en", "labHello", "Guest", "guest")
+	s.render(w, r, 200, "home", Page{Lang: lang, Title: title, Path: path, Class: "home", Data: d,
+		Meta: s.shareMeta(lang, title, d.HeroLead, "/og/site/home.png", path)})
 }
 
 // courseCrews: the crew each published course introduces, from the day
@@ -332,6 +360,7 @@ type courseData struct {
 	Resume   *dayRow
 	SignedIn bool
 	Subject  *courseLink // the course's subject (Slug is its id), only with 2+ live subjects
+	Badge    *badgeCard  // the course badge
 }
 
 func (s *Server) loadCourse(ctx context.Context, r *http.Request, slug string) (*learn.Course, bool) {
@@ -384,7 +413,7 @@ func (s *Server) course(w http.ResponseWriter, r *http.Request, lang string) {
 	}
 	for i, dd := range days {
 		row := dayRow{N: dd.Day, ID: dd.ID, Title: dd.Plan.Title, Minutes: dd.Plan.EstimatedMinutes, Lab: dd.Lab(),
-			Done: !prog[dd.ID].CompletedAt.IsZero(), Href: fmt.Sprintf("/%s/c/%s/day/%d", lang, c.Slug, dd.Day)}
+			Done: !prog[dd.ID].CompletedAt.IsZero(), Href: fmt.Sprintf("/c/%s/day/%d", c.Slug, dd.Day)}
 		row.Unlock = learn.UnlockState(release, statuses, ids, i, func(id int) time.Time { return prog[id].CompletedAt }, time.Now())
 		if wb, _ := dd.WorkbookFor(lang); wb != nil {
 			row.Title = wb.Title
@@ -428,7 +457,9 @@ func (s *Server) course(w http.ResponseWriter, r *http.Request, lang string) {
 			d.After = append(d.After, courseLink{o.Slug, o.Title.Pick(lang)})
 		}
 	}
-	s.render(w, r, 200, "course", Page{Lang: lang, Title: d.Title, Path: "/c/" + c.Slug, Class: "course", Data: d})
+	d.Badge = s.courseBadge(ctx, c.Slug, uid, lang)
+	s.render(w, r, 200, "course", Page{Lang: lang, Title: d.Title, Path: "/c/" + c.Slug, Class: "course", Data: d,
+		Meta: s.shareMeta(lang, d.Title, c.Summary.Pick(lang), "/og/course/"+c.Slug+".png", "/c/"+c.Slug)})
 }
 
 // ---------- day ----------
@@ -470,8 +501,10 @@ type dayData struct {
 	Client      map[string]any
 	Base        string
 	Concept     bool
-	Review      int    // review workbook id (0 for a course day)
-	Subject     string // the subject whose crew the lesson uses ("" or linux: the Linux crew)
+	Review      int          // review workbook id (0 for a course day)
+	Subject     string       // the subject whose crew the lesson uses ("" or linux: the Linux crew)
+	Badge       *badgeCard   // the course badge, on the finish card
+	Offer       *reviewOffer // a review workbook offer, on the finish card
 }
 
 func (s *Server) day(w http.ResponseWriter, r *http.Request, lang string) {
@@ -525,7 +558,7 @@ func (s *Server) day(w http.ResponseWriter, r *http.Request, lang string) {
 		ps, _ := s.Learn.PassesOf(ctx, uid)
 		passed = ps[c.ID]
 	}
-	base := fmt.Sprintf("/%s/c/%s/day/%d", lang, c.Slug, day.Day)
+	base := fmt.Sprintf("/c/%s/day/%d", c.Slug, day.Day)
 	d := dayData{Course: *c, CourseTitle: c.Title.Pick(lang), Day: day, WB: wb, Translated: used == lang, Step: step, Index: idx, Base: base,
 		Completed: !prog[day.ID].CompletedAt.IsZero(), Concept: day.Lab() == "concept", Subject: c.SubjectID}
 
@@ -543,7 +576,7 @@ func (s *Server) day(w http.ResponseWriter, r *http.Request, lang string) {
 		d.Unlock = learn.Open
 	}
 	for i, dd := range days {
-		row := dayRow{N: dd.Day, ID: dd.ID, Title: dd.Plan.Title, Done: !prog[dd.ID].CompletedAt.IsZero(), Href: fmt.Sprintf("/%s/c/%s/day/%d", lang, c.Slug, dd.Day), Unlock: dd.Status}
+		row := dayRow{N: dd.Day, ID: dd.ID, Title: dd.Plan.Title, Done: !prog[dd.ID].CompletedAt.IsZero(), Href: fmt.Sprintf("/c/%s/day/%d", c.Slug, dd.Day), Unlock: dd.Status}
 		if w2, _ := dd.WorkbookFor(lang); w2 != nil {
 			row.Title = w2.Title
 		}
@@ -583,8 +616,11 @@ func (s *Server) day(w http.ResponseWriter, r *http.Request, lang string) {
 		"met":     s.metNames(r.Context(), uid),
 		"t":       clientStrings(lang),
 	}
+	d.Badge = s.courseBadge(ctx, c.Slug, uid, lang)
+	d.Offer = s.reviewOfferFor(ctx, uid)
 	title := wb.Title + " · " + d.CourseTitle
-	s.render(w, r, 200, "day", Page{Lang: lang, Title: title, Path: strings.TrimPrefix(base, "/"+lang) + stepSuffix(step), Class: "day", Data: d})
+	s.render(w, r, 200, "day", Page{Lang: lang, Title: title, Path: base + stepSuffix(step), Class: "day", Data: d,
+		Meta: s.shareMeta(lang, title, wb.Summary, "/og/course/"+c.Slug+".png", base)})
 }
 
 // metNames is the crew a signed-in learner has met on any device.
@@ -708,4 +744,19 @@ func (s *Server) fillLesson(d *dayData, wb *workbook.Workbook, prefix string, at
 		answers[i] = q.AnswerIndex()
 	}
 	return cex, cexample, answers
+}
+
+// shareMeta: the og tags for a page. img and path start with "/".
+func (s *Server) shareMeta(lang, title, desc, img, path string) *ogMeta {
+	desc = strings.Join(strings.Fields(desc), " ")
+	if rs := []rune(desc); len(rs) > 200 {
+		desc = strings.TrimSpace(string(rs[:199])) + "…"
+	}
+	if desc == "" {
+		desc = i18n.T(lang, "tagline")
+	}
+	if path == "" {
+		path = "/"
+	}
+	return &ogMeta{Title: title, Description: desc, Image: s.Cfg.Origin + img + "?lang=" + lang, URL: s.Cfg.Origin + path + "?lang=" + lang}
 }

@@ -82,10 +82,10 @@ export function celebrate(r: Result | null | undefined) {
 	if (r.repaired && t.repaired) toast(`<span class="streak-mark">^Q</span> <span>${esc(t.repaired)}</span>`, { kind: 'streak' });
 	const aw = r.awards ?? [];
 	if (aw.length > 2 && t.manyBadges) {
-		toast(`<span class="tk">${aw.slice(0, 3).map((a) => a.svg).join('')}</span><span><b>${esc(t.manyBadges)}</b> <a href="/${lang}/badges?show=earned">${esc(t.seeBadges ?? '')}</a></span>`, { kind: 'badge', ms: 7000 });
+		toast(`<span class="tk">${aw.slice(0, 3).map((a) => a.svg).join('')}</span><span><b>${esc(t.manyBadges)}</b> <a href="/badges?show=earned">${esc(t.seeBadges ?? '')}</a></span>`, { kind: 'badge', ms: 7000 });
 	} else {
 		for (const a of aw)
 			toast(`<span class="tk">${a.svg}</span><span><small>${esc(t.newBadge ?? '')}</small><b>${esc(a.name)}</b><small class="dim">${esc(a.text)}</small></span>`, { kind: 'badge', color: a.color, ms: 6500 });
 	}
-	if (r.cert && t.certReady) toast(`<span class="tk cert-ico">✓</span><span><b>${esc(t.certReady)}</b> <a href="/${lang}/cert/${esc(r.cert)}">${esc(r.cert)}</a></span>`, { kind: 'cert', ms: 10000 });
+	if (r.cert && t.certReady) toast(`<span class="tk cert-ico">✓</span><span><b>${esc(t.certReady)}</b> <a href="/cert/${esc(r.cert)}">${esc(r.cert)}</a></span>`, { kind: 'cert', ms: 10000 });
 }

@@ -363,7 +363,7 @@ func (s *Server) feedDays(ctx context.Context, lang string, rows []social.Row, p
 		if !ok {
 			return "", ""
 		}
-		return c.Title.Pick(lang), "/" + lang + "/c/" + c.Slug
+		return c.Title.Pick(lang), "/c/" + c.Slug
 	}
 	var out []feedDay
 	idx := map[string]int{}    // day label -> index in out
@@ -433,7 +433,7 @@ func (s *Server) feedDays(ctx context.Context, lang string, rows []social.Row, p
 			it.Text, it.Href = i18n.T(lang, "feed.testedOut", t), href
 			it.Glyph = icon("check", 16)
 		case social.PlacementDone:
-			it.Text, it.Href = i18n.T(lang, "feed.placement"), "/"+lang+"/placement"
+			it.Text, it.Href = i18n.T(lang, "feed.placement"), "/placement"
 			it.Glyph = icon("route", 16)
 		case social.BadgeEarned:
 			b, ok := social.BadgeByID(ctx, s.DB, r.Ref)
@@ -445,14 +445,14 @@ func (s *Server) feedDays(ctx context.Context, lang string, rows []social.Row, p
 			if tn := tierName(lang, b, t); tn != "" {
 				name += " · " + tn
 			}
-			it.Text, it.Href = i18n.T(lang, "feed.badge", name), "/"+lang+"/badges/"+b.ID
+			it.Text, it.Href = i18n.T(lang, "feed.badge", name), "/badges/"+b.ID
 			it.Glyph = social.Keycap(b, t, false, 26, name)
 		case social.CertIssued:
 			c, _ := social.CertByID(ctx, s.DB, r.Ref)
 			if c == nil || c.RevokedAt != nil {
 				continue
 			}
-			it.Text, it.Href = i18n.T(lang, "feed.cert", pickMap(c.Title, lang)), "/"+lang+"/cert/"+c.ID
+			it.Text, it.Href = i18n.T(lang, "feed.cert", pickMap(c.Title, lang)), "/cert/"+c.ID
 			it.Glyph = icon("shield", 16)
 		case social.QuizDone:
 			t, href := cTitle(r.CourseID)
@@ -600,7 +600,7 @@ func (s *Server) buildProfile(ctx context.Context, lang string, viewer *auth.Use
 		rel = social.Stranger
 	}
 	v := &profileView{P: p, Own: own, Preview: preview, Viewer: viewer, Show: map[string]bool{}, Met: map[string]bool{}, Settings: p.Settings,
-		GoalName: goalName(lang, p.Goal), URL: s.Cfg.Origin + "/" + lang + "/u/" + p.Handle}
+		GoalName: goalName(lang, p.Goal), URL: s.Cfg.Origin + "/u/" + p.Handle}
 	for _, part := range []social.Part{social.PartCourses, social.PartBadges, social.PartCerts, social.PartHeatmap, social.PartFeed, social.PartSkills, social.PartCrew} {
 		v.Show[string(part)] = social.Visible(rel, p.Settings, p.Banned, part)
 	}
@@ -874,6 +874,7 @@ func (s *Server) meExtras(ctx context.Context, u *auth.User, r *http.Request) (*
 	d.Weak, _ = s.Learn.WeakConcepts(ctx, u.ID)
 	d.Reviews, _ = s.Learn.ReviewsOf(ctx, u.ID)
 	d.CanReview = s.Learn.CanRequestReview(ctx, u.ID)
+	d.Block = s.reviewBlock(ctx, u.ID)
 	return d, nil
 }
 
@@ -895,7 +896,7 @@ func (s *Server) meActivity(w http.ResponseWriter, r *http.Request, lang string)
 	ctx := r.Context()
 	u := UserOf(r)
 	if u == nil {
-		http.Redirect(w, r, "/"+lang+"/login?next=/"+lang+"/me/activity", http.StatusSeeOther)
+		http.Redirect(w, r, "/login?next=/"+lang+"/me/activity", http.StatusSeeOther)
 		return
 	}
 	p, err := social.LoadProfile(ctx, s.DB, u.ID)
@@ -945,7 +946,7 @@ func (s *Server) publicProfile(w http.ResponseWriter, r *http.Request, lang stri
 	}
 	if p == nil {
 		if cur := social.OldHandle(ctx, s.DB, h); cur != "" {
-			http.Redirect(w, r, "/"+lang+"/u/"+cur+strings.TrimPrefix(r.URL.Path, "/"+lang+"/u/"+h), http.StatusMovedPermanently)
+			http.Redirect(w, r, "/u/"+cur+strings.TrimPrefix(stripLang(r.URL.Path), "/u/"+h), http.StatusMovedPermanently)
 			return
 		}
 		s.notFound(w, r, lang)
@@ -989,7 +990,7 @@ func (s *Server) publicProfile(w http.ResponseWriter, r *http.Request, lang stri
 	}
 	desc := i18n.T(lang, "ogProfile", v.Stats.Streak, v.Stats.Exercises, v.Stats.Courses)
 	pg := Page{Lang: lang, Title: displayName(p.Person) + " (@" + p.Handle + ")", Path: "/u/" + p.Handle, Class: "me profile", Data: v,
-		Meta: &ogMeta{Title: displayName(p.Person) + " · " + i18n.T(lang, "siteName"), Description: desc, Image: s.Cfg.Origin + "/og/u/" + p.Handle + ".png", URL: v.URL}}
+		Meta: &ogMeta{Title: displayName(p.Person) + " · " + i18n.T(lang, "siteName"), Description: desc, Image: s.Cfg.Origin + "/og/u/" + p.Handle + ".png?lang=" + lang, URL: v.URL}}
 	if !p.Banned {
 		pg.Backdrop, pg.Rib = p.Backdrop, ribOf(p)
 	}

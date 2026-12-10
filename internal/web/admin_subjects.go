@@ -11,8 +11,10 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
+	"github.com/xenycx/learn-linux/internal/ai"
 	"github.com/xenycx/learn-linux/internal/crew"
 	"github.com/xenycx/learn-linux/internal/learn"
 )
@@ -76,6 +78,15 @@ type subjectForm struct {
 	adminSubjectRow
 	New                                               bool
 	Error                                             string
+	Prompt                                            bool   // the first step: one line for the AI
+	Topic                                             string // what the admin typed there
+	Draft                                             bool   // the fields came from the AI
+	Open                                              bool   // "More settings" starts open (by hand)
+	Note                                              string // practice note shown on the page
+	Keep                                              string // full practice plan, saved in settings.practiceNote
+	Tools                                             []ai.DraftTool
+	Missing                                           []ai.DraftMissing
+	Taken                                             int // an AI id was taken and got a number
 	Weight, Budget, MaxCourses, MinIdeas, MaxSuggests string
 	Accents, Packs, Statuses, Practices               []string
 }
@@ -107,13 +118,86 @@ func (s *Server) renderSubjectForm(w http.ResponseWriter, r *http.Request, code 
 		Data: map[string]any{"F": f, "Flash": r.URL.Query().Get("ok")}})
 }
 
-func (s *Server) adminSubjectNew(w http.ResponseWriter, r *http.Request) {
+func (s *Server) blankSubject(ctx context.Context) learn.Subject {
 	sub := learn.Subject{Title: learn.I18n{}, Tagline: learn.I18n{}, Summary: learn.I18n{}, Accent: subjectAccents[3], Glyph: ">_",
 		Practice: "vm", Pack: "generic", Status: "draft"}
-	var n int
-	_ = s.DB.QueryRow(r.Context(), `select coalesce(max(position), 0)::int + 1 from subjects`).Scan(&n)
-	sub.Pos = n
-	s.renderSubjectForm(w, r, 200, newSubjectForm(sub, true))
+	_ = s.DB.QueryRow(ctx, `select coalesce(max(position), 0)::int + 1 from subjects`).Scan(&sub.Pos)
+	return sub
+}
+
+// adminSubjectNew is the first step: one line for the AI. ?hand=1 shows
+// the full form to fill in by hand.
+func (s *Server) adminSubjectNew(w http.ResponseWriter, r *http.Request) {
+	f := newSubjectForm(s.blankSubject(r.Context()), true)
+	if r.URL.Query().Get("hand") == "" {
+		f.Prompt = true
+	} else {
+		f.Open = true
+	}
+	s.renderSubjectForm(w, r, 200, f)
+}
+
+// adminSubjectDraft asks the AI once for every field, then shows the
+// short review form. Nothing is saved until the admin presses Create.
+func (s *Server) adminSubjectDraft(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	topic := strings.TrimSpace(r.FormValue("topic"))
+	if utf8.RuneCountInString(topic) > 500 {
+		topic = string([]rune(topic)[:500])
+	}
+	f := newSubjectForm(s.blankSubject(ctx), true)
+	f.Topic = topic
+	fail := func(msg string) {
+		f.Prompt, f.Error = true, msg
+		s.renderSubjectForm(w, r, http.StatusBadRequest, f)
+	}
+	if topic == "" {
+		fail("Say in a few words what learners should learn.")
+		return
+	}
+	if s.AI == nil || s.AI.AI == nil {
+		fail("The AI is not set up on this server. Use Fill in by hand.")
+		return
+	}
+	var taken []string
+	if rows, err := s.DB.Query(ctx, `select id from subjects order by id`); err == nil {
+		for rows.Next() {
+			var id string
+			if rows.Scan(&id) == nil {
+				taken = append(taken, id)
+			}
+		}
+		rows.Close()
+	}
+	actx, cancel := context.WithTimeout(ctx, 3*time.Minute)
+	defer cancel()
+	d, err := s.AI.DraftSubject(actx, topic, taken, subjectAccents)
+	if err != nil {
+		logErr(r, err)
+		fail("The AI draft did not work: " + err.Error() + ". Try again, or fill in by hand.")
+		return
+	}
+	sub := f.Subject
+	sub.ID, sub.Title, sub.Tagline, sub.Summary = d.ID, d.Title, d.Tagline, d.Summary
+	sub.Accent, sub.Glyph, sub.Pack, sub.Scope, sub.Foundation = d.Accent, d.Glyph, d.Pack, d.Scope, d.Foundation
+	// A free id: the AI's, else with a number.
+	isTaken := map[string]bool{}
+	for _, id := range taken {
+		isTaken[id] = true
+	}
+	base := sub.ID
+	for n := 2; isTaken[sub.ID] && n < 100; n++ {
+		sfx := "-" + strconv.Itoa(n)
+		if len(base)+len(sfx) > 24 {
+			base = strings.TrimRight(base[:24-len(sfx)], "-")
+		}
+		sub.ID = base + sfx
+		f.Taken = n
+	}
+	g := newSubjectForm(sub, true)
+	g.Topic, g.Draft, g.Taken = topic, true, f.Taken
+	g.Note, g.Keep, g.Tools, g.Missing = d.Note, d.PracticeNote(), d.Tools, d.Missing
+	s.renderSubjectForm(w, r, 200, g)
 }
 
 func (s *Server) adminSubjectEdit(w http.ResponseWriter, r *http.Request) {
@@ -126,7 +210,9 @@ func (s *Server) adminSubjectEdit(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	s.renderSubjectForm(w, r, 200, newSubjectForm(*sub, false))
+	f := newSubjectForm(*sub, false)
+	_ = s.DB.QueryRow(r.Context(), `select coalesce(settings->>'practiceNote', '') from subjects where id = $1`, sub.ID).Scan(&f.Note)
+	s.renderSubjectForm(w, r, 200, f)
 }
 
 // adminSubjectSave handles both forms: POST /admin/subjects/new creates,
@@ -155,6 +241,9 @@ func (s *Server) adminSubjectSave(w http.ResponseWriter, r *http.Request) {
 	if msg != "" {
 		form := newSubjectForm(sub, isNew)
 		form.Error = msg
+		form.Draft, form.Keep = f.Get("draft") == "1", f.Get("practice_note")
+		form.Note = form.Keep
+		form.Open = !form.Draft
 		// Keep what was typed in the number fields.
 		form.Weight, form.Budget, form.MaxCourses, form.MinIdeas, form.MaxSuggests =
 			f.Get("weight"), f.Get("budgetUsd"), f.Get("maxCourses"), f.Get("minIdeas"), f.Get("maxSuggestsPerDay")
@@ -220,6 +309,11 @@ func (s *Server) readSubjectForm(ctx context.Context, f map[string][]string, old
 		}
 	}
 	settings["autopilot"] = get("autopilot") == "on"
+	if old == nil {
+		if n := get("practice_note"); n != "" && len(n) <= 4000 {
+			settings["practiceNote"] = n
+		}
+	}
 	sub.Settings.Autopilot = settings["autopilot"].(bool)
 	bad := ""
 	num := func(key, label string, isInt bool, max float64) {

@@ -3,7 +3,7 @@
 <div class="ahead"><div><h1>{{ava $u.Person 36}} {{dname $u.Person}}</h1>
   <p class="sub mono">{{$u.Email}} · @{{$u.Handle}} · {{$u.TZ}} · joined {{when $u.Joined}}{{if $u.Banned}} · <span class="bad">social banned</span>{{end}}</p></div>
   <div class="row-actions">
-    {{if $u.Settings.Profile}}<a class="btn small" href="/en/u/{{$u.Handle}}">Public profile</a>{{end}}
+    {{if $u.Settings.Profile}}<a class="btn small" href="/u/{{$u.Handle}}">Public profile</a>{{end}}
     <button class="btn small icon-only" popovertarget="m-user" aria-label="Actions">{{template "dots"}}</button>
     <div popover id="m-user" class="menu">
       {{if $u.Banned}}<form method="post" action="{{$base}}/unban"><button>Lift social ban</button></form>{{else}}<form method="post" action="{{$base}}/ban" data-confirm="Social ban this learner?" data-confirm-body="They disappear from feeds, boards and people lists." data-confirm-yes="Ban" data-danger><button>Social ban <small>hides them from others</small></button></form>{{end}}
@@ -31,13 +31,45 @@
   </form></div>
   <p class="dim small">Wearing: terminal <span class="mono">{{if $d.Wallet.Term}}{{$d.Wallet.Term}}{{else}}default{{end}}</span>, frame <span class="mono">{{if $d.Wallet.Frame}}{{$d.Wallet.Frame}}{{else}}none{{end}}</span>.</p>
 </section>
+{{with $d.Tutor}}<section class="panel" data-fold="u-tutor"><div class="phead"><h2>{{icon "activity" 18}} AI helper limits</h2>{{if .Limits.Blocked}}<span class="st st-failed">blocked</span>{{end}}</div>
+  <dl class="spend">
+    <div><dt>5 h</dt><dd>{{index .UsedK 0}} <small>of {{index .LimitK 0}}</small></dd></div>
+    <div><dt>24 h</dt><dd>{{index .UsedK 1}} <small>of {{index .LimitK 1}}</small></dd></div>
+    <div><dt>7 d</dt><dd>{{index .UsedK 2}} <small>of {{index .LimitK 2}}</small></dd></div>
+    <div><dt>Asked, 7 d</dt><dd>{{.Usage.Calls7}} <small>{{cost .Usage.Cost7}}</small></dd></div>
+  </dl>
+  <form method="post" action="/admin/tutor/user/{{.ID}}" class="aform">
+    <div class="grid3">
+      <label>Tokens per 5 hours <input name="five_hour" type="number" min="0" step="1000" value="{{.Limits.Val 0}}" placeholder="default {{.Defaults.FiveHour}}"></label>
+      <label>Tokens per 24 hours <input name="daily" type="number" min="0" step="1000" value="{{.Limits.Val 1}}" placeholder="default {{.Defaults.Daily}}"></label>
+      <label>Tokens per 7 days <input name="weekly" type="number" min="0" step="1000" value="{{.Limits.Val 2}}" placeholder="default {{.Defaults.Weekly}}"></label>
+      <label class="check"><input type="checkbox" name="blocked" {{if .Limits.Blocked}}checked{{end}}> Blocked</label>
+    </div>
+    <p class="dim small">Blank uses the default from <a href="/admin/tutor">AI helper</a>.</p>
+    <button class="btn small go">Save limits</button>
+  </form>
+</section>{{end}}
+{{/* F: learning */}}
+<section class="panel" data-fold="u-learning"><div class="phead"><h2>{{icon "book" 18}} Courses <span class="count">{{len $d.Courses}}</span></h2></div>
+  {{if $d.Courses}}<div class="twrap"><table class="atable"><thead><tr><th>Course</th><th>Progress</th><th class="r">Done</th><th class="r">Opened</th><th>Last</th><th></th></tr></thead><tbody>
+  {{range $d.Courses}}<tr><td><a href="/admin/courses/{{.ID}}">{{.Title}}</a> <a class="dim small" href="/c/{{.Slug}}">page</a></td>
+    <td><span class="meter f-meter" role="img" aria-label="{{.Done}} of {{.Total}} days"><i style="--p:{{pct .Done .Total}}"></i></span></td>
+    <td class="mono r">{{.Done}} / {{.Total}}</td><td class="mono r">{{.Begun}}</td>
+    <td class="mono dim">{{with .Last}}{{when .}}{{else}}never{{end}}</td>
+    <td>{{if .Passed}}<span class="st st-published">placement pass</span>{{else if and .Total (eq .Done .Total)}}<span class="st st-published">finished</span>{{end}}</td></tr>{{end}}
+  </tbody></table></div>{{else}}<p class="dim small">Has not opened a course yet.</p>{{end}}
+  {{if $d.Passes}}<h3 class="small">Placement passes</h3>
+  <ul class="alist">{{range $d.Passes}}<li><a href="/admin/courses/{{.CourseID}}">{{.Title}}</a> <span class="mono dim">via {{.Via}} · {{when .At}}</span>{{with .Score}} <span class="mono dim small">{{.}}</span>{{end}}</li>{{end}}</ul>{{end}}
+  <h3 class="small">Review workbooks</h3>
+  {{if $d.Reviews}}<ul class="alist">{{range $d.Reviews}}<li><span class="mono">#{{.ID}}</span> {{template "status" .Status}} <span class="mono dim">{{.Lang}} · {{when .At}}</span> <span class="mono small">{{range $i, $c := .Concepts}}{{if $i}}, {{end}}{{$c}}{{end}}</span></li>{{end}}</ul>{{else}}<p class="dim small">None asked for.</p>{{end}}
+</section>
 <section class="panel"><div class="phead"><h2>Flags <span class="count">{{len $d.Flags}}</span></h2></div>
-  {{if $d.Flags}}<div class="twrap"><table class="atable"><thead><tr><th>Kind</th><th>Course / day</th><th>Data</th><th>Status</th><th>When</th></tr></thead><tbody>
-  {{range $d.Flags}}<tr><td class="mono">{{.Kind}}</td><td class="mono">{{.CourseID}} / {{.DayID}}</td><td class="mono small">{{json .Data}}</td><td>{{template "status" .Status}}</td><td class="mono dim">{{when .At}}</td></tr>{{end}}
+  {{if $d.Flags}}<div class="twrap"><table class="atable"><thead><tr><th>Kind</th><th>Course / day</th><th>Details</th><th>Status</th><th>When</th></tr></thead><tbody>
+  {{range $d.Flags}}<tr><td class="mono">{{.Kind}}</td><td>{{if .CourseTitle}}<a href="/admin/courses/{{.CourseID}}">{{.CourseTitle}}</a>{{if .DayN}} <a class="mono dim" href="/c/{{.CourseSlug}}/day/{{.DayN}}">day {{.DayN}}</a>{{end}}{{else}}<span class="dim">none</span>{{end}}</td><td class="small">{{.Note}}</td><td>{{template "status" .Status}}</td><td class="mono dim">{{when .At}}</td></tr>{{end}}
   </tbody></table></div>{{else}}<p class="dim small">No flags. Flags come from very fast day finishes and similar signals; open flags hold certificates for review.</p>{{end}}
 </section>
 <section class="panel"><div class="phead"><h2>Certificates <span class="count">{{len $d.Certs}}</span></h2></div>
-  {{if $d.Certs}}<ul class="alist">{{range $d.Certs}}<li><a class="mono" href="/en/cert/{{.ID}}">{{.ID}}</a> {{pickm .Title "en"}} {{template "status" .Status}}{{if .RevokedAt}} <span class="st st-failed">revoked</span>{{end}}</li>{{end}}</ul>{{else}}<p class="dim small">None.</p>{{end}}
+  {{if $d.Certs}}<ul class="alist">{{range $d.Certs}}<li><a class="mono" href="/cert/{{.ID}}">{{.ID}}</a> {{pickm .Title "en"}} {{template "status" .Status}}{{if .RevokedAt}} <span class="st st-failed">revoked</span>{{end}}</li>{{end}}</ul>{{else}}<p class="dim small">None.</p>{{end}}
 </section>
 <section class="panel"><div class="phead"><h2>Badges <span class="count">{{len $d.Badges}}</span></h2></div>
   {{if $d.Badges}}<div class="twrap"><table class="atable"><tbody>{{range $d.Badges}}<tr><td>{{.Name}}</td><td class="mono">tier {{.Tier}}</td><td class="mono dim">{{when .At}}</td>

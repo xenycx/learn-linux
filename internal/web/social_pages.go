@@ -51,7 +51,7 @@ func (s *Server) socialRoutes() {
 }
 
 func signInFirst(w http.ResponseWriter, r *http.Request, lang string) {
-	http.Redirect(w, r, "/"+lang+"/login?next="+url.QueryEscape(r.URL.Path), http.StatusSeeOther)
+	http.Redirect(w, r, "/login?next="+url.QueryEscape(stripLang(r.URL.Path)), http.StatusSeeOther)
 }
 
 // ---------- settings ----------
@@ -182,7 +182,7 @@ func (s *Server) settingsPost(w http.ResponseWriter, r *http.Request, lang strin
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	back := func(q string) { http.Redirect(w, r, "/"+lang+"/me/settings?"+q, http.StatusSeeOther) }
+	back := func(q string) { http.Redirect(w, r, "/me/settings?"+q, http.StatusSeeOther) }
 	f := r.PostForm
 	switch f.Get("section") {
 	case "profile":
@@ -334,7 +334,7 @@ func (s *Server) settingsPost(w http.ResponseWriter, r *http.Request, lang strin
 			return
 		}
 		s.Auth.DestroySession(w, r)
-		http.Redirect(w, r, "/"+lang, http.StatusSeeOther)
+		http.Redirect(w, r, "/", http.StatusSeeOther)
 	default:
 		http.Error(w, "bad request", http.StatusBadRequest)
 	}
@@ -514,7 +514,7 @@ func (s *Server) badgePage(w http.ResponseWriter, r *http.Request, lang string) 
 		}
 	}
 	s.render(w, r, 200, "badge", Page{Lang: lang, Title: card.Name + " · " + i18n.T(lang, "badgesTitle"), Path: "/badges/" + b.ID, Class: "me", Data: v,
-		Meta: &ogMeta{Title: card.Name, Description: card.Text, Image: s.Cfg.Origin + "/badge/" + b.ID + ".svg", URL: s.Cfg.Origin + "/" + lang + "/badges/" + b.ID}})
+		Meta: &ogMeta{Title: card.Name, Description: card.Text, Image: s.Cfg.Origin + "/og/badge/" + b.ID + ".png?lang=" + lang, URL: s.Cfg.Origin + "/badges/" + b.ID}})
 }
 
 func rarOr(r map[string]int, id string, t int) int {
@@ -625,7 +625,7 @@ func (s *Server) certificate(w http.ResponseWriter, r *http.Request, lang string
 		return
 	}
 	if id != "" {
-		http.Redirect(w, r, "/"+lang+"/cert/"+id, http.StatusSeeOther)
+		http.Redirect(w, r, "/cert/"+id, http.StatusSeeOther)
 		return
 	}
 	miss, err := social.CourseMissing(ctx, s.DB, u.ID, c.ID)
@@ -645,7 +645,7 @@ func (s *Server) certPage(w http.ResponseWriter, r *http.Request, lang string) {
 		return
 	}
 	if id != r.PathValue("id") {
-		http.Redirect(w, r, "/"+lang+"/cert/"+id, http.StatusMovedPermanently)
+		http.Redirect(w, r, "/cert/"+id, http.StatusMovedPermanently)
 		return
 	}
 	c, err := social.CertByID(ctx, s.DB, id)
@@ -675,7 +675,7 @@ func (s *Server) certPage(w http.ResponseWriter, r *http.Request, lang string) {
 		show = lang
 	}
 	v := certView{C: c, Valid: c.Valid(s.certSecret(ctx)), Title: pickMap(c.Title, show), Outline: c.Outline[show], Own: own, Lang: show,
-		URL: s.Cfg.Origin + "/" + lang + "/cert/" + c.ID, Issuer: i18n.T(show, "certIssuer")}
+		URL: s.Cfg.Origin + "/cert/" + c.ID, Issuer: i18n.T(show, "certIssuer")}
 	if len(v.Outline) == 0 {
 		v.Outline = c.Outline["en"]
 	}
@@ -694,7 +694,7 @@ func (s *Server) certPage(w http.ResponseWriter, r *http.Request, lang string) {
 	li.Set("organizationName", i18n.T("en", "certIssuerOrg"))
 	li.Set("issueYear", strconv.Itoa(c.IssuedAt.Year()))
 	li.Set("issueMonth", strconv.Itoa(int(c.IssuedAt.Month())))
-	li.Set("certUrl", s.Cfg.Origin+"/en/cert/"+c.ID)
+	li.Set("certUrl", s.Cfg.Origin+"/cert/"+c.ID)
 	li.Set("certId", c.ID)
 	v.LinkedIn = "https://www.linkedin.com/profile/add?" + li.Encode()
 	if !own && c.Status == "issued" && c.RevokedAt == nil {
@@ -702,7 +702,7 @@ func (s *Server) certPage(w http.ResponseWriter, r *http.Request, lang string) {
 	}
 	s.render(w, r, 200, "cert", Page{Lang: lang, Title: v.Title + " · " + i18n.T(lang, "certificate"), Path: "/cert/" + c.ID, Class: "cert-body", Data: v,
 		Meta: &ogMeta{Title: i18n.T(lang, "ogCert", c.Name, v.Title), Description: i18n.T(lang, "certVerified", i18n.T(lang, "certIssuerOrg"), c.IssuedAt.Format("2006-01-02"), c.Name),
-			Image: s.Cfg.Origin + "/og/cert/" + c.ID + ".png", URL: v.URL}})
+			Image: s.Cfg.Origin + "/og/cert/" + c.ID + ".png?lang=" + lang, URL: v.URL}})
 }
 
 // certPost: the owner renames their certificate once.
@@ -722,7 +722,7 @@ func (s *Server) certPost(w http.ResponseWriter, r *http.Request, lang string) {
 		s.fail(w, r, err)
 		return
 	}
-	http.Redirect(w, r, "/"+lang+"/cert/"+id, http.StatusSeeOther)
+	http.Redirect(w, r, "/cert/"+id, http.StatusSeeOther)
 }
 
 // ---------- feed, people, boards ----------
@@ -816,6 +816,7 @@ type peopleView struct {
 	Q      string
 	People []personRow
 	OnPath []personRow
+	Empty  emptyNext // next steps when there is nobody to show
 }
 
 type personRow struct {
@@ -851,6 +852,9 @@ func (s *Server) peoplePage(w http.ResponseWriter, r *http.Request, lang string)
 	}
 	for _, p := range list {
 		v.People = append(v.People, personRow{p, following[p.ID]})
+	}
+	if q == "" && len(v.People) == 0 && len(v.OnPath) == 0 {
+		v.Empty = s.emptyNextFor(ctx, uid, lang)
 	}
 	s.render(w, r, 200, "people", Page{Lang: lang, Title: i18n.T(lang, "peopleTitle"), Path: "/people", Class: "me", Data: v})
 }
@@ -962,7 +966,7 @@ func (s *Server) invite(w http.ResponseWriter, r *http.Request, lang string) {
 	if err == nil && p != nil && UserOf(r) == nil {
 		http.SetCookie(w, &http.Cookie{Name: "ll_inv", Value: p.ID, Path: "/", MaxAge: 30 * 24 * 3600, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: s.Cfg.Secure()})
 	}
-	http.Redirect(w, r, "/"+lang, http.StatusSeeOther)
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 // ---------- follow, kudos, report ----------
@@ -1081,6 +1085,7 @@ func (s *Server) apiReport(w http.ResponseWriter, r *http.Request) {
 
 type noteView struct {
 	Notes []noteRow
+	Empty emptyNext // next steps when there are no notes
 }
 
 type noteRow struct {
@@ -1122,21 +1127,21 @@ func (s *Server) noteRows(ctx context.Context, lang, userID string, limit int) (
 		}
 		switch n.Kind {
 		case social.NFollower:
-			row.Text, row.Href = i18n.T(lang, "note.follower", displayName(who)), "/"+lang+"/u/"+who.Handle
+			row.Text, row.Href = i18n.T(lang, "note.follower", displayName(who)), "/u/"+who.Handle
 		case social.NKudos:
-			row.Text, row.Href = i18n.T(lang, "note.kudos", displayName(who)), "/"+lang+"/me/activity"
+			row.Text, row.Href = i18n.T(lang, "note.kudos", displayName(who)), "/me/activity"
 		case social.NBadge:
-			row.Text, row.Href = i18n.T(lang, "note.badge"), "/"+lang+"/badges"
+			row.Text, row.Href = i18n.T(lang, "note.badge"), "/badges"
 		case social.NCert:
-			row.Text, row.Href = i18n.T(lang, "note.cert", title()), "/"+lang+"/cert/"+fmt.Sprint(n.Data["cert"])
+			row.Text, row.Href = i18n.T(lang, "note.cert", title()), "/cert/"+fmt.Sprint(n.Data["cert"])
 		case social.NCertPending:
-			row.Text, row.Href = i18n.T(lang, "note.certPending", title()), "/"+lang+"/cert/"+fmt.Sprint(n.Data["cert"])
+			row.Text, row.Href = i18n.T(lang, "note.certPending", title()), "/cert/"+fmt.Sprint(n.Data["cert"])
 		case social.NStreakRisk:
-			row.Text, row.Href = i18n.T(lang, "note.streakRisk", num(n.Data["streak"])), "/"+lang
+			row.Text, row.Href = i18n.T(lang, "note.streakRisk", num(n.Data["streak"])), "/"
 		case social.NReview:
-			row.Text, row.Href = i18n.T(lang, "note.review"), "/"+lang+"/me"
+			row.Text, row.Href = i18n.T(lang, "note.review"), "/me"
 		case social.NBackfillBadge:
-			row.Text, row.Href = i18n.T(lang, "note.backfill", num(n.Data["count"])), "/"+lang+"/badges?show=earned"
+			row.Text, row.Href = i18n.T(lang, "note.backfill", num(n.Data["count"])), "/badges?show=earned"
 		default:
 			continue
 		}
@@ -1173,7 +1178,11 @@ func (s *Server) notesPage(w http.ResponseWriter, r *http.Request, lang string) 
 		s.fail(w, r, err)
 		return
 	}
-	s.render(w, r, 200, "notifications", Page{Lang: lang, Title: i18n.T(lang, "notesTitle"), Path: "/notifications", Class: "me", Data: noteView{Notes: rows}})
+	v := noteView{Notes: rows}
+	if len(rows) == 0 {
+		v.Empty = emptyNext{Next: s.nextStep(ctx, u.ID, lang)}
+	}
+	s.render(w, r, 200, "notifications", Page{Lang: lang, Title: i18n.T(lang, "notesTitle"), Path: "/notifications", Class: "me", Data: v})
 	_ = social.MarkRead(ctx, s.DB, u.ID, 0)
 }
 

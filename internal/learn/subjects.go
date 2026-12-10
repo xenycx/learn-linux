@@ -122,7 +122,7 @@ var reservedSubjects = map[string]bool{}
 
 func init() {
 	for _, w := range []string{"c", "login", "logout", "me", "placement", "review", "shop", "u", "badges", "cert", "certs", "feed", "people", "boards",
-		"notifications", "i", "s", "admin", "api", "vm", "og", "auth", "assets", "healthz", "static", "settings", "search"} {
+		"notifications", "i", "s", "admin", "api", "vm", "og", "auth", "assets", "healthz", "static", "settings", "search", "ka", "en", "media", "badge", "tutor", "cert", "login", "logout", "new", "draft"} {
 		reservedSubjects[w] = true
 	}
 }

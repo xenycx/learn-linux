@@ -7,7 +7,7 @@
       {{if $d.Days}}<li>{{.T "certMissDays" $d.Days}}</li>{{end}}
       {{if $d.Exercises}}<li>{{.T "certMissEx" $d.Exercises}}</li>{{end}}
     </ul>
-    <a class="btn go" href="/{{.Lang}}/c/{{$d.Slug}}">{{.T "backToCourse"}}</a>
+    <a class="btn go" href="/c/{{$d.Slug}}">{{.T "backToCourse"}}</a>
   </section>
 </div>
 {{end}}

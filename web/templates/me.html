@@ -4,8 +4,8 @@
 
   {{template "stat-strip" .}}
 
-  {{if $v.Backfill}}<div class="note-banner">{{icon "spark" 18}} <span>{{.T "backfillBanner" $v.Backfill}}</span> <a class="btn small" href="/{{.Lang}}/badges?show=earned">{{.T "seeBadges"}}</a></div>{{end}}
-  {{if not $v.P.Settings.Profile}}<p class="private-note">{{icon "eye" 14}} {{.T "privateNote"}} <a href="/{{.Lang}}/me/settings#privacy">{{.T "makePublic"}}</a></p>{{end}}
+  {{if $v.Backfill}}<div class="note-banner">{{icon "spark" 18}} <span>{{.T "backfillBanner" $v.Backfill}}</span> <a class="btn small" href="/badges?show=earned">{{.T "seeBadges"}}</a></div>{{end}}
+  {{if not $v.P.Settings.Profile}}<p class="private-note">{{icon "eye" 14}} {{.T "privateNote"}} <a href="/me/settings#privacy">{{.T "makePublic"}}</a></p>{{end}}
   <div class="prof-grid">
     <div class="prof-main">
       {{template "streak-panel" .}}
@@ -13,7 +13,7 @@
       {{template "path-map" .}}
       {{template "badge-case" .}}
       {{template "cert-cards" .}}
-      {{if $v.Feed}}<section aria-labelledby="recent-h"><div class="sec-head"><h2 id="recent-h">{{.T "recentTitle"}}</h2><a class="btn small plain" href="/{{.Lang}}/me/activity">{{.T "tabActivity"}} {{icon "arrow-right" 14}}</a></div>
+      {{if $v.Feed}}<section aria-labelledby="recent-h"><div class="sec-head"><h2 id="recent-h">{{.T "recentTitle"}}</h2><a class="btn small plain" href="/me/activity">{{.T "tabActivity"}} {{icon "arrow-right" 14}}</a></div>
         {{template "feed-list" (dict "P" $p "Days" $v.Feed "Who" false)}}</section>{{end}}
     </div>
     <aside class="prof-side">
@@ -40,22 +40,25 @@
       <section aria-labelledby="rev-h">
         <div class="sec-head"><h2 id="rev-h">{{.T "reviewWorkbook"}}</h2></div>
         <p class="dim small">{{if or $d.Known $d.Weak}}{{.T "reviewLead"}}{{else}}{{.T "reviewNone"}}{{end}}</p>
-        <form method="post" action="/{{.Lang}}/me/review"><button class="btn small go" {{if or (not $d.CanReview) (not (or $d.Known $d.Weak))}}disabled{{end}}>{{.T "makeReview"}}</button></form>
+        {{$can := and $d.CanReview (or $d.Known $d.Weak)}}
+        <form method="post" action="/me/review"><button class="btn small go" {{if not $can}}disabled aria-describedby="rev-why"{{end}}>{{.T "makeReview"}}</button></form>
+        {{if and (not $can) $d.Block}}<p class="dim small rev-why" id="rev-why">{{.T (printf "reviewBlock.%s" $d.Block)}}</p>{{end}}
         {{if $d.Queued}}<p class="dim small">{{.T "reviewQueued"}}</p>{{end}}
         <ul class="reviews">
-          {{range $d.Reviews}}<li>{{if eq .Status "ready"}}<a href="/{{$lang}}/review/{{.ID}}">#{{.ID}}</a>{{else}}<span>#{{.ID}}</span>{{end}} <span class="pill {{.Status}}">{{.Status}}</span> <code>{{range $i, $c := .Concepts}}{{if $i}}, {{end}}{{$c}}{{end}}</code></li>{{end}}
+          {{range $d.Reviews}}<li>{{if eq .Status "ready"}}<a href="/review/{{.ID}}">#{{.ID}}</a>{{else}}<span>#{{.ID}}</span>{{end}} <span class="pill {{.Status}}">{{$.T (printf "reviewSt.%s" .Status)}}</span> <code>{{range $i, $c := .Concepts}}{{if $i}}, {{end}}{{$c}}{{end}}</code>
+            {{if eq .Status "failed"}}<form method="post" action="/me/review/{{.ID}}/retry" class="rev-retry"><button class="btn small plain" {{if eq $d.Block "pending"}}disabled{{end}}>{{icon "retry" 14}} {{$.T "reviewRetry"}}</button></form>{{end}}</li>{{end}}
         </ul>
       </section>
       {{if $d.Placement}}<section aria-labelledby="pl-h">
         <div class="sec-head"><h2 id="pl-h">{{.T "placementTitle"}}</h2></div>
         <p class="dim small">{{if $d.Passed}}{{.T "placementMeTaken"}}{{else}}{{.T "placementMeLead"}}{{end}}</p>
-        <a class="btn small{{if not $d.Passed}} go{{end}}" href="/{{.Lang}}/placement">{{if $d.Passed}}{{.T "placementRetake"}}{{else}}{{.T "placementStart"}}{{end}}</a>
+        <a class="btn small{{if not $d.Passed}} go{{end}}" href="/placement">{{if $d.Passed}}{{.T "placementRetake"}}{{else}}{{.T "placementStart"}}{{end}}</a>
       </section>{{end}}
       {{end}}
       <section class="side-links">
-        <a href="/{{.Lang}}/people">{{icon "users" 16}} {{.T "peopleTitle"}}</a>
-        <a href="/{{.Lang}}/boards">{{icon "trophy" 16}} {{.T "boardsTitle"}}</a>
-        <button type="button" class="linkish" data-copy="/{{.Lang}}/i/{{$v.P.Handle}}" data-t-copied="{{.T "copied"}}">{{icon "link" 16}} {{.T "inviteLink"}}</button>
+        <a href="/people">{{icon "users" 16}} {{.T "peopleTitle"}}</a>
+        <a href="/boards">{{icon "trophy" 16}} {{.T "boardsTitle"}}</a>
+        <button type="button" class="linkish" data-copy="/i/{{$v.P.Handle}}" data-t-copied="{{.T "copied"}}">{{icon "link" 16}} {{.T "inviteLink"}}</button>
         <form method="post" action="/auth/logout"><button class="linkish">{{icon "external" 16}} {{.T "signOut"}}</button></form>
       </section>
     </aside>

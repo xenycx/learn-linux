@@ -7,6 +7,8 @@
 <title>{{.Title}}</title>
 <script>try{if(localStorage.getItem("ll-side-me")==="1")document.documentElement.dataset.sideMe="min"}catch(e){}</script>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="ka" href="{{if .Path}}{{.Path}}{{else}}/{{end}}?lang=ka">
+<link rel="alternate" hreflang="en" href="{{if .Path}}{{.Path}}{{else}}/{{end}}?lang=en">
 {{with .Meta}}<meta property="og:type" content="website">
 <meta property="og:site_name" content="{{$.T "siteName"}}">
 <meta property="og:title" content="{{.Title}}">
@@ -22,7 +24,14 @@
 <body class="{{.Class}}"{{with .Bar}}{{with .Term}} data-term="{{.}}"{{end}}{{end}}{{with .Backdrop}} data-backdrop="{{.}}" style="--acc:{{$.Rib}}"{{end}}>
 <a class="sr" href="#main">{{.T "skipToContent"}}</a>
 <header class="bar">
-  <a class="brand" href="/{{.Lang}}">{{face "bash" 30}}<span>{{.T "siteName"}}</span></a>
+  <a class="brand" href="/">{{face "bash" 30}}<span>{{.T "siteName"}}</span></a>
+  <nav class="site-nav" aria-label="{{.T "siteMenu"}}">{{template "site-links" .}}</nav>
+  <button type="button" class="menu-btn" popovertarget="site-pop" aria-label="{{.T "siteMenu"}}">{{icon "list" 18}}<span>{{.T "menuOpen"}}</span></button>
+  <div popover id="site-pop" class="bar-pop site-pop"><nav class="up-links" aria-label="{{.T "siteMenu"}}">{{template "site-links" .}}</nav>
+    <nav class="lang-switch sp-lang" aria-label="{{.T "language"}}">
+      <a href="/ka{{.Path}}" hreflang="ka" lang="ka" {{if eq .Lang "ka"}}aria-current="true"{{end}}>ქართული</a>
+      <a href="/en{{.Path}}" hreflang="en" lang="en" {{if eq .Lang "en"}}aria-current="true"{{end}}>English</a>
+    </nav></div>
   {{block "crumbs" .}}{{end}}
   <span class="spacer"></span>
   <nav class="lang-switch" aria-label="{{.T "language"}}">
@@ -30,7 +39,7 @@
     <a href="/en{{.Path}}" hreflang="en" lang="en" {{if eq .Lang "en"}}aria-current="true"{{end}}>EN</a>
   </nav>
   {{with .Bar}}
-    <a class="streak-chip{{if .Done}} lit{{end}}{{if .RiskToday}} risk{{end}}" href="/{{$.Lang}}/me" title="{{if .Done}}{{$.T "chipDone" .Streak}}{{else if .Streak}}{{$.T "chipKeep" .Streak}}{{else}}{{$.T "chipStart"}}{{end}}">
+    <a class="streak-chip{{if .Done}} lit{{end}}{{if .RiskToday}} risk{{end}}" href="/me" title="{{if .Done}}{{$.T "chipDone" .Streak}}{{else if .Streak}}{{$.T "chipKeep" .Streak}}{{else}}{{$.T "chipStart"}}{{end}}">
       <span class="streak-mark" aria-hidden="true">&gt;&gt;</span><span class="num">{{.Streak}}</span><span class="sr">{{$.T "statStreak"}}</span></a>
     <button type="button" class="coin-chip" popovertarget="coin-pop" data-coin-chip aria-label="{{$.T "coinsLabel" .Coins}}">
       {{icon "coin" 16}}<span class="num" data-coins>{{.Coins}}</span></button>
@@ -42,14 +51,14 @@
       <ul class="cp-list" data-coin-list><li class="dim small">…</li></ul>
       <div class="cp-foot">
         <span class="dim small">{{icon "snow" 14}} {{$.T "freezesHave" .Freezes}}</span>
-        <a class="btn small go" href="/{{$.Lang}}/shop">{{icon "bag" 15}} {{$.T "shopOpen"}}</a>
+        <a class="btn small go" href="/shop">{{icon "bag" 15}} {{$.T "shopOpen"}}</a>
       </div>
     </div>
     <div class="bell-wrap">
       <button type="button" class="bell" popovertarget="bell-pop" aria-label="{{$.T "notesTitle"}}{{if .Unread}}, {{.Unread}}{{end}}" data-bell>
         {{icon "bell" 19}}{{if .Unread}}<span class="dot num" data-bell-n>{{if gt .Unread 9}}9+{{else}}{{.Unread}}{{end}}</span>{{end}}</button>
       <div popover id="bell-pop" class="bell-pop bar-pop" data-lang="{{$.Lang}}">
-        <div class="bp-head"><b>{{$.T "notesTitle"}}</b><a href="/{{$.Lang}}/notifications">{{$.T "notesAll"}}</a></div>
+        <div class="bp-head"><b>{{$.T "notesTitle"}}</b><a href="/notifications">{{$.T "notesAll"}}</a></div>
         <ul class="bp-list" data-bell-list><li class="dim small">…</li></ul>
       </div>
     </div>
@@ -59,19 +68,28 @@
     <div popover id="user-pop" class="bar-pop user-pop">
       <p class="up-who"><b>{{.Name}}</b>{{with $.Bar}}{{with .Handle}}<span class="dim small">@{{.}}</span>{{end}}{{end}}</p>
       <nav class="up-links" aria-label="{{$.T "accountMenu"}}">
-        <a href="/{{$.Lang}}/me">{{icon "home" 16}} {{$.T "tabOverview"}}</a>
-        <a href="/{{$.Lang}}/me/activity">{{icon "activity" 16}} {{$.T "tabActivity"}}</a>
-        <a href="/{{$.Lang}}/shop">{{icon "bag" 16}} {{$.T "shopTitle"}}{{with $.Bar}}<span class="up-coins num">{{icon "coin" 13}} {{.Coins}}</span>{{end}}</a>
-        <a href="/{{$.Lang}}/me/settings">{{icon "gear" 16}} {{$.T "settings"}}</a>
+        <a href="/me">{{icon "home" 16}} {{$.T "tabOverview"}}</a>
+        <a href="/me/activity">{{icon "activity" 16}} {{$.T "tabActivity"}}</a>
+        <a href="/badges">{{icon "trophy" 16}} {{$.T "badgesTitle"}}</a>
+        <a href="/notifications">{{icon "bell" 16}} {{$.T "notesTitle"}}</a>
+        {{with $.Bar}}{{if and .Public .Handle}}<a href="/u/{{.Handle}}">{{icon "globe" 16}} {{$.T "myPublicProfile"}}</a>{{end}}{{end}}
+        <a href="/shop">{{icon "bag" 16}} {{$.T "shopTitle"}}{{with $.Bar}}<span class="up-coins num">{{icon "coin" 13}} {{.Coins}}</span>{{end}}</a>
+        <a href="/me/settings">{{icon "gear" 16}} {{$.T "settings"}}</a>
         {{with $.Bar}}{{if .Admin}}<a href="/admin">{{icon "briefcase" 16}} {{$.T "adminLink"}}</a>{{end}}{{end}}
       </nav>
       <form method="post" action="/auth/logout"><button class="up-out">{{icon "logout" 16}} {{$.T "signOut"}}</button></form>
     </div>
   {{else}}
-    <a class="btn small" href="/{{.Lang}}/login">{{.T "signIn"}}</a>
+    <a class="btn small" href="/login">{{.T "signIn"}}</a>
   {{end}}
 </header>
 <main id="main">{{template "main" .}}</main>
+{{if ne .Class "day"}}<footer class="site-foot">
+  <p class="sf-about">{{.T "footer"}}</p>
+  <p>{{icon "terminal" 15}} {{.T "footLab"}}</p>
+  <p>{{icon "shield" 15}} {{.T "footPrivacy"}}{{if .User}} <a href="/me/export">{{.T "footExport"}}</a>{{end}}</p>
+  <p><a href="https://github.com/xenycx/learn-linux" rel="noopener">{{icon "external" 14}} {{.T "footSource"}}</a></p>
+</footer>{{end}}
 <div class="toasts" aria-live="polite" data-toasts></div>
 <dialog class="ask" data-ask aria-labelledby="ask-h">
   <form method="dialog">
@@ -88,3 +106,11 @@
 {{block "scripts" .}}{{end}}
 </body>
 </html>{{end}}
+
+{{define "site-links"}}{{$p := .Path}}
+<a href="/" {{if or (eq $p "") (hasPrefix $p "/c/")}}aria-current="page"{{end}}>{{icon "book" 16}}<span>{{.T "courses"}}</span></a>
+<a href="/placement" {{if hasPrefix $p "/placement"}}aria-current="page"{{end}}>{{icon "route" 16}}<span>{{.T "placementTitle"}}</span></a>
+<a href="/badges" {{if hasPrefix $p "/badges"}}aria-current="page"{{end}}>{{icon "trophy" 16}}<span>{{.T "badgesTitle"}}</span></a>
+<a href="/people" {{if hasPrefix $p "/people"}}aria-current="page"{{end}}>{{icon "users" 16}}<span>{{.T "peopleTitle"}}</span></a>
+<a href="/boards" {{if hasPrefix $p "/boards"}}aria-current="page"{{end}}>{{icon "list" 16}}<span>{{.T "boardsTitle"}}</span></a>
+{{end}}

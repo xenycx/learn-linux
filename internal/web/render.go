@@ -58,6 +58,7 @@ type barInfo struct {
 	Coins     int
 	Term      string // lab terminal theme ("" is the default)
 	Admin     bool
+	Public    bool // the profile page /u/{handle} is on
 }
 
 type ogMeta struct {

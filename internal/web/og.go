@@ -44,6 +44,8 @@ func (s *Server) ogImage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	switch kind {
+	case "site":
+		generic()
 	case "u":
 		p, err := social.ProfileByHandle(ctx, s.DB, file)
 		if err != nil || p == nil || !social.Visible(social.Stranger, p.Settings, p.Banned, social.PartProfile) {
@@ -226,6 +228,12 @@ func (s *Server) ogImage(w http.ResponseWriter, r *http.Request) {
 
 // certPNG: /cert/{id}.png, the certificate's share image.
 func (s *Server) certPNG(w http.ResponseWriter, r *http.Request) {
+	// /cert/{id} without .png is the certificate page in the learner's language.
+	if !strings.HasSuffix(r.PathValue("file"), ".png") {
+		r.SetPathValue("id", r.PathValue("file"))
+		s.lang(prefLang(r), s.certPage)(w, r)
+		return
+	}
 	r.SetPathValue("kind", "cert")
 	r.SetPathValue("file", r.PathValue("file"))
 	s.ogImage(w, r)
