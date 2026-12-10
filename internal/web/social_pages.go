@@ -92,6 +92,9 @@ type lookOpt struct {
 func lookOpts(list []social.Look, group, worn string, owned map[string]bool) []lookOpt {
 	out := []lookOpt{{Name: "", Have: true, On: worn == ""}}
 	for _, l := range list {
+		if l.Price > 0 && !owned[group+"-"+l.Name] && worn != l.Name {
+			continue // the pickers show what you have; the shop shows the rest
+		}
 		out = append(out, lookOpt{Name: l.Name, Price: l.Price, Have: l.Price == 0 || owned[group+"-"+l.Name], On: worn == l.Name})
 	}
 	return out

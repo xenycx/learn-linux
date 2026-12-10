@@ -164,6 +164,9 @@ func avatar(p social.Person, size int) template.HTML {
 	cls, ring := "ava", ""
 	if c := social.FrameColor(p.Frame); c != "" {
 		cls, ring = "ava framed", ";--frame:"+c
+		if fc := social.FrameClass(p.Frame); fc != "" {
+			cls += " " + fc
+		}
 	}
 	if p.AvatarKind == "crew" && p.Fav != "" || p.Avatar == "" {
 		name := p.Fav

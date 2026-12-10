@@ -58,3 +58,25 @@ if (root) {
 		}
 	});
 }
+
+// Show all looks, only mine, or only the ones not bought yet.
+for (const r of document.querySelectorAll<HTMLInputElement>('[data-show]')) {
+	r.addEventListener('change', () => {
+		if (root) root.dataset.show = r.value;
+	});
+}
+
+// Try a page background on the shop itself before buying it.
+const body = document.body;
+const worn = body.dataset.backdrop;
+document.addEventListener('click', (e) => {
+	const b = (e.target as Element).closest<HTMLButtonElement>('[data-try]');
+	if (!b) return;
+	const on = b.getAttribute('aria-pressed') !== 'true';
+	for (const x of document.querySelectorAll('[data-try]')) x.setAttribute('aria-pressed', 'false');
+	if (on) {
+		b.setAttribute('aria-pressed', 'true');
+		body.dataset.backdrop = b.dataset.try!;
+	} else if (worn) body.dataset.backdrop = worn;
+	else delete body.dataset.backdrop;
+});

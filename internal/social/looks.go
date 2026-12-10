@@ -20,15 +20,24 @@ type Look struct {
 }
 
 // Banners are the profile card banners, in picker order.
-var Banners = []Look{{"grid", 0}, {"scan", 0}, {"circuit", PriceBanner}, {"topo", PriceBanner}, {"rain", PriceBanner}, {"dunes", PriceBanner}, {"stars", PriceBanner}}
+var Banners = []Look{{"grid", 0}, {"scan", 0}, {"circuit", PriceBanner}, {"topo", PriceBanner}, {"rain", PriceBanner}, {"dunes", PriceBanner}, {"stars", PriceBanner},
+	{"waves", PriceBanner}, {"hex", PriceBanner}, {"zigzag", PriceBanner}, {"plaid", PriceBanner}, {"checker", PriceBanner}, {"bubbles", PriceBanner},
+	{"bars", PriceBanner}, {"sine", PriceBanner}, {"prompt", PriceBanner}, {"confetti", PriceBannerRare}, {"mountains", PriceBannerRare},
+	{"nebula", PriceBannerRare}, {"synth", PriceBannerRare}, {"matrix", PriceBannerRare}, {"sunrise", PriceBannerRare}}
 
 // Backdrops are the public profile page backgrounds.
-var Backdrops = []Look{{"dots", 0}, {"blueprint", PriceBackdrop}, {"aurora", PriceBackdrop}, {"paper", PriceBackdrop}}
+var Backdrops = []Look{{"dots", 0}, {"blueprint", PriceBackdrop}, {"aurora", PriceBackdrop}, {"paper", PriceBackdrop},
+	{"grid", PriceBackdrop}, {"diagonal", PriceBackdrop}, {"crosses", PriceBackdrop}, {"hex", PriceBackdrop}, {"waves", PriceBackdrop},
+	{"rings", PriceBackdrop}, {"checker", PriceBackdrop}, {"zigzag", PriceBackdrop}, {"scanlines", PriceBackdrop}, {"rain", PriceBackdrop},
+	{"stars", PriceBackdropRare}, {"nebula", PriceBackdropRare}, {"sunset", PriceBackdropRare}, {"spotlight", PriceBackdropRare},
+	{"mountains", PriceBackdropRare}, {"confetti", PriceBackdropRare}, {"circuit", PriceBackdropRare}}
 
 // Prices of the paid looks.
 const (
-	PriceBanner   = 60
-	PriceBackdrop = 70
+	PriceBanner       = 60
+	PriceBannerRare   = 120
+	PriceBackdrop     = 70
+	PriceBackdropRare = 140
 )
 
 // Accent is one swatch.

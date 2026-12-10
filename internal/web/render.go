@@ -57,6 +57,8 @@ type barInfo struct {
 	RiskToday bool // evening, streak alive, nothing done today
 	Coins     int
 	Term      string // lab terminal theme ("" is the default)
+	TermPal   string // its palette as JSON, for xterm ("" for the default)
+	Cursor    string // lab cursor style ("" is a blinking block)
 	Admin     bool
 	Public    bool // the profile page /u/{handle} is on
 }

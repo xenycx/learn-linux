@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"html/template"
 	"errors"
 	"net/http"
 	"strconv"
@@ -28,7 +29,11 @@ type shopItemView struct {
 	social.Item
 	Name, Text string
 	Owned      bool
-	On         bool // worn now
+	On         bool         // worn now
+	Vars       template.CSS // terminal theme preview colours
+	Class      string       // styled frame class
+	Look       string       // the name without the group
+	Light      bool         // a light terminal theme
 }
 
 type ledgerView struct {
@@ -45,7 +50,10 @@ type shopView struct {
 	Offer     social.StreakOffer
 	Freeze    shopItemView
 	Terms     []shopItemView
+	Cursors   []shopItemView
 	Frames    []shopItemView
+	Default   template.CSS // the free theme's preview colours
+	Have, All int          // looks owned and for sale
 	Banners   []shopItemView
 	Backdrops []shopItemView
 	Ledger    []ledgerView
@@ -103,15 +111,28 @@ func (s *Server) shopPage(w http.ResponseWriter, r *http.Request, lang string) {
 	}
 	for _, it := range social.ShopCatalog() {
 		iv := shopItemView{Item: it, Name: itemName(lang, it.ID), Text: i18n.T(lang, "item."+it.Group+".d"), Owned: owned[it.ID]}
+		_, iv.Look, _ = strings.Cut(it.ID, "-")
+		if it.Group != "streak" {
+			v.All++
+			if iv.Owned {
+				v.Have++
+			}
+		}
 		switch it.Group {
 		case "streak":
 			iv.Text = i18n.T(lang, "item.freeze.d")
 			v.Freeze = iv
 		case "term":
-			iv.On = v.Wallet.Term == strings.TrimPrefix(it.ID, "term-")
+			iv.On = v.Wallet.Term == iv.Look
+			t := social.TermThemeOf(iv.Look)
+			iv.Vars, iv.Light = template.CSS(t.Vars()), t.Light()
 			v.Terms = append(v.Terms, iv)
+		case "cursor":
+			iv.On = v.Wallet.Cursor == iv.Look
+			v.Cursors = append(v.Cursors, iv)
 		case "frame":
 			iv.On = v.Wallet.Frame == it.ID
+			iv.Class = social.FrameClass(it.ID)
 			v.Frames = append(v.Frames, iv)
 		case "banner":
 			iv.On = v.Wallet.Banner == strings.TrimPrefix(it.ID, "banner-")
@@ -121,6 +142,7 @@ func (s *Server) shopPage(w http.ResponseWriter, r *http.Request, lang string) {
 			v.Backdrops = append(v.Backdrops, iv)
 		}
 	}
+	v.Default = template.CSS(social.WorkshopTheme.Vars())
 	for _, e := range []struct {
 		key  string
 		n    int

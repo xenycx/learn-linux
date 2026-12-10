@@ -702,7 +702,10 @@ func (s *Server) barOf(ctx context.Context, userID string) *barInfo {
 	b.RiskToday = v.Current > 0 && !v.DoneToday && now.In(social.Loc(tz)).Hour() >= 18
 	b.Unread = social.Unread(ctx, s.DB, userID)
 	wl := social.LoadWallet(ctx, s.DB, userID)
-	b.Coins, b.Term = wl.Balance, wl.Term
+	b.Coins, b.Term, b.Cursor = wl.Balance, wl.Term, wl.Cursor
+	if wl.Term != "" {
+		b.TermPal = social.TermThemeOf(wl.Term).JSON()
+	}
 	b.Public = social.LoadSettings(ctx, s.DB, userID).Profile
 	return b
 }

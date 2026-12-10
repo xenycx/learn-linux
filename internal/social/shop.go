@@ -20,8 +20,6 @@ const (
 	PriceFreeze    = 40  // one streak freeze
 	PriceRescueDay = 40  // per missed day a rescue fills
 	PriceRepair    = 100 // bring a broken streak back today
-	PriceTerm      = 80
-	PriceFrame     = 50
 
 	ShopFreezeCap = 3 // freezes you can hold when buying
 	RescueMaxDays = 5 // a rescue fills at most this many missed days
@@ -30,24 +28,25 @@ const (
 // Item is one thing for sale.
 type Item struct {
 	ID    string
-	Group string // streak, term, frame
+	Group string // streak, term, cursor, frame, banner, backdrop
 	Price int
 	Color string // swatch
 }
-
-// TermThemes are the lab terminal colour themes for sale ("" is the free default).
-var TermThemes = []string{"phosphor", "amber", "ice"}
-
-var termSwatch = map[string]string{"phosphor": "#5ee08a", "amber": "#ffb547", "ice": "#8cc3ff"}
 
 // Catalog is every item for sale, in shop order.
 func ShopCatalog() []Item {
 	out := []Item{{ID: ItemFreeze, Group: "streak", Price: PriceFreeze, Color: "#8cc3ff"}}
 	for _, t := range TermThemes {
-		out = append(out, Item{ID: "term-" + t, Group: "term", Price: PriceTerm, Color: termSwatch[t]})
+		out = append(out, Item{ID: "term-" + t.Name, Group: "term", Price: t.Price, Color: t.Cursor})
+	}
+	for _, c := range Cursors {
+		out = append(out, Item{ID: "cursor-" + c, Group: "cursor", Price: PriceCursor, Color: "#ffb547"})
 	}
 	for _, f := range crew.FamilyOrder {
 		out = append(out, Item{ID: "frame-" + f, Group: "frame", Price: PriceFrame, Color: crew.Families[f]})
+	}
+	for _, f := range FrameStyles {
+		out = append(out, Item{ID: "frame-" + f.Name, Group: "frame", Price: f.Price, Color: f.Color})
 	}
 	for _, b := range Banners {
 		if b.Price > 0 {
@@ -62,14 +61,18 @@ func ShopCatalog() []Item {
 	return out
 }
 
+var catalogByID = func() map[string]Item {
+	m := map[string]Item{}
+	for _, it := range ShopCatalog() {
+		m[it.ID] = it
+	}
+	return m
+}()
+
 // ItemByID finds a catalog item.
 func ItemByID(id string) (Item, bool) {
-	for _, it := range ShopCatalog() {
-		if it.ID == id {
-			return it, true
-		}
-	}
-	return Item{}, false
+	it, ok := catalogByID[id]
+	return it, ok
 }
 
 // FrameColor is the ring colour of a frame item id ("" when none).
@@ -77,6 +80,9 @@ func FrameColor(id string) string {
 	f, ok := strings.CutPrefix(id, "frame-")
 	if !ok {
 		return ""
+	}
+	if st, ok := frameStyle(f); ok {
+		return st.Color
 	}
 	return crew.Families[f]
 }
@@ -224,11 +230,11 @@ func Owned(ctx context.Context, q db.Q, userID string) map[string]bool {
 }
 
 // Equip wears an owned (or free) look, or takes a group off ("term-",
-// "frame-", "banner-" or "backdrop-" with no name).
+// "cursor-", "frame-", "banner-" or "backdrop-" with no name).
 func Equip(ctx context.Context, q db.Q, userID, item string) error {
 	col, val := "", ""
 	switch {
-	case item == "term-", item == "frame-", item == "banner-", item == "backdrop-":
+	case item == "term-", item == "cursor-", item == "frame-", item == "banner-", item == "backdrop-":
 		col = strings.TrimSuffix(item, "-")
 	case FreeLook(item):
 		col, _, _ = strings.Cut(item, "-")

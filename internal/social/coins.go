@@ -94,12 +94,13 @@ type Wallet struct {
 	Balance, Earned, Spent int
 	Frame, Term            string
 	Banner, Backdrop       string
+	Cursor                 string
 }
 
 // LoadWallet reads a wallet (zero when none).
 func LoadWallet(ctx context.Context, q db.Q, userID string) Wallet {
 	var w Wallet
-	_ = q.QueryRow(ctx, `select balance, earned, spent, frame, term, banner, backdrop from wallets where user_id = $1`, userID).Scan(&w.Balance, &w.Earned, &w.Spent, &w.Frame, &w.Term, &w.Banner, &w.Backdrop)
+	_ = q.QueryRow(ctx, `select balance, earned, spent, frame, term, banner, backdrop, cursor from wallets where user_id = $1`, userID).Scan(&w.Balance, &w.Earned, &w.Spent, &w.Frame, &w.Term, &w.Banner, &w.Backdrop, &w.Cursor)
 	return w
 }
 

@@ -99,6 +99,13 @@
       "when": 1796540000000,
       "tag": "0013_tutor_questions",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796600000000,
+      "tag": "0014_cursor",
+      "breakpoints": true
     }
   ]
 }

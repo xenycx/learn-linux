@@ -21,7 +21,7 @@
 {{end}}<link rel="stylesheet" href="{{call .Assets "app.css"}}">
 {{block "head" .}}{{end}}
 </head>
-<body class="{{.Class}}"{{with .Bar}}{{with .Term}} data-term="{{.}}"{{end}}{{end}}{{with .Backdrop}} data-backdrop="{{.}}" style="--acc:{{$.Rib}}"{{end}}>
+<body class="{{.Class}}"{{with .Bar}}{{with .Term}} data-term="{{.}}"{{end}}{{with .TermPal}} data-term-pal="{{.}}"{{end}}{{with .Cursor}} data-cursor="{{.}}"{{end}}{{end}}{{with .Backdrop}} data-backdrop="{{.}}" style="--acc:{{$.Rib}}"{{end}}>
 <a class="sr" href="#main">{{.T "skipToContent"}}</a>
 <header class="bar">
   <a class="brand" href="/">{{face "bash" 30}}<span>{{.T "siteName"}}</span></a>

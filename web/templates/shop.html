@@ -18,6 +18,20 @@
     {{end}}
   </header>
 
+  <nav class="shop-nav" aria-label="{{.T "shopSections"}}">
+    <a href="#sh-streak">{{icon "snow" 15}} {{.T "shopStreak"}}</a>
+    <a href="#sh-term">{{icon "terminal" 15}} {{.T "shopTerm"}} <span class="num">{{len $v.Terms}}</span></a>
+    <a href="#sh-cursor">{{icon "terminal" 15}} {{.T "shopCursor"}} <span class="num">{{len $v.Cursors}}</span></a>
+    <a href="#sh-frame">{{icon "ring" 15}} {{.T "shopFrame"}} <span class="num">{{len $v.Frames}}</span></a>
+    <a href="#sh-banner">{{icon "palette" 15}} {{.T "shopBanner"}} <span class="num">{{len $v.Banners}}</span></a>
+    <a href="#sh-backdrop">{{icon "palette" 15}} {{.T "shopBackdrop"}} <span class="num">{{len $v.Backdrops}}</span></a>
+    {{if $v.SignedIn}}<span class="shop-show" role="radiogroup" aria-label="{{.T "shopShow"}}">
+      <label><input type="radio" name="show" value="all" checked data-show> {{.T "shopShowAll"}}</label>
+      <label><input type="radio" name="show" value="mine" data-show> {{.T "shopShowMine"}} <span class="num">{{$v.Have}}/{{$v.All}}</span></label>
+      <label><input type="radio" name="show" value="new" data-show> {{.T "shopShowNew"}}</label>
+    </span>{{end}}
+  </nav>
+
   <div class="shop-grid">
   <div class="shop-main">
     <section aria-labelledby="sh-streak">
@@ -64,14 +78,32 @@
       <div class="sec-head"><h2 id="sh-term">{{icon "terminal" 20}} {{.T "shopTerm"}}</h2></div>
       <p class="dim small sec-lead">{{.T "item.term.d"}}</p>
       <div class="looks terms">
-        <article class="look term-look{{if eq $w.Term ""}} on{{end}}" data-term-look="">
-          <div class="mini-term t-default" aria-hidden="true"><p><b>[{{if $v.Handle}}{{$v.Handle}}{{else}}you{{end}}@rocky9 ~]$</b> ls</p><p><i>notes</i>  todo.txt</p><p><b>[{{if $v.Handle}}{{$v.Handle}}{{else}}you{{end}}@rocky9 ~]$</b> <u></u></p></div>
+        <article class="look term-look{{if eq $w.Term ""}} on{{end}}" data-term-look="" data-have>
+          <div class="mini-term" style="{{$v.Default}}" aria-hidden="true"><p><b>[{{if $v.Handle}}{{$v.Handle}}{{else}}you{{end}}@rocky9 ~]$</b> ls</p><p><i>notes</i>  todo.txt</p><p><b>[{{if $v.Handle}}{{$v.Handle}}{{else}}you{{end}}@rocky9 ~]$</b> <u></u></p></div>
           <div class="look-foot"><span>{{.T "item.term-default"}}</span>
             {{if $v.SignedIn}}{{if eq $w.Term ""}}<span class="wearing">{{icon "check" 14}} {{.T "shopWearing"}}</span>{{else}}<button type="button" class="btn small" data-wear="term-">{{.T "shopWear"}}</button>{{end}}{{else}}<span class="dim small">{{.T "shopFree"}}</span>{{end}}</div>
         </article>
         {{range $v.Terms}}
-        <article class="look term-look{{if .On}} on{{end}}">
-          <div class="mini-term t-{{slice .ID 5}}" aria-hidden="true"><p><b>[{{if $v.Handle}}{{$v.Handle}}{{else}}you{{end}}@rocky9 ~]$</b> ls</p><p><i>notes</i>  todo.txt</p><p><b>[{{if $v.Handle}}{{$v.Handle}}{{else}}you{{end}}@rocky9 ~]$</b> <u></u></p></div>
+        <article class="look term-look{{if .On}} on{{end}}"{{if .Owned}} data-have{{end}}>
+          <div class="mini-term{{if .Light}} light{{end}}" style="{{.Vars}}" aria-hidden="true"><p><b>[{{if $v.Handle}}{{$v.Handle}}{{else}}you{{end}}@rocky9 ~]$</b> ls</p><p><i>notes</i>  todo.txt  <s>run.sh</s></p><p><b>[{{if $v.Handle}}{{$v.Handle}}{{else}}you{{end}}@rocky9 ~]$</b> <u></u></p><span class="pal">{{range $i, $c := seq 8}}<i style="--c:var(--a{{$i}})"></i>{{end}}</span></div>
+          <div class="look-foot"><span>{{.Name}}</span>{{template "look-btn" (dict "P" $p "I" . "V" $v)}}</div>
+        </article>
+        {{end}}
+      </div>
+    </section>
+
+    <section aria-labelledby="sh-cursor">
+      <div class="sec-head"><h2 id="sh-cursor">{{icon "terminal" 20}} {{.T "shopCursor"}}</h2></div>
+      <p class="dim small sec-lead">{{.T "item.cursor.d"}}</p>
+      <div class="looks cursors">
+        <article class="look cursor-look{{if eq $w.Cursor ""}} on{{end}}" data-have>
+          <div class="mini-cur" aria-hidden="true"><span>$ ls</span><u></u></div>
+          <div class="look-foot"><span>{{.T "item.cursor-block"}}</span>
+            {{if $v.SignedIn}}{{if eq $w.Cursor ""}}<span class="wearing">{{icon "check" 14}}</span>{{else}}<button type="button" class="btn small" data-wear="cursor-">{{.T "shopWear"}}</button>{{end}}{{else}}<span class="dim small">{{.T "shopFree"}}</span>{{end}}</div>
+        </article>
+        {{range $v.Cursors}}
+        <article class="look cursor-look{{if .On}} on{{end}}"{{if .Owned}} data-have{{end}}>
+          <div class="mini-cur cur-{{.Look}}" aria-hidden="true"><span>$ ls</span><u></u></div>
           <div class="look-foot"><span>{{.Name}}</span>{{template "look-btn" (dict "P" $p "I" . "V" $v)}}</div>
         </article>
         {{end}}
@@ -82,14 +114,14 @@
       <div class="sec-head"><h2 id="sh-frame">{{icon "ring" 20}} {{.T "shopFrame"}}</h2></div>
       <p class="dim small sec-lead">{{.T "item.frame.d"}}</p>
       <div class="looks frames">
-        <article class="look frame-look{{if eq $w.Frame ""}} on{{end}}">
+        <article class="look frame-look{{if eq $w.Frame ""}} on{{end}}" data-have>
           <div class="frame-pv">{{template "shop-ava" $v}}</div>
           <div class="look-foot"><span>{{.T "item.frame-none"}}</span>
             {{if $v.SignedIn}}{{if eq $w.Frame ""}}<span class="wearing">{{icon "check" 14}}</span>{{else}}<button type="button" class="btn small" data-wear="frame-">{{.T "shopWear"}}</button>{{end}}{{end}}</div>
         </article>
         {{range $v.Frames}}
-        <article class="look frame-look{{if .On}} on{{end}}" style="--frame:{{.Color}}">
-          <div class="frame-pv framed">{{template "shop-ava" $v}}</div>
+        <article class="look frame-look{{if .On}} on{{end}}" style="--frame:{{.Color}}"{{if .Owned}} data-have{{end}}>
+          <div class="frame-pv framed{{with .Class}} {{.}}{{end}}">{{template "shop-ava" $v}}</div>
           <div class="look-foot"><span>{{.Name}}</span>{{template "look-btn" (dict "P" $p "I" . "V" $v)}}</div>
         </article>
         {{end}}
@@ -101,7 +133,7 @@
       <p class="dim small sec-lead">{{.T "item.banner.d"}}</p>
       <div class="looks banners">
         {{range $v.Banners}}
-        <article class="look banner-look{{if .On}} on{{end}}">
+        <article class="look banner-look{{if .On}} on{{end}}"{{if or .Owned (not .Price)}} data-have{{end}}>
           <div class="lc-banner bn-{{slice .ID 7}}" aria-hidden="true"></div>
           <div class="look-foot"><span>{{.Name}}</span>{{template "look-btn" (dict "P" $p "I" . "V" $v)}}</div>
         </article>
@@ -114,8 +146,8 @@
       <p class="dim small sec-lead">{{.T "item.backdrop.d"}}</p>
       <div class="looks backdrops">
         {{range $v.Backdrops}}
-        <article class="look backdrop-look{{if .On}} on{{end}}">
-          <div class="bd-art bd-{{slice .ID 9}}" aria-hidden="true"></div>
+        <article class="look backdrop-look{{if .On}} on{{end}}"{{if .Owned}} data-have{{end}}>
+          <button type="button" class="bd-art bd-{{.Look}}" data-try="{{.Look}}" aria-pressed="false" aria-label="{{$p.T "shopTry"}}: {{.Name}}"><span>{{icon "eye" 14}} {{$p.T "shopTry"}}</span></button>
           <div class="look-foot"><span>{{.Name}}</span>{{template "look-btn" (dict "P" $p "I" . "V" $v)}}</div>
         </article>
         {{end}}
