@@ -9,7 +9,7 @@
 
     <section class="set-live" aria-labelledby="live-h" data-live>
       <h2 id="live-h" class="set-live-h">{{.T "setLive"}}</h2>
-      <div class="pv" data-pv style="--rib:{{rib $u}}" data-fav-rib="{{if $u.Fav}}{{(crew $u.Fav).Color}}{{else}}var(--nav){{end}}">
+      <div class="pv" data-pv style="--rib:{{rib $u}}" data-fav-rib="{{if $u.Fav}}{{(crew $u.Fav).Color}}{{else}}#ffb547{{end}}">
         <p class="pv-term" aria-hidden="true">[<b data-pv-handle>{{$u.Handle}}</b>@rocky9 ~]$ whoami<i class="caret"></i></p>
         <div class="pv-banner lc-banner{{with $u.Banner}} bn-{{.}}{{end}}" data-pv-banner {{if not (or $u.Banner $u.BannerImg)}}hidden{{end}} aria-hidden="true">{{with $u.BannerImg}}<img class="bn-photo" src="{{.}}" alt="" data-pv-bimg>{{end}}</div>
         <div class="pv-body">
@@ -72,7 +72,7 @@
 
       <div class="row" role="radiogroup" aria-labelledby="fav-l"><span class="row-l" id="fav-l">{{.T "favCommand"}}</span>
         <div class="row-c">
-          <button type="button" class="fav-pick" popovertarget="fav-pop" data-fav-btn style="--rib:{{if $u.Fav}}{{(crew $u.Fav).Color}}{{else}}var(--rule-2){{end}}">
+          <button type="button" class="fav-pick" popovertarget="fav-pop" data-fav-btn style="--rib:{{if $u.Fav}}{{(crew $u.Fav).Color}}{{else}}#34343f{{end}}">
             <span class="fp-face" data-fav-face>{{if $u.Fav}}{{face $u.Fav 40}}{{end}}</span>
             <span class="fp-name" data-fav-name>{{if $u.Fav}}<code>{{cname $u.Fav}}</code>{{else}}{{.T "none"}}{{end}}</span>
             <span class="fp-act">{{.T "pickCrew"}} {{icon "arrow-right" 14}}</span>

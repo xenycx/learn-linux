@@ -59,7 +59,9 @@ func (p *Profile) Rib(favColor string) string {
 	if favColor != "" {
 		return favColor
 	}
-	return "var(--nav)"
+	// A plain hex: html/template refuses var(...) in a style attribute
+	// (it prints ZgotmplZ), which hid banners and backgrounds.
+	return "#ffb547"
 }
 
 const personCols = `u.id, coalesce(u.handle, ''), u.name, coalesce(u.avatar, ''), u.avatar_kind, coalesce(u.fav_command, ''),

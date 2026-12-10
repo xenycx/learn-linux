@@ -651,7 +651,7 @@ func (s *Server) buildProfile(ctx context.Context, lang string, viewer *auth.Use
 		}
 		crews, _ := s.courseCrews(ctx)
 		for i, e := range entries {
-			ps := pathStation{Slug: e.Slug, Title: e.Title.Pick(lang), Index: i + 1, State: "later", Color: "var(--nav)"}
+			ps := pathStation{Slug: e.Slug, Title: e.Title.Pick(lang), Index: i + 1, State: "later", Color: "#ffb547"}
 			if cs := crews[e.ID]; len(cs) > 0 {
 				ps.Color = crew.Get(cs[0]).Color()
 			}
