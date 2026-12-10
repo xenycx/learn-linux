@@ -55,6 +55,16 @@ On Oracle days the lab panel has two modes: **SQL** (default) and **Terminal**. 
 - `vm.lock.json` `extras`: the disk's sha256. `scripts/fetch-vm.mjs` copies it from `out/` or accepts a file uploaded into `vm/`.
 - `internal/lab/oracle_e2e_test.go`: end to end check (`ORACLE_E2E=1`).
 
+## Prod
+
+Oracle runs as its own container next to RivetPanel on the server (not a RivetPanel app: its image apps are capped at 2 GiB):
+
+```bash
+sudo docker run -d --name learn-oracle --restart unless-stopped --network rivetpanel-apps --network-alias learn-oracle --memory 2560m -e ORACLE_PASSWORD='LettersAndDigits' -v learn-oracle-data:/opt/oracle/oradata gvenzl/oracle-free:23-slim-faststart
+```
+
+Then `ORACLE_URL=oracle://sys:LettersAndDigits@learn-oracle:1521/FREE` on the app, restart the app (it makes REMOTEPDB and tunes memory), and restart Oracle once (`sudo docker restart learn-oracle`): about 1.3 GB afterwards. `vm/oracle.erofs` goes into the app's workspace `vm/` folder.
+
 ## Local
 
 ```bash
