@@ -4844,3 +4844,53 @@ body[data-backdrop]::before { content: ''; position: fixed; inset: 0; z-index: -
 
 /* Lead: the bar crumbs have no room on phones; the menu covers them. */
 @media (max-width: 520px) { header.bar > .crumbs { display: none; } }
+
+/* ---------- selects: one dark dropdown list on every page ----------
+   Chrome 135+ lets the open list be styled (appearance: base-select).
+   Other browsers keep their own list, dark and with our colours. */
+select { color-scheme: dark; }
+select option, select optgroup { background-color: var(--raised); color: var(--text); }
+@supports (appearance: base-select) {
+	select:not([multiple]):not(#_), ::picker(select) { appearance: base-select; }
+	/* The arrow is a background, so long text is cut before it (clip at the content box). */
+	select:not([multiple]):not(#_) {
+		display: inline-flex; align-items: center; min-width: 0; white-space: nowrap;
+		overflow: clip; overflow-clip-margin: content-box;
+		padding-inline-end: 2.2rem; cursor: pointer; text-align: start;
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a3a2b3' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.8rem center; background-size: 12px;
+	}
+	select:not([multiple]):not(#_):open { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ffb547' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 15l6-6 6 6'/%3E%3C/svg%3E"); }
+	select:not([multiple]):disabled { cursor: not-allowed; }
+	select:not([multiple])::picker-icon { display: none; }
+	select:not([multiple]):open { border-color: var(--accent); }
+	::picker(select) {
+		box-sizing: border-box; min-width: anchor-size(width); max-height: min(22rem, 60vh); overflow-y: auto;
+		margin-block: 6px; padding: 4px;
+		background: var(--raised); color: var(--text);
+		border: 1px solid var(--rule-2); border-radius: var(--r-cell);
+		box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(0 0 0 / 0.25);
+		scrollbar-width: thin; scrollbar-color: var(--rule-2) transparent;
+		opacity: 0; translate: 0 -4px;
+		transition: opacity 0.14s var(--ease), translate 0.14s var(--ease), overlay 0.14s allow-discrete, display 0.14s allow-discrete;
+	}
+	select:open::picker(select) { opacity: 1; translate: 0 0; }
+	@starting-style { select:open::picker(select) { opacity: 0; translate: 0 -4px; } }
+	select option {
+		display: flex; align-items: center; gap: 10px;
+		padding: 0.5rem 0.7rem; border-radius: var(--r-ctl);
+		background: transparent; color: var(--text);
+		font: inherit; line-height: 1.35; cursor: pointer;
+		transition: background-color 0.1s;
+	}
+	select option::checkmark { order: 1; margin-inline-start: auto; content: "\2713"; color: var(--accent); font-size: 0.85em; }
+	select option:hover, select option:focus-visible { background: var(--raised-2); outline: none; }
+	select option:checked { background: color-mix(in oklab, var(--accent) 12%, transparent); color: var(--text); }
+	select option:checked:hover, select option:checked:focus-visible { background: color-mix(in oklab, var(--accent) 18%, transparent); }
+	select option:disabled { color: var(--faint); cursor: not-allowed; background: transparent; }
+	select optgroup { padding: 0; }
+	select legend { display: block; padding: 0.45rem 0.7rem 0.2rem; font-size: 0.75rem; font-weight: 600; color: var(--faint); }
+	select hr { border: 0; border-top: 1px solid var(--rule); margin: 4px 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+	::picker(select) { transition: none; }
+}
