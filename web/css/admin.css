@@ -64,9 +64,9 @@
 .aform { display: grid; gap: 12px; }
 .aform label { display: grid; gap: 5px; font-size: 13px; color: var(--quiet); }
 .aform label.check { display: flex; gap: 8px; align-items: center; color: var(--text); }
-.aform input:not([type=checkbox]), .aform textarea, .aform select, form.inline select {
+.aform input:not([type=checkbox]), .aform textarea, .aform select, form.inline select, .aiw input:not([type=checkbox]), .aiw select {
 	font: inherit; font-size: 14px; color: var(--text); background: var(--sunk); border: 1px solid var(--rule-2); border-radius: var(--r-ctl); padding: 8px 10px; width: 100%; box-sizing: border-box; }
-.aform input:focus-visible, .aform textarea:focus-visible, .aform select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.aform input:focus-visible, .aform textarea:focus-visible, .aform select:focus-visible, .aiw input:focus-visible, .aiw select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .aform input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
 .aform fieldset { border: 1px solid var(--rule); border-radius: var(--r-ctl); padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .aform legend { font-size: 13px; color: var(--quiet); padding: 0 4px; }
@@ -556,3 +556,41 @@ form.grant input { width: 110px; font: 600 14px/1 var(--mono); }
 .rr-acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 380px; }
 .rr-acts form { margin: 0; }
 @media (max-width: 900px) { .rrow { grid-template-columns: 1fr; } .rr-acts { justify-content: flex-start; max-width: none; } }
+
+/* Lead: add provider dialog */
+.aim-phead { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+dialog.aiw { width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid var(--rule-2); border-radius: var(--r-sheet, 14px); background: var(--raised); color: var(--text); overflow: auto; }
+dialog.aiw::backdrop { background: rgb(5 5 8 / 0.6); backdrop-filter: blur(2px); }
+.aiw form { display: grid; gap: 0; }
+.aiw-head { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-bottom: 1px solid var(--rule); position: sticky; top: 0; background: var(--raised); z-index: 1; }
+.aiw-head h2 { margin: 0; font-size: 1.1rem; }
+.aiw-steps { display: flex; gap: 6px; margin: 0 auto 0 0; padding: 0; list-style: none; counter-reset: s; }
+.aiw-steps li { counter-increment: s; font-size: 12px; color: var(--faint); display: flex; align-items: center; gap: 5px; }
+.aiw-steps li::before { content: counter(s); display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--rule-2); font-size: 11px; }
+.aiw-steps li + li::after { order: -1; content: ""; width: 14px; height: 1px; background: var(--rule-2); }
+.aiw-steps li.on { color: var(--text); }
+.aiw-steps li.on::before { border-color: var(--accent); color: var(--accent); }
+.aiw-steps li.done::before { content: "\2713"; border-color: var(--ok); color: var(--ok); }
+.aiw-step { display: grid; gap: 14px; padding: 18px; }
+.aiw-step label { display: grid; gap: 6px; }
+.aiw-step label small { color: var(--faint); font-weight: 400; }
+.aiw-lead { margin: 0; font-size: 1rem; }
+.aiw-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.aiw-preset { display: grid; gap: 4px; text-align: left; padding: 12px 14px; border: 1px solid var(--rule-2); border-radius: var(--r-cell); background: var(--raised-2); color: var(--text); font: inherit; cursor: pointer; }
+.aiw-preset small { color: var(--quiet); font-size: 12px; line-height: 1.35; }
+.aiw-preset:hover { border-color: color-mix(in oklab, var(--accent) 55%, var(--rule-2)); }
+.aiw-preset:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.aiw-how { margin: 0; padding-left: 20px; display: grid; gap: 4px; color: var(--quiet); }
+.aiw-how a { color: var(--accent); }
+.aiw-err { margin: 0; color: var(--bad); }
+.aiw-price { margin: 0; color: var(--quiet); font-size: 13px; }
+.aiw-more summary { cursor: pointer; color: var(--quiet); font-size: 13px; width: max-content; }
+.aiw-more[open] summary { margin-bottom: 12px; }
+.aiw-more { display: block; }
+.aiw-more .grid2, .aiw-more .grid3 { margin-bottom: 10px; }
+.aiw-foot { display: flex; justify-content: space-between; gap: 10px; padding-top: 4px; }
+@media (max-width: 520px) { .aiw-steps { display: none; } }
+.aiw [hidden] { display: none !important; }
+.aiw-preset { align-content: start; }
+.aiw-step select, .aiw-step input { width: 100%; min-width: 0; max-width: 100%; }
+.aiw-step { min-width: 0; }

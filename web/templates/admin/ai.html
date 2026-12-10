@@ -25,20 +25,13 @@
 </section>
 
 <section class="panel" aria-labelledby="aim-prov-h">
-  <h2 id="aim-prov-h">Providers <span class="count">{{len $d.Providers}} added</span></h2>
+  <div class="aim-phead"><h2 id="aim-prov-h">Providers <span class="count">{{len $d.Providers}} added</span></h2>
+    <button type="button" class="btn go" id="aiw-open">{{icon "plus" 16}} Add provider</button></div>
   <ul class="aim-list">
     {{template "aim-row" (dict "P" $d.Env "R" $r)}}
     {{range $d.Providers}}{{template "aim-row" (dict "P" . "R" $r)}}{{end}}
   </ul>
-  {{if not $d.Providers}}<p class="dim small">No providers added yet. Add one below, for example Claude.</p>{{end}}
-</section>
-
-<section class="panel" aria-labelledby="aim-add-h">
-  <h2 id="aim-add-h">{{icon "plus" 16}} Add provider</h2>
-  <form method="post" action="/admin/ai/providers" class="aform" autocomplete="off">
-    {{template "aim-fields" (dict "New" true)}}
-    <button class="btn">Add provider</button>
-  </form>
+  {{if not $d.Providers}}<p class="dim small">No providers added yet. Press Add provider, for example for Claude.</p>{{end}}
 </section>
 
 <section class="panel" aria-labelledby="aim-spend-h">
@@ -55,6 +48,61 @@
   </table></div>
   {{else}}<div class="aempty">{{icon "activity" 20}}<b>No AI calls in the last 24 hours.</b></div>{{end}}
 </section>
+
+<dialog class="aiw" id="aiw" aria-labelledby="aiw-h">
+  <form method="post" action="/admin/ai/providers" autocomplete="off" id="aiw-form">
+    <header class="aiw-head">
+      <h2 id="aiw-h">Add a provider</h2>
+      <ol class="aiw-steps" aria-label="Steps"><li data-s="1">Provider</li><li data-s="2">Key</li><li data-s="3">Model</li></ol>
+      <button type="button" class="btn small plain" data-aiw-close aria-label="Close">{{icon "x" 16}}</button>
+    </header>
+
+    <section class="aiw-step" data-step="1">
+      <p class="aiw-lead">Which company runs the model?</p>
+      <div class="aiw-presets">{{range $d.Presets}}
+        <button type="button" class="aiw-preset" data-preset="{{.ID}}"><b>{{.Label}}</b>{{with .Note}}<small>{{.}}</small>{{end}}</button>{{end}}
+      </div>
+    </section>
+
+    <section class="aiw-step" data-step="2" hidden>
+      <p class="aiw-lead">Paste your API key for <b data-aiw-label></b>.</p>
+      <ol class="aiw-how">
+        <li data-aiw-keyurl-li>Open <a data-aiw-keyurl target="_blank" rel="noopener noreferrer">the key page</a> and make a new key.</li>
+        <li>Copy it and paste it here. It is kept on the server and only shown masked.</li>
+      </ol>
+      <label class="aiw-custom" hidden>Server address <small>the OpenAI compatible base, for example http://localhost:11434/v1</small>
+        <input name="base_url" type="url" class="mono" spellcheck="false"></label>
+      <label>API key<input name="api_key" type="password" class="mono" autocomplete="new-password" spellcheck="false" required></label>
+      <p class="aiw-err" role="alert" hidden></p>
+      <div class="aiw-foot"><button type="button" class="btn plain" data-aiw-back>{{icon "arrow-left" 14}} Back</button>
+        <button type="button" class="btn go" data-aiw-load>Check key and load models {{icon "arrow-right" 14}}</button></div>
+    </section>
+
+    <section class="aiw-step" data-step="3" hidden>
+      <p class="aiw-lead">Pick a model. The key works.</p>
+      <input type="search" class="aiw-filter" placeholder="Filter models, for example sonnet" aria-label="Filter models" hidden>
+      <label>Model<select name="model" class="mono" required></select></label>
+      <p class="aiw-price mono" aria-live="polite"></p>
+      <details class="aiw-more"><summary>Name and prices</summary>
+        <div class="grid2">
+          <label>Name <small>shown in this admin only</small><input name="name" required maxlength="60"></label>
+          <label>Kind<input class="mono" data-aiw-kind readonly tabindex="-1"></label>
+        </div>
+        <div class="grid3">
+          <label>Price in <small>USD per 1M</small><input name="price_in" inputmode="decimal" class="mono"></label>
+          <label>Price cached <small>USD per 1M</small><input name="price_cached" inputmode="decimal" class="mono"></label>
+          <label>Price out <small>USD per 1M</small><input name="price_out" inputmode="decimal" class="mono"></label>
+        </div>
+        <p class="dim small">Prices come from the public OpenRouter price list and only feed the spend numbers here. Change them if your deal differs.</p>
+      </details>
+      <input type="hidden" name="kind">
+      <div class="aiw-foot"><button type="button" class="btn plain" data-aiw-back>{{icon "arrow-left" 14}} Back</button>
+        <button class="btn go">Add provider</button></div>
+    </section>
+  </form>
+</dialog>
+<script id="aiw-presets" type="application/json">{{json $d.Presets}}</script>
+<script type="module" src="{{call .Assets "aiadd.js"}}"></script>
 {{end}}
 
 {{define "aim-row"}}{{$p := .P}}{{$r := .R}}

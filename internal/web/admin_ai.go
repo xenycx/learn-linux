@@ -7,6 +7,7 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -26,6 +27,7 @@ func (s *Server) adminAIRoutes() {
 	m.HandleFunc("POST /admin/ai/providers/{id}", s.admin(s.adminAIProviderSave))
 	m.HandleFunc("POST /admin/ai/providers/{id}/delete", s.admin(s.adminAIProviderDelete))
 	m.HandleFunc("POST /admin/ai/providers/{id}/test", s.admin(s.adminAIProviderTest))
+	m.HandleFunc("POST /admin/ai/models", s.admin(s.adminAIModels))
 }
 
 // aiTest is the last Test result of a provider, kept in memory.
@@ -101,7 +103,7 @@ func (s *Server) adminAI(w http.ResponseWriter, r *http.Request) {
 	}
 	qs := r.URL.Query()
 	s.render(w, r, 200, "admin/ai", Page{Lang: "en", Title: "AI models · admin", Data: map[string]any{
-		"Env": env, "Providers": rows, "Routes": routes, "Spend": spend, "Total": total,
+		"Env": env, "Providers": rows, "Routes": routes, "Spend": spend, "Total": total, "Presets": ai.Presets,
 		"Flash": qs.Get("done"), "Err": qs.Get("err"), "Fake": s.Cfg.AIFake,
 	}})
 }
@@ -313,4 +315,48 @@ func (s *Server) adminAIProviderTest(w http.ResponseWriter, r *http.Request) {
 	aiTests.m[id] = res
 	aiTests.Unlock()
 	http.Redirect(w, r, "/admin/ai#prov-"+strconv.Itoa(id), http.StatusSeeOther)
+}
+
+// adminAIModels lists the models a key can use, with prices, for the add
+// dialog. JSON in: preset, base, key. The key is only used for this call.
+func (s *Server) adminAIModels(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Preset string `json:"preset"`
+		Base   string `json:"base"`
+		Key    string `json:"key"`
+	}
+	if !readJSON(w, r, &b) {
+		return
+	}
+	reply := func(code int, v any) {
+		w.Header().Set("content-type", "application/json")
+		w.WriteHeader(code)
+		_ = json.NewEncoder(w).Encode(v)
+	}
+	p := ai.PresetByID(b.Preset)
+	b.Key, b.Base = strings.TrimSpace(b.Key), strings.TrimSpace(b.Base)
+	switch {
+	case p == nil:
+		reply(400, map[string]string{"error": "Pick a provider first."})
+		return
+	case b.Key == "":
+		reply(400, map[string]string{"error": "Paste the API key first."})
+		return
+	case b.Base != "" && !strings.HasPrefix(b.Base, "https://") && !strings.HasPrefix(b.Base, "http://"):
+		reply(400, map[string]string{"error": "The base URL must start with https://."})
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	list, err := ai.ListModels(ctx, *p, b.Base, b.Key)
+	if err != nil {
+		msg := err.Error()
+		msg = strings.ToUpper(msg[:1]) + msg[1:] + "."
+		if strings.Contains(msg, "did not accept") {
+			msg = "The provider did not accept this key. Check that you copied all of it."
+		}
+		reply(200, map[string]string{"error": msg})
+		return
+	}
+	reply(200, map[string]any{"models": list})
 }
