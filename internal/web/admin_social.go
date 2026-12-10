@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -19,6 +20,7 @@ func (s *Server) adminSocialRoutes() {
 	m.HandleFunc("POST /admin/users/{id}/{action}", s.admin(s.adminUserAction))
 	m.HandleFunc("GET /admin/reports", s.admin(s.adminReports))
 	m.HandleFunc("POST /admin/reports/{id}/{action}", s.admin(s.adminReportAction))
+	m.HandleFunc("POST /admin/reports/{id}/act/{action}", s.admin(s.adminReportModerate))
 	m.HandleFunc("GET /admin/certs", s.admin(s.adminCerts))
 	m.HandleFunc("POST /admin/certs/{id}/{action}", s.admin(s.adminCertAction))
 	m.HandleFunc("POST /admin/certs/issue", s.admin(s.adminCertIssue))
@@ -134,28 +136,51 @@ func (s *Server) adminUser(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) notFoundAdmin(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) }
 
+// userModeration runs one moderation action on a learner. ok is false for
+// an action it does not know.
+func (s *Server) userModeration(ctx context.Context, id, act string) (ok bool, err error) {
+	var q string
+	switch act {
+	case "ban":
+		q = `update users set social_banned = true where id = $1`
+	case "unban":
+		q = `update users set social_banned = false where id = $1`
+	case "hide-bio":
+		q = `update users set bio = null, location = null where id = $1`
+	case "reset-name":
+		q = `update users set name = coalesce(handle, 'learner') where id = $1`
+	case "hide-profile":
+		set := social.LoadSettings(ctx, s.DB, id)
+		set.Profile = false
+		return true, social.SaveSettings(ctx, s.DB, id, set)
+	default:
+		return false, nil
+	}
+	if _, err := s.DB.Exec(ctx, q, id); err != nil {
+		return true, err
+	}
+	if act == "ban" || act == "unban" {
+		set := social.LoadSettings(ctx, s.DB, id)
+		_ = social.SaveSettings(ctx, s.DB, id, set) // re-marks public events
+	}
+	return true, nil
+}
+
 func (s *Server) adminUserAction(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := r.PathValue("id")
 	act := r.PathValue("action")
-	var q string
-	var args []any
-	switch act {
-	case "ban":
-		q, args = `update users set social_banned = true where id = $1`, []any{id}
-	case "unban":
-		q, args = `update users set social_banned = false where id = $1`, []any{id}
-	case "hide-bio":
-		q, args = `update users set bio = null, location = null where id = $1`, []any{id}
-	case "reset-name":
-		q, args = `update users set name = coalesce(handle, 'learner') where id = $1`, []any{id}
-	case "hide-profile":
-		set := social.LoadSettings(ctx, s.DB, id)
-		set.Profile = false
-		if err := social.SaveSettings(ctx, s.DB, id, set); err != nil {
+	if ok, err := s.userModeration(ctx, id, act); ok {
+		if err != nil {
 			s.fail(w, r, err)
 			return
 		}
+		http.Redirect(w, r, "/admin/users/"+id+"?done="+act, http.StatusSeeOther)
+		return
+	}
+	var q string
+	var args []any
+	switch act {
 	case "coins":
 		n, err := strconv.Atoi(strings.TrimSpace(r.FormValue("n")))
 		if err != nil || n == 0 || n < -100000 || n > 100000 {
@@ -184,10 +209,6 @@ func (s *Server) adminUserAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if act == "ban" || act == "unban" {
-		set := social.LoadSettings(ctx, s.DB, id)
-		_ = social.SaveSettings(ctx, s.DB, id, set) // re-marks public events
-	}
 	http.Redirect(w, r, "/admin/users/"+id+"?done="+act, http.StatusSeeOther)
 }
 
@@ -201,13 +222,23 @@ type adminReport struct {
 	Reason     string
 	Status     string
 	At         time.Time
+	// The reported learner as they are now (profile reports only).
+	Found    bool
+	Bio      string
+	Location string
+	Banned   bool
+	Public   bool
+	Avatar   string
+	Others   int // other open reports about the same learner
 }
 
 func (s *Server) adminReports(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	rows, err := s.DB.Query(ctx, `select r.id, coalesce(ru.handle, ru.email, 'filter'), r.target_kind, r.target_id, r.reason, r.status, r.created_at,
-		coalesce(tu.name, ''), coalesce(tu.handle, '')
-		from reports r left join users ru on ru.id = r.reporter left join users tu on tu.id = r.target_id
+		coalesce(tu.name, ''), coalesce(tu.handle, ''), tu.id is not null, coalesce(tu.bio, ''), coalesce(tu.location, ''),
+		coalesce(tu.social_banned, false), coalesce(tu.avatar, ''),
+		(select count(*) from reports o where o.target_id = r.target_id and o.target_kind = r.target_kind and o.status = 'open' and o.id <> r.id)::int
+		from reports r left join users ru on ru.id = r.reporter left join users tu on tu.id = r.target_id and r.target_kind = 'profile'
 		order by (r.status = 'open') desc, r.id desc limit 200`)
 	if err != nil {
 		s.fail(w, r, err)
@@ -217,13 +248,49 @@ func (s *Server) adminReports(w http.ResponseWriter, r *http.Request) {
 	var list []adminReport
 	for rows.Next() {
 		var a adminReport
-		if err := rows.Scan(&a.ID, &a.Reporter, &a.Kind, &a.Target, &a.Reason, &a.Status, &a.At, &a.TargetName, &a.Handle); err != nil {
+		if err := rows.Scan(&a.ID, &a.Reporter, &a.Kind, &a.Target, &a.Reason, &a.Status, &a.At, &a.TargetName, &a.Handle,
+			&a.Found, &a.Bio, &a.Location, &a.Banned, &a.Avatar, &a.Others); err != nil {
 			s.fail(w, r, err)
 			return
 		}
 		list = append(list, a)
 	}
-	s.render(w, r, 200, "admin/reports", Page{Lang: "en", Title: "Reports · admin", Data: map[string]any{"Reports": list}})
+	rows.Close()
+	for i := range list {
+		if list[i].Found {
+			list[i].Public = social.LoadSettings(ctx, s.DB, list[i].Target).Profile
+		}
+	}
+	done := map[string]string{"ban": "Learner banned from social. Report closed.", "hide-bio": "Bio and location removed. Report closed.",
+		"reset-name": "Name reset to the handle. Report closed.", "hide-profile": "Profile made private. Report closed.", "close": "Report closed, nothing changed."}[r.URL.Query().Get("done")]
+	s.render(w, r, 200, "admin/reports", Page{Lang: "en", Title: "Reports · admin", Data: map[string]any{"Reports": list, "Done": done}})
+}
+
+// adminReportModerate runs a learner action from a report row and closes
+// the report: POST /admin/reports/{id}/act/{action}.
+func (s *Server) adminReportModerate(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id, _ := strconv.Atoi(r.PathValue("id"))
+	act := r.PathValue("action")
+	if act != "ban" && act != "hide-bio" && act != "reset-name" && act != "hide-profile" {
+		http.Error(w, "unknown action", http.StatusBadRequest)
+		return
+	}
+	var target, kind string
+	if err := s.DB.QueryRow(ctx, `select target_id, target_kind from reports where id = $1`, id).Scan(&target, &kind); err != nil || kind != "profile" {
+		http.Error(w, "report not found", http.StatusNotFound)
+		return
+	}
+	if _, err := s.userModeration(ctx, target, act); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	// The action answers every open report about this learner.
+	if _, err := s.DB.Exec(ctx, `update reports set status = 'closed' where target_kind = 'profile' and target_id = $1 and status = 'open'`, target); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/admin/reports?done="+act, http.StatusSeeOther)
 }
 
 func (s *Server) adminReportAction(w http.ResponseWriter, r *http.Request) {
@@ -234,6 +301,10 @@ func (s *Server) adminReportAction(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err := s.DB.Exec(r.Context(), `update reports set status = $2 where id = $1`, id, st); err != nil {
 		s.fail(w, r, err)
+		return
+	}
+	if st == "closed" {
+		http.Redirect(w, r, "/admin/reports?done=close", http.StatusSeeOther)
 		return
 	}
 	http.Redirect(w, r, "/admin/reports", http.StatusSeeOther)

@@ -538,3 +538,21 @@ form.grant input { width: 110px; font: 600 14px/1 var(--mono); }
 /* F: review items (learner page course meter, learner filter chips) */
 .f-meter { display: block; width: 120px; }
 .f-chips { margin: 0 0 1rem; }
+
+/* Lead: report rows with actions */
+.rlist { list-style: none; margin: 0; padding: 0; display: grid; }
+.rrow { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr) auto; gap: 12px 20px; align-items: start; padding: 14px 4px; border-top: 1px solid var(--rule); }
+.rrow:first-child { border-top: 0; }
+.rrow.done { opacity: 0.6; }
+.rr-who { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+.rr-ava { width: 36px; height: 36px; border-radius: 50%; flex: none; object-fit: cover; display: grid; place-items: center; background: var(--raised-2); color: var(--quiet); }
+.rr-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.rr-body { min-width: 0; }
+.rr-reason { margin: 0; overflow-wrap: anywhere; }
+.rr-meta { margin: 4px 0 0; font-size: 0.8rem; }
+.rr-now { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; margin: 8px 0 0; padding: 8px 10px; background: var(--sunk); border-radius: var(--r-ctl); font-size: 0.88rem; }
+.rr-now dt { color: var(--faint); }
+.rr-now dd { margin: 0; overflow-wrap: anywhere; }
+.rr-acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 380px; }
+.rr-acts form { margin: 0; }
+@media (max-width: 900px) { .rrow { grid-template-columns: 1fr; } .rr-acts { justify-content: flex-start; max-width: none; } }

@@ -199,7 +199,14 @@ func (s *Server) settingsPost(w http.ResponseWriter, r *http.Request, lang strin
 		}
 		// Words on the filter list go to the admin instead of showing.
 		if social.Flagged(fl.Name) || social.Flagged(fl.Bio) || social.Flagged(fl.Location) {
-			_, _ = s.DB.Exec(ctx, `insert into reports (reporter, target_kind, target_id, reason) values (null, 'profile', $1, 'word filter')`, u.ID)
+			// Keep the blocked text in the report, so the admin sees what was tried.
+			var hit []string
+			for _, x := range [][2]string{{"name", fl.Name}, {"bio", fl.Bio}, {"location", fl.Location}} {
+				if social.Flagged(x[1]) {
+					hit = append(hit, x[0]+": \""+cutRunes(x[1], 160)+"\"")
+				}
+			}
+			_, _ = s.DB.Exec(ctx, `insert into reports (reporter, target_kind, target_id, reason) values (null, 'profile', $1, $2)`, u.ID, "word filter, "+strings.Join(hit, "; "))
 			fl.Bio = ""
 			if social.Flagged(fl.Name) {
 				fl.Name = u.Name
@@ -211,7 +218,7 @@ func (s *Server) settingsPost(w http.ResponseWriter, r *http.Request, lang strin
 		links, badL := social.CleanLinks(f["link"])
 		interests, badI := social.CleanInterests(f["interest"], f.Get("interest_own"))
 		if badL+badI > 0 {
-			_, _ = s.DB.Exec(ctx, `insert into reports (reporter, target_kind, target_id, reason) values (null, 'profile', $1, 'word filter')`, u.ID)
+			_, _ = s.DB.Exec(ctx, `insert into reports (reporter, target_kind, target_id, reason) values (null, 'profile', $1, 'word filter, links or interests')`, u.ID)
 		}
 		err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
 			if err := social.SaveFields(ctx, tx, u.ID, fl); err != nil {
@@ -1259,4 +1266,13 @@ func (s *Server) streakRiskNote(ctx context.Context, userID string) {
 	if !had {
 		_ = social.Notify(ctx, s.DB, userID, social.NStreakRisk, map[string]any{"streak": v.Current, "day": today.Format("2006-01-02")})
 	}
+}
+
+// cutRunes keeps at most n runes of s.
+func cutRunes(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return string(r[:n]) + "..."
 }

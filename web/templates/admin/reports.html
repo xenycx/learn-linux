@@ -1,18 +1,47 @@
 {{define "crumbs"}}<nav class="crumbs" aria-label="Breadcrumb"><a href="/admin">Admin</a></nav>{{end}}
 {{define "main"}}{{$d := .Data}}
-<div class="ahead"><div><h1>Reports <span class="count">{{len $d.Reports}}</span></h1><p class="sub">From learners and from the word filter. Open ones first.</p></div></div>
+<div class="ahead"><div><h1>Reports <span class="count">{{len $d.Reports}}</span></h1><p class="sub">From learners and from the word filter. Open ones first. An action fixes the profile and closes every open report about that learner.</p></div></div>
+{{template "flash" $d.Done}}
 <section class="panel">
 {{if $d.Reports}}
-<div class="twrap"><table class="atable">
-  <thead><tr><th>#</th><th>About</th><th>Reason</th><th>By</th><th>When</th><th>Status</th><th></th></tr></thead>
-  <tbody>{{range $d.Reports}}<tr>
-    <td class="mono">{{.ID}}</td>
-    <td>{{if .Handle}}<a href="/admin/users/{{.Target}}">{{or .TargetName .Handle}}</a> <span class="dim mono">@{{.Handle}}</span>{{else}}<span class="mono">{{.Kind}} {{.Target}}</span>{{end}}</td>
-    <td>{{.Reason}}</td><td class="mono dim">{{.Reporter}}</td><td class="mono dim">{{when .At}}</td>
-    <td>{{template "status" .Status}}</td>
-    <td class="r">{{if eq .Status "open"}}<form method="post" action="/admin/reports/{{.ID}}/close"><button class="btn small">Close</button></form>{{else}}<form method="post" action="/admin/reports/{{.ID}}/reopen"><button class="btn small">Reopen</button></form>{{end}}</td>
-  </tr>{{end}}</tbody>
-</table></div>
-{{else}}<div class="aempty">{{icon "check" 20}}<b>No reports.</b></div>{{end}}
+<ul class="rlist">{{range $d.Reports}}
+  <li class="rrow{{if ne .Status "open"}} done{{end}}">
+    <div class="rr-who">
+      {{if .Found}}
+        {{if .Avatar}}<img class="rr-ava" src="{{.Avatar}}" alt="" referrerpolicy="no-referrer">{{else}}<span class="rr-ava">{{icon "user" 18}}</span>{{end}}
+        <div>
+          <a href="/admin/users/{{.Target}}"><b>{{or .TargetName .Handle "learner"}}</b></a>{{with .Handle}} <span class="dim mono">@{{.}}</span>{{end}}
+          <div class="rr-tags">
+            {{if .Banned}}<span class="st st-failed">banned</span>{{end}}
+            {{if .Public}}<span class="st st-published">public</span>{{else}}<span class="st">private</span>{{end}}
+            {{if .Others}}<span class="st st-queued">+{{.Others}} open</span>{{end}}
+          </div>
+        </div>
+      {{else}}<span class="mono dim">{{.Kind}} {{.Target}}</span>{{end}}
+    </div>
+    <div class="rr-body">
+      <p class="rr-reason">{{.Reason}}</p>
+      <p class="rr-meta mono dim">#{{.ID}} · by {{.Reporter}} · {{when .At}} · {{template "status" .Status}}</p>
+      {{if .Found}}{{if or .Bio .Location}}<dl class="rr-now">
+        {{with .Bio}}<dt>Bio now</dt><dd>{{.}}</dd>{{end}}
+        {{with .Location}}<dt>Location now</dt><dd>{{.}}</dd>{{end}}
+      </dl>{{end}}{{end}}
+    </div>
+    <div class="rr-acts">
+      {{if eq .Status "open"}}
+        {{if .Found}}
+        <form method="post" action="/admin/reports/{{.ID}}/act/hide-bio"><button class="btn small" {{if not (or .Bio .Location)}}disabled title="No bio or location to remove"{{end}}>Remove bio</button></form>
+        <form method="post" action="/admin/reports/{{.ID}}/act/reset-name"><button class="btn small">Reset name</button></form>
+        <form method="post" action="/admin/reports/{{.ID}}/act/hide-profile"><button class="btn small" {{if not .Public}}disabled title="Already private"{{end}}>Make private</button></form>
+        <form method="post" action="/admin/reports/{{.ID}}/act/ban" data-confirm="Ban {{or .TargetName .Handle "this learner"}} from social?" data-confirm-body="They keep learning, but disappear from feeds, boards and people lists. Lift the ban on their learner page." data-confirm-yes="Ban" data-danger><button class="btn small danger" {{if .Banned}}disabled title="Already banned"{{end}}>Ban</button></form>
+        {{end}}
+        <form method="post" action="/admin/reports/{{.ID}}/close"><button class="btn small plain">Dismiss</button></form>
+      {{else}}
+        <form method="post" action="/admin/reports/{{.ID}}/reopen"><button class="btn small plain">Reopen</button></form>
+      {{end}}
+    </div>
+  </li>{{end}}
+</ul>
+{{else}}<div class="aempty">{{icon "check" 20}}<b>No reports.</b><span class="dim">Learners can report a public profile, and the word filter reports blocked words in names and bios.</span></div>{{end}}
 </section>
 {{end}}
