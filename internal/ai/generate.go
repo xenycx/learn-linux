@@ -213,11 +213,11 @@ func (d Deps) memoryFor(ctx context.Context, courseID, dayNo int, prereqIDs []in
 	return known, recent, nil
 }
 
-func (d Deps) verify(ctx context.Context, r Run, wb *workbook.Workbook) (*Result, error) {
+func (d Deps) verify(ctx context.Context, r Run, wb *workbook.Workbook, pack Pack) (*Result, error) {
 	if d.Lab == nil {
 		return nil, errors.New("no lab configured")
 	}
-	return d.Lab.Verify(ctx, wb, r.events())
+	return d.Lab.Verify(pack.labCtx(ctx), wb, r.events())
 }
 
 // WriteDay writes one day, checks it in the lab (repairs up to 3 times),
@@ -301,7 +301,7 @@ func (d Deps) WriteDay(ctx context.Context, r Run, dayID int) (map[string]any, e
 			return nil, err
 		}
 		r.Log("  verifying in the lab (attempt %d)…", attempt+1)
-		if result, err = d.verify(ctx, r, wb); err != nil {
+		if result, err = d.verify(ctx, r, wb, pack); err != nil {
 			return nil, err
 		}
 		if result.OK || attempt == MaxRepairs {
@@ -860,7 +860,7 @@ func (d Deps) WriteReview(ctx context.Context, r Run, reviewID int) error {
 			continue
 		}
 		wb = Plain(parsed)
-		res, err := d.verify(ctx, r, wb)
+		res, err := d.verify(ctx, r, wb, pack)
 		if err != nil {
 			return err
 		}
@@ -1054,7 +1054,7 @@ func (d Deps) WritePlacementBank(ctx context.Context, r Run, courseID int) (map[
 			break
 		}
 		r.Log("  checking %d task(s) in the lab (attempt %d)…", len(bank.Tasks), attempt+1)
-		res, err := d.verify(ctx, r, tasksWorkbook(bank))
+		res, err := d.verify(ctx, r, tasksWorkbook(bank), pack)
 		if err != nil {
 			return nil, err
 		}

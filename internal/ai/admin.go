@@ -206,7 +206,7 @@ type Check struct {
 // CheckWorkbook runs one exercise (only != "") or every exercise and example
 // of a workbook in fresh lab VMs. Nothing is saved. A bad workbook gives a
 // *SchemaError, a busy lab gives ErrLabBusy.
-func (d Deps) CheckWorkbook(ctx context.Context, raw json.RawMessage, only string) (*Check, error) {
+func (d Deps) CheckWorkbook(ctx context.Context, courseID int, raw json.RawMessage, only string) (*Check, error) {
 	wb, err := parseWorkbook(raw, "workbook")
 	if err != nil {
 		return nil, err
@@ -234,7 +234,8 @@ func (d Deps) CheckWorkbook(ctx context.Context, raw json.RawMessage, only strin
 		return nil, ErrLabBusy
 	}
 	var lines []string
-	res, err := d.Lab.Verify(ctx, wb, NewRun(0, func(s string) { lines = append(lines, strings.TrimSpace(s)) }, nil).events())
+	_, pack := d.subjectOfCourse(ctx, courseID)
+	res, err := d.Lab.Verify(pack.labCtx(ctx), wb, NewRun(0, func(s string) { lines = append(lines, strings.TrimSpace(s)) }, nil).events())
 	if err != nil {
 		return nil, err
 	}

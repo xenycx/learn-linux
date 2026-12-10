@@ -278,7 +278,11 @@ func (s *Server) adminDayCheck(w http.ResponseWriter, r *http.Request) {
 		jsonMsg(w, 503, "The lab is not running in this server.")
 		return
 	}
-	res, err := s.AI.CheckWorkbook(r.Context(), body.Workbook, body.Exercise)
+	var courseID int
+	if id, err := strconv.Atoi(r.PathValue("id")); err == nil {
+		_ = s.DB.QueryRow(r.Context(), `select course_id from course_days where id = $1`, id).Scan(&courseID)
+	}
+	res, err := s.AI.CheckWorkbook(r.Context(), courseID, body.Workbook, body.Exercise)
 	var se *ai.SchemaError
 	switch {
 	case errors.As(err, &se):

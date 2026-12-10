@@ -5037,3 +5037,636 @@ button.bd-art { position: relative; width: 100%; padding: 0; border: 0; border-b
 button.bd-art > span { position: absolute; right: 0.5rem; bottom: 0.45rem; display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.15rem 0.5rem; border-radius: 999px; background: color-mix(in oklab, var(--ground) 80%, transparent); color: var(--quiet); font-size: 0.74rem; opacity: 0; transition: opacity 0.2s var(--ease); }
 button.bd-art:hover > span, button.bd-art:focus-visible > span, button.bd-art[aria-pressed='true'] > span { opacity: 1; }
 button.bd-art[aria-pressed='true'] > span { background: var(--nav); color: #111; }
+
+/* ---------- SQL window (Oracle days, web/js/sqlws.ts) ---------- */
+@media (min-width: 1081px) {
+	.day-grid.sql-mode {
+		grid-template-columns: minmax(0, 1fr) var(--dock-w, minmax(560px, 54%));
+	}
+}
+.sqw-mode {
+	display: flex;
+	gap: 2px;
+	padding: 2px;
+	background: var(--ground);
+	border: 1px solid var(--rule);
+	border-radius: var(--r-ctl);
+}
+.sqw-mode button {
+	padding: 0.38rem 0.65rem;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: var(--faint);
+	font: 600 0.74rem/1 var(--mono);
+	cursor: pointer;
+}
+.sqw-mode button:hover {
+	color: var(--text);
+}
+.sqw-mode button[aria-selected='true'] {
+	background: var(--raised-2);
+	color: var(--text);
+	box-shadow: inset 0 -2px 0 var(--accent);
+}
+.dock.sql .dock-head .who {
+	display: none;
+}
+.term[hidden],
+.sqlws[hidden] {
+	display: none;
+}
+.sqlws {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	background: var(--sunk);
+	font: 400 0.8rem/1.45 var(--mono);
+}
+.sqw-tabs {
+	display: flex;
+	align-items: flex-end;
+	gap: 2px;
+	padding: 6px 8px 0;
+	background: var(--ground);
+	border-bottom: 1px solid var(--rule);
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.sqw-tab {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	max-width: 190px;
+	padding: 6px 6px 6px 9px;
+	border: 1px solid transparent;
+	border-bottom: 0;
+	border-radius: 6px 6px 0 0;
+	color: var(--faint);
+	white-space: nowrap;
+	cursor: pointer;
+}
+.sqw-tab:hover {
+	color: var(--text);
+	background: var(--raised);
+}
+.sqw-tab.on {
+	margin-bottom: -1px;
+	padding-bottom: 7px;
+	border-color: var(--rule);
+	background: var(--sunk);
+	color: var(--text);
+}
+.sqw-tab .nm {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	outline: none;
+}
+.sqw-tab .nm[contenteditable='plaintext-only'] {
+	text-overflow: clip;
+	box-shadow: 0 1px 0 var(--accent);
+}
+.sqw-tab .db {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 16px;
+	height: 16px;
+	border-radius: 4px;
+	font-size: 0.6rem;
+	font-weight: 700;
+	background: color-mix(in oklab, var(--accent) 20%, transparent);
+	color: var(--accent);
+}
+.sqw-tab .db.remote,
+.sqw-db button[aria-checked='true'][data-db='remote'] {
+	background: color-mix(in oklab, var(--network) 20%, transparent);
+	color: var(--network);
+}
+.sqw-tab .x,
+.sqw-add {
+	display: grid;
+	place-items: center;
+	flex: none;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: var(--faint);
+	cursor: pointer;
+}
+.sqw-tab .x {
+	width: 18px;
+	height: 18px;
+	opacity: 0;
+}
+.sqw-tab:hover .x,
+.sqw-tab.on .x,
+.sqw-tab .x:focus-visible {
+	opacity: 1;
+}
+.sqw-add {
+	width: 28px;
+	height: 28px;
+	margin: 0 0 3px 2px;
+}
+.sqw-tab .x:hover,
+.sqw-add:hover {
+	background: var(--raised-2);
+	color: var(--text);
+}
+.sqw-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 8px;
+	border-bottom: 1px solid var(--rule);
+}
+.sqw-bar .btn.small {
+	min-height: 30px;
+	padding: 0 0.6rem;
+	font-size: 0.8rem;
+}
+.sqw-run kbd {
+	margin-left: 2px;
+	font: 600 0.64rem/1 var(--mono);
+	opacity: 0.65;
+}
+.sqlws.busy .sqw-run {
+	opacity: 0.55;
+}
+.sqw-db {
+	display: flex;
+	border: 1px solid var(--rule-2);
+	border-radius: var(--r-ctl);
+	overflow: hidden;
+}
+.sqw-db button {
+	padding: 0.45rem 0.55rem;
+	border: 0;
+	background: none;
+	color: var(--faint);
+	font: 600 0.68rem/1 var(--mono);
+	cursor: pointer;
+}
+.sqw-db button:hover {
+	color: var(--text);
+}
+.sqw-db button[aria-checked='true'][data-db='lab'] {
+	background: color-mix(in oklab, var(--accent) 20%, transparent);
+	color: var(--accent);
+}
+.sqw-objs[aria-pressed='true'] {
+	background: var(--raised-2);
+	color: var(--text);
+}
+.sqw-tx {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 2px 3px 2px 8px;
+	border-radius: var(--r-ctl);
+	background: color-mix(in oklab, var(--nav) 14%, transparent);
+}
+.sqw-tx[hidden] {
+	display: none;
+}
+.sqw-tx b {
+	color: var(--nav);
+	font-size: 0.72rem;
+	font-weight: 600;
+	white-space: nowrap;
+}
+.sqw-tx .btn.small {
+	min-height: 26px;
+	font-size: 0.74rem;
+}
+.sqw-status {
+	min-width: 0;
+	margin-left: auto;
+	overflow: hidden;
+	color: var(--faint);
+	font-size: 0.72rem;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.sqw-main {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+}
+.sqw-objects {
+	display: flex;
+	flex-direction: column;
+	flex: none;
+	width: 190px;
+	min-height: 0;
+	background: var(--ground);
+	border-right: 1px solid var(--rule);
+}
+.sqw-objects[hidden] {
+	display: none;
+}
+.sqw-oh {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 3px 4px 3px 10px;
+	border-bottom: 1px solid var(--rule);
+	color: var(--faint);
+	font-size: 0.68rem;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+.sqw-oh .btn.small {
+	min-height: 26px;
+	padding: 0 0.4rem;
+}
+.sqw-olist {
+	flex: 1;
+	padding: 4px 0 8px;
+	overflow: auto;
+}
+.sqw-olist summary {
+	padding: 4px 10px;
+	color: var(--quiet);
+	font-size: 0.7rem;
+	letter-spacing: 0.04em;
+	cursor: pointer;
+}
+.sqw-olist summary .num {
+	color: var(--faint);
+}
+.sqw-olist button {
+	display: block;
+	width: 100%;
+	padding: 2px 10px 2px 22px;
+	border: 0;
+	background: none;
+	color: var(--text);
+	font: inherit;
+	font-size: 0.76rem;
+	text-align: left;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	cursor: pointer;
+}
+.sqw-olist button:hover {
+	background: var(--raised);
+}
+.sqw-olist button.bad {
+	color: var(--bad);
+}
+.sqw-work {
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+.sqw-ed {
+	position: relative;
+	flex: 1;
+	min-height: 80px;
+	display: flex;
+	overflow: hidden;
+	font-size: 0.82rem;
+	line-height: 1.55;
+}
+.sqw-gutter {
+	flex: none;
+	align-self: flex-start;
+	min-width: 40px;
+	padding: 10px 8px 10px 6px;
+	color: var(--faint);
+	text-align: right;
+	user-select: none;
+}
+.sqw-ed::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	width: 40px;
+	background: var(--ground);
+	border-right: 1px solid var(--rule);
+	pointer-events: none;
+}
+.sqw-gutter span {
+	position: relative;
+	display: block;
+	opacity: 0.6;
+}
+.sqw-gutter span.bad {
+	color: var(--bad);
+	opacity: 1;
+}
+.sqw-gutter span.bad::before {
+	content: '';
+	position: absolute;
+	top: 50%;
+	left: -2px;
+	width: 6px;
+	height: 6px;
+	margin-top: -3px;
+	border-radius: 50%;
+	background: var(--bad);
+}
+.sqw-code {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+}
+.sqw-code pre,
+.sqw-code textarea {
+	margin: 0;
+	padding: 10px 12px;
+	font: inherit;
+	line-height: inherit;
+	letter-spacing: 0;
+	white-space: pre;
+	tab-size: 2;
+}
+.sqw-code pre {
+	position: absolute;
+	top: 0;
+	left: 0;
+	min-width: 100%;
+	color: var(--text);
+	pointer-events: none;
+}
+.sqw-code textarea {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	border: 0;
+	outline: none;
+	resize: none;
+	background: transparent;
+	color: transparent;
+	caret-color: var(--nav);
+	overflow: auto;
+}
+.sqw-code textarea::selection {
+	background: color-mix(in oklab, var(--nav) 32%, transparent);
+	color: transparent;
+}
+.sqw-code i {
+	font-style: normal;
+}
+.sqw-code .k {
+	color: var(--system);
+	font-weight: 600;
+}
+.sqw-code .s {
+	color: var(--ok);
+}
+.sqw-code .n {
+	color: var(--files);
+}
+.sqw-code .q {
+	color: var(--nav);
+}
+.sqw-code .c {
+	color: var(--faint);
+	font-style: italic;
+}
+.sqw-split {
+	position: relative;
+	flex: none;
+	height: 7px;
+	background: var(--ground);
+	border-top: 1px solid var(--rule);
+	border-bottom: 1px solid var(--rule);
+	cursor: row-resize;
+	touch-action: none;
+}
+.sqw-split::after {
+	content: '';
+	position: absolute;
+	top: 1.5px;
+	left: 50%;
+	width: 40px;
+	height: 2px;
+	margin-left: -20px;
+	border-radius: 2px;
+	background: var(--rule-2);
+}
+.sqw-split:hover::after,
+.sqw-split:focus-visible::after {
+	background: var(--accent);
+}
+.sqw-split:focus-visible {
+	outline: none;
+}
+.sqw-res {
+	flex: none;
+	height: 220px;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+.sqw-rtabs {
+	display: flex;
+	gap: 2px;
+	padding: 2px 8px 0;
+	border-bottom: 1px solid var(--rule);
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.sqw-rtabs button {
+	padding: 7px 10px 6px;
+	border: 0;
+	border-bottom: 2px solid transparent;
+	background: none;
+	color: var(--faint);
+	font: 600 0.72rem/1 var(--mono);
+	white-space: nowrap;
+	cursor: pointer;
+}
+.sqw-rtabs button:hover {
+	color: var(--text);
+}
+.sqw-rtabs button[aria-selected='true'] {
+	color: var(--text);
+	border-bottom-color: var(--accent);
+}
+.sqw-rtabs button.bad {
+	color: var(--bad);
+}
+.sqw-rtabs .num {
+	margin-left: 3px;
+	color: var(--faint);
+	font-weight: 400;
+}
+.sqw-rbody {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+}
+.sqw-empty {
+	margin: 0;
+	padding: 14px;
+	color: var(--faint);
+}
+.sqw-gridwrap {
+	min-width: max-content;
+}
+.sqw-grid {
+	border-collapse: separate;
+	border-spacing: 0;
+	font-size: 0.76rem;
+}
+.sqw-grid th {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	padding: 5px 10px;
+	background: var(--raised);
+	border-right: 1px solid var(--rule);
+	border-bottom: 1px solid var(--rule-2);
+	color: var(--quiet);
+	font-weight: 600;
+	text-align: left;
+	white-space: nowrap;
+	cursor: pointer;
+	user-select: none;
+}
+.sqw-grid th:hover {
+	color: var(--text);
+}
+.sqw-grid th[aria-sort='ascending']::after {
+	content: ' ▲';
+	color: var(--accent);
+	font-size: 0.6rem;
+}
+.sqw-grid th[aria-sort='descending']::after {
+	content: ' ▼';
+	color: var(--accent);
+	font-size: 0.6rem;
+}
+.sqw-grid td {
+	max-width: 360px;
+	padding: 3px 10px;
+	border-right: 1px solid color-mix(in oklab, var(--rule) 60%, transparent);
+	border-bottom: 1px solid var(--rule);
+	color: var(--text);
+	white-space: pre;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.sqw-grid tr:hover td {
+	background: var(--raised);
+}
+.sqw-grid .r {
+	text-align: right;
+}
+.sqw-grid .rn {
+	position: sticky;
+	left: 0;
+	z-index: 1;
+	background: var(--ground);
+	color: var(--faint);
+	text-align: right;
+	cursor: default;
+}
+.sqw-grid th.rn {
+	z-index: 2;
+	background: var(--raised);
+}
+.sqw-grid td.null::after {
+	content: 'null';
+	color: var(--faint);
+	font-style: italic;
+	opacity: 0.6;
+}
+.sqw-limit {
+	margin: 0;
+	padding: 6px 10px;
+	color: var(--nav);
+	font-size: 0.72rem;
+}
+.sqw-log {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.sqw-log li {
+	display: grid;
+	grid-template-columns: 16px minmax(0, 1fr) auto;
+	gap: 2px 8px;
+	padding: 6px 10px;
+	border-bottom: 1px solid var(--rule);
+}
+.sqw-log .ic {
+	padding-top: 1px;
+}
+.sqw-log li.ok .ic {
+	color: var(--ok);
+}
+.sqw-log li.bad .ic,
+.sqw-log li.bad .msg {
+	color: var(--bad);
+}
+.sqw-log li.skip {
+	opacity: 0.55;
+}
+.sqw-log .st {
+	overflow: hidden;
+	color: var(--quiet);
+	font-size: 0.74rem;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	cursor: pointer;
+}
+.sqw-log .st:hover {
+	color: var(--text);
+}
+.sqw-log .ms {
+	color: var(--faint);
+	font-size: 0.7rem;
+}
+.sqw-log .msg {
+	grid-column: 2 / -1;
+	color: var(--text);
+	white-space: pre-wrap;
+}
+.sqw-log .out {
+	grid-column: 2 / -1;
+	max-height: 220px;
+	margin: 4px 0 0;
+	padding: 6px 8px;
+	overflow: auto;
+	background: var(--ground);
+	border: 1px solid var(--rule);
+	border-radius: 6px;
+	color: var(--help);
+	font: inherit;
+	font-size: 0.76rem;
+	white-space: pre-wrap;
+}
+.sqlws [hidden] {
+	display: none;
+}
+.sqw-main {
+	position: relative;
+}
+@media (max-width: 680px) {
+	.sqw-objects {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 0;
+		z-index: 4;
+		width: min(220px, 72%);
+		box-shadow: 12px 0 30px -12px rgb(0 0 0 / 0.8);
+	}
+	.sqw-run kbd {
+		display: none;
+	}
+}

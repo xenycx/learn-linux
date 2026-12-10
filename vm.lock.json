@@ -1,5 +1,12 @@
 {
   "image": "rocky9.erofs",
   "url": "https://github.com/xenycx/learn-linux/releases/download/lab-rocky9-f0655950e291/rocky9.erofs",
-  "sha256": "5d28dac5e94c2225f3e1244fae4c26ec9afafaf676b505dc56f7c2c10bd9b918"
+  "sha256": "5d28dac5e94c2225f3e1244fae4c26ec9afafaf676b505dc56f7c2c10bd9b918",
+  "extras": [
+    {
+      "image": "oracle.erofs",
+      "sha256": "948b5906b87337af69c1d4a0d593101f34a6dbf4863022deb6ea8aa27a8e32e3",
+      "build": "rootfs/oracle/build.sh"
+    }
+  ]
 }

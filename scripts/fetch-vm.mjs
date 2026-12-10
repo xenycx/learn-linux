@@ -57,3 +57,33 @@ if (existsSync(dest) && existsSync(ok) && readFileSync(ok, 'utf8') === lock.sha2
 } else {
 	console.warn('vm: no image (build it with rootfs/rocky9/build.sh or set vm.lock.json url)');
 }
+
+// Extra disks (the Oracle subject's sqlplus): from out/ when built locally
+// (rootfs/oracle/build.sh), else from their url when the lock has one. An
+// extra disk is optional: without it only its subject's lab is missing.
+for (const x of lock.extras ?? []) {
+	const file = `${dir}/${x.image}`;
+	const mark = `${file}.sha256`;
+	if (existsSync(file) && existsSync(mark) && readFileSync(mark, 'utf8') === x.sha256) {
+		console.log(`vm: ${file} ok`);
+	} else if (existsSync(`out/${x.image}`) && (await sha(`out/${x.image}`)) === x.sha256) {
+		copyFileSync(`out/${x.image}`, file);
+		writeFileSync(mark, x.sha256);
+		console.log(`vm: copied out/${x.image}`);
+	} else if (existsSync(file) && (await sha(file)) === x.sha256) {
+		// Uploaded straight into vm/ (no public url).
+		writeFileSync(mark, x.sha256);
+		console.log(`vm: ${file} ok`);
+	} else if (x.url) {
+		console.log(`vm: downloading ${x.url}`);
+		const res = await fetch(x.url, { redirect: 'follow' });
+		if (!res.ok) throw new Error(`vm download ${x.image}: HTTP ${res.status}`);
+		await pipeline(Readable.fromWeb(res.body), createWriteStream(file + '.part'));
+		if ((await sha(file + '.part')) !== x.sha256) throw new Error(`vm download ${x.image}: sha256 mismatch`);
+		renameSync(file + '.part', file);
+		writeFileSync(mark, x.sha256);
+		console.log(`vm: ${file} ${(statSync(file).size / 1e6).toFixed(0)} MB`);
+	} else {
+		console.warn(`vm: no ${x.image} (build it with ${x.build ?? 'its build script'}); its subject's lab will not work`);
+	}
+}

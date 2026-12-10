@@ -14,7 +14,7 @@ import (
 // The lab files: the kernel (wasm, sent brotli when the browser takes it) and
 // the Rocky image (read lazily with Range requests). They live in VM_DIR,
 // outside the build.
-var vmTypes = map[string]string{"unkernel.wasm": "application/wasm", "rocky9.erofs": "application/octet-stream"}
+var vmTypes = map[string]string{"unkernel.wasm": "application/wasm", "rocky9.erofs": "application/octet-stream", "oracle.erofs": "application/octet-stream"}
 
 var rangeRe = regexp.MustCompile(`^bytes=(\d*)-(\d*)$`)
 

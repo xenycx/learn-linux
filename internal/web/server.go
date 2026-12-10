@@ -17,6 +17,7 @@ import (
 	"github.com/xenycx/learn-linux/internal/config"
 	"github.com/xenycx/learn-linux/internal/jobs"
 	"github.com/xenycx/learn-linux/internal/learn"
+	"github.com/xenycx/learn-linux/internal/oracle"
 )
 
 type Server struct {
@@ -26,11 +27,14 @@ type Server struct {
 	Learn  *learn.Store
 	Assets *assets.Bundle
 	Jobs   *jobs.Queue
-	Pilot  Autopilot // nil when the autopilot is not wired
-	AI     *ai.Deps  // nil without AI and lab
-	Root   string    // the repo root (web/, node_modules/)
-	Dev    bool      // reload templates and assets on every page
-	mux    *http.ServeMux
+	Pilot  Autopilot       // nil when the autopilot is not wired
+	AI     *ai.Deps        // nil without AI and lab
+	Oracle *oracle.Manager // nil without ORACLE_URL
+	// LabNetKey lets the lab helper's VMs use /lab/net without a session.
+	LabNetKey string
+	Root      string // the repo root (web/, node_modules/)
+	Dev       bool   // reload templates and assets on every page
+	mux       *http.ServeMux
 }
 
 type ctxKey int
@@ -104,7 +108,7 @@ func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	p := r.URL.Path
-	if strings.HasPrefix(p, "/vm/") || p == "/healthz" || p == "/favicon.svg" || strings.HasPrefix(p, "/assets/") {
+	if strings.HasPrefix(p, "/vm/") || p == "/healthz" || p == "/favicon.svg" || strings.HasPrefix(p, "/assets/") || p == "/lab/net" {
 		s.mux.ServeHTTP(w, r)
 		return
 	}

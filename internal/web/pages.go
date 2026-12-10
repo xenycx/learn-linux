@@ -37,6 +37,7 @@ func (s *Server) pageRoutes() {
 		m.HandleFunc("GET /"+l+"/{subject}", s.lang(l, s.subjectHome))
 		m.HandleFunc("GET /"+l+"/{subject}/{page}", s.lang(l, s.subjectPage))
 	}
+	s.oracleRoutes()
 	m.HandleFunc("POST /api/attempt", s.apiAttempt)
 	m.HandleFunc("POST /api/progress", s.apiProgress)
 	m.HandleFunc("POST /api/merge", s.apiMerge)
@@ -618,8 +619,9 @@ func (s *Server) day(w http.ResponseWriter, r *http.Request, lang string) {
 		"user":    map[string]any{"username": name, "displayName": display, "greeting": []string{i18n.T("en", "labHello", display, name), i18n.T("en", "labHelloSub")}},
 		"crew":    crewClient(d.Crew, lang),
 		"subject": d.Subject,
-		"met":     s.metNames(r.Context(), uid),
-		"t":       clientStrings(lang),
+		"oracle":  s.oracleLab(ctx, c), "oracleText": oracleText(),
+		"met": s.metNames(r.Context(), uid),
+		"t":   clientStrings(lang),
 	}
 	d.Badge = s.courseBadge(ctx, c.Slug, uid, lang)
 	d.Offer = s.reviewOfferFor(ctx, uid)
@@ -673,11 +675,15 @@ func crewClient(names []string, lang string) []crewInfo {
 	return out
 }
 
+// The SQL window's strings (Oracle days).
+var sqlKeys = []string{"sqlMode", "sqlTerminal", "sqlRun", "sqlRunTip", "sqlStop", "sqlCommit", "sqlRollback", "sqlPending", "sqlNewTab", "sqlCloseTab", "sqlObjects", "sqlRefresh", "sqlNoObjects", "sqlOutput", "sqlResult", "sqlRows", "sqlRow1", "sqlNoRows", "sqlLimited", "sqlConnecting", "sqlEmpty", "sqlSkipFormat", "sqlSkipTerm", "sqlSkipSession", "sqlStopped", "sqlGuest", "sqlDown", "sqlDone", "sqlStatements", "sqlRenameTip", "sqlDbTip", "sqlExample"}
+
 // Strings the browser needs.
 func clientStrings(lang string) map[string]string {
 	keys := []string{"labBooting", "labDownloading", "labReady", "labUnsupported", "labError", "preparing", "prepared", "resetDone", "check", "checking", "passed",
 		"notYet", "hint", "nextHint", "correct", "wrong", "resetConfirm", "completed", "markComplete", "quizPerfect", "quizGood", "quizLow", "seeResults", "nextQuestion",
 		"unlocksTomorrow", "unlocksAfter", "lockedTitle", "crewMet", "practiceAllDone", "dayComplete"}
+	keys = append(keys, sqlKeys...)
 	out := map[string]string{}
 	for _, k := range keys {
 		out[k] = i18n.T(lang, k)

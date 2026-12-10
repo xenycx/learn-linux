@@ -12,7 +12,7 @@ type Course = { id: number; slug: string; title: string; prereqs: number[]; tota
 type Score = { quiz: number; of: number; task: boolean | null };
 type Outcome = { courseId: number; passed: boolean; stopped?: boolean; score: Score };
 
-const D: { lang: string; signedIn: boolean; retake?: string; blocks: Block[]; courses: Course[]; t: Record<string, string>; user: { username: string; displayName: string; greeting: string[] } } = JSON.parse(
+const D: { lang: string; signedIn: boolean; retake?: string; blocks: Block[]; courses: Course[]; t: Record<string, string>; user: { username: string; displayName: string; greeting: string[] }; oracle?: boolean; oracleText?: string[] } = JSON.parse(
 	document.getElementById('pl-data')!.textContent!
 );
 const T = D.t;
@@ -37,6 +37,7 @@ const block = () => D.blocks[bi];
 const score = () => answers.filter((a, i) => a !== null && a === block().quizzes[i].answer).length;
 
 lab.setIdentity(D.user);
+if (D.oracle) lab.setOracle(D.oracleText ?? []);
 lab.addEventListener('state', () => {
 	const dot = $('#lab-dot');
 	dot.className = 'dot ' + (lab.state === 'ready' ? 'ready' : labDown() ? 'bad' : 'busy');

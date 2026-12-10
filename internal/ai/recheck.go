@@ -121,7 +121,8 @@ func (d Deps) RecheckDays(ctx context.Context, r Run, courseID int, force bool) 
 			failures = []Failure{{ID: "workbook", Phase: "format", Problem: "the workbook does not match the format"}}
 		} else {
 			r.Log("%s: checking", label)
-			res, err := d.verify(ctx, r.within("recheck", n+1, len(ids)), wb)
+			_, pack := d.subjectOfCourse(ctx, c.ID)
+			res, err := d.verify(ctx, r.within("recheck", n+1, len(ids)), wb, pack)
 			if err != nil {
 				return nil, err
 			}

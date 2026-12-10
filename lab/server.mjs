@@ -15,7 +15,7 @@
 //   snapshot: about 0.3 s instead of a full boot.
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { personalizeScript } from './personalize.mjs';
+import { oracleEnv, oracleScript, personalizeScript } from './personalize.mjs';
 
 const env = process.env;
 
@@ -37,9 +37,18 @@ export function imagePath() {
 	return found;
 }
 
+/** The Oracle subject's sqlplus disk (scripts/fetch-vm.mjs puts it in vm/). */
+export function oracleDiskPath() {
+	const candidates = [env.VM_ORACLE_PATH, `${env.VM_DIR || 'vm'}/oracle.erofs`, 'out/oracle.erofs'];
+	const found = candidates.find((p) => p && existsSync(p));
+	if (!found) throw new Error('oracle disk not found (run scripts/fetch-vm.mjs)');
+	return found;
+}
+
+// vm.labEnv: extra environment for every command (the Oracle account).
 export const run = (vm, script, user, ms = 90_000) =>
 	vm
-		.exec('bash', ['-c', script], { user, signal: AbortSignal.timeout(ms) })
+		.exec('bash', ['-c', script], { user, env: vm.labEnv, signal: AbortSignal.timeout(ms) })
 		.catch((e) => ({ exitCode: -1, stdout: '', stderr: String(e?.message ?? e) }));
 
 const stopVm = async (vm) => {
@@ -47,33 +56,49 @@ const stopVm = async (vm) => {
 	await Promise.race([vm.exited.catch(() => {}), new Promise((r) => setTimeout(r, 5000))]);
 };
 
-let snapshot = null;
+// Saved machines per kind: "linux", and "oracle" (sqlplus disk and the
+// network to the database through the app's proxy at `net`).
+const snapshots = new Map();
+
+function spec(kind, net) {
+	if (kind !== 'oracle') return {};
+	return {
+		disks: [{ kind: 'file', path: oracleDiskPath(), readOnly: true }],
+		net: { kind: 'net', backend: { kind: 'wisp', servers: net } }
+	};
+}
 
 /** A booted, personalized machine, saved. Kept between checks: the image only changes with a deploy. */
-async function base() {
-	if (snapshot) return snapshot;
+async function base(kind, net) {
+	const key = `${kind} ${net ?? ''}`;
+	if (snapshots.has(key)) return snapshots.get(key);
 	const { createKernel } = await import('unkernel');
-	const vm = await createKernel({ distro: imagePath(), memoryMiB: Number(env.VM_MEMORY_MIB ?? 640), worker: true });
+	const vm = await createKernel({ distro: imagePath(), memoryMiB: Number(env.VM_MEMORY_MIB ?? 640), worker: true, ...spec(kind, net) });
 	try {
 		// Same as a learner's lab: uid 1000 is named after the learner, not "user".
 		// A check that hard-codes the name "user" fails here, as it would for them.
 		const p = await run(vm, personalizeScript('tester', 'Test Learner'), 'root');
 		if (p.exitCode !== 0) throw new Error(`personalize failed: ${p.stderr || p.stdout}`);
-		snapshot = await vm.snapshot({ stop: true });
-		return snapshot;
+		if (kind === 'oracle') {
+			const o = await run(vm, oracleScript(null), 'root');
+			if (o.exitCode !== 0) throw new Error(`oracle setup failed: ${o.stderr || o.stdout}`);
+		}
+		const snap = await vm.snapshot({ stop: true });
+		snapshots.set(key, snap);
+		return snap;
 	} finally {
 		await stopVm(vm);
 	}
 }
 
-async function restore() {
+async function restore(kind = 'linux', net) {
 	const { createKernel } = await import('unkernel');
 	for (let attempt = 0; ; attempt++) {
 		try {
-			return await createKernel({ distro: imagePath(), restore: await base(), worker: true });
+			return await createKernel({ distro: imagePath(), restore: await base(kind, net), worker: true, ...spec(kind, net) });
 		} catch (e) {
 			// A bad or stale snapshot: drop it and boot a new one, once.
-			snapshot = null;
+			snapshots.delete(`${kind} ${net ?? ''}`);
 			if (attempt) throw e;
 		}
 	}
@@ -86,14 +111,23 @@ let busy = false;
  * Use the lab. Waits for any other user first. `fresh()` gives a new clean
  * machine; every machine is stopped when `fn` ends.
  */
-export function withLab(fn, log = () => {}) {
+export function withLab(fn, log = () => {}, oracle = null) {
 	const task = chain.then(async () => {
 		busy = true;
 		const open = new Set();
 		const started = Date.now();
 		let count = 0;
+		const accounts = [...(oracle?.accounts ?? [])];
 		const fresh = async () => {
-			const vm = await restore();
+			const vm = await restore(oracle ? 'oracle' : 'linux', oracle?.net);
+			if (oracle) {
+				// Each machine gets its own empty Oracle account.
+				const acc = accounts.shift();
+				if (!acc) throw new Error('no Oracle account left for this machine');
+				const o = await run(vm, oracleScript(acc), 'root');
+				if (o.exitCode !== 0) throw new Error(`oracle setup failed: ${o.stderr || o.stdout}`);
+				vm.labEnv = oracleEnv(acc);
+			}
 			open.add(vm);
 			count++;
 			vm.exited.finally(() => open.delete(vm));
@@ -141,8 +175,8 @@ async function missing(vm, paths) {
 }
 
 /** ev: { log(line), progress(step, current, total, label) } */
-export function verifyWorkbook(wb, ev) {
-	return withLab((fresh) => verifyIn(fresh, wb, ev), ev.log);
+export function verifyWorkbook(wb, ev, oracle = null) {
+	return withLab((fresh) => verifyIn(fresh, wb, ev), ev.log, oracle);
 }
 
 async function verifyIn(fresh, wb, { log, progress }) {
@@ -224,7 +258,10 @@ async function verifyIn(fresh, wb, { log, progress }) {
 			for (const [i, ex] of examples.entries()) {
 				if (ex.setup) await run(vm, ex.setup, 'root');
 				const r = await run(vm, ex.command, 'user');
-				ex.output = (r.stdout + r.stderr).slice(0, 2500);
+				// Oracle: the checker's throwaway user is not the learner's; show a neutral name.
+				const who = vm.labEnv?.ORA_USER;
+				const shown = who ? (r.stdout + r.stderr).replaceAll(who, 'YOUR_USER') : r.stdout + r.stderr;
+				ex.output = shown.slice(0, 2500);
 				if (ex.expect_error) {
 					if (r.exitCode === 0) failures.push({ id: `example-${i + 1}`, phase: 'example', problem: `example is marked expect_error but succeeded: ${ex.command}`, ...r });
 				} else if (r.exitCode !== 0 && /command not found|No such file or directory/.test(r.stderr)) {
@@ -281,10 +318,15 @@ const server = createServer(async (req, res) => {
 				if (!res.writableEnded) res.write(`${JSON.stringify(o)}\n`);
 			};
 			try {
-				const result = await verifyWorkbook(wb, {
-					log: (s) => write({ log: s }),
-					progress: (step, current, total, label) => write({ progress: { step, current, total, label } })
-				});
+				const oracle = b.oracle && Array.isArray(b.oracle.accounts) && typeof b.oracle.net === 'string' ? b.oracle : null;
+				const result = await verifyWorkbook(
+					wb,
+					{
+						log: (s) => write({ log: s }),
+						progress: (step, current, total, label) => write({ progress: { step, current, total, label } })
+					},
+					oracle
+				);
 				write({ result });
 			} catch (e) {
 				write({ error: String(e?.message ?? e) });

@@ -6,6 +6,7 @@ import { mountTerminal } from './terminal';
 import { guest, met, saveAttempt, saveCrew, saveDay, saveQuiz } from './progress';
 import { celebrate } from './celebrate';
 import { ask } from './ui';
+import { heredocSQL, mountSqlWorkspace, type SqlWorkspace } from './sqlws';
 
 type Ex = { key: string; setupKey: string; setup: string; check: string; hints: number; concepts: string[]; passed: boolean; used: number };
 type Data = {
@@ -30,6 +31,9 @@ type Data = {
 	crew: { name: string; label?: string; family: string; color: string }[];
 	/** the subject whose cast the lesson uses ("" or "linux": the Linux crew) */
 	subject?: string;
+	/** Oracle subject: the lab gets sqlplus and the database. */
+	oracle?: boolean;
+	oracleText?: string[];
 	t: Record<string, string>;
 };
 type Step = 'learn' | 'practice' | 'quiz';
@@ -126,7 +130,7 @@ function openDock(open: boolean) {
 const chevron = (d: 'up' | 'down') =>
 	`<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d === 'up' ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg>`;
 $('#dock-head')!.addEventListener('click', (e) => {
-	if ((e.target as HTMLElement).closest('#lab-reset, #dock-hide')) return;
+	if ((e.target as HTMLElement).closest('#lab-reset, #dock-hide, .sqw-mode')) return;
 	if (matchMedia('(max-width: 1080px)').matches) openDock(!dock.classList.contains('open'));
 });
 // Desktop: drag the left edge to resize the lab, or hide it. Saved per browser.
@@ -225,9 +229,12 @@ let fit: (() => void) | null = null;
 async function startTerminal() {
 	const t = await mountTerminal($('#term')!);
 	fit = t.fit;
-	focusTerm = t.focus;
+	termFocus = t.focus;
 }
-let focusTerm = () => {};
+let termFocus = () => {};
+// Oracle days: the SQL window shares the dock with the terminal.
+let sql: SqlWorkspace | null = null;
+const focusTerm = () => (sql?.mode() === 'sql' ? sql.focus() : termFocus());
 
 // ---------- crew ----------
 const lineup = new Map($$<HTMLElement>('.lineup .member').map((m) => [m.dataset.crew!, m]));
@@ -328,6 +335,9 @@ for (const b of $$<HTMLButtonElement>('[data-run]')) {
 			}
 			b.disabled = false;
 		}
+		const q = sql ? heredocSQL(ex.cmd) : null;
+		if (sql && q) return sql.openExample(`${T.sqlExample} ${D.examples.indexOf(ex) + 1}`, q.db, q.sql);
+		sql?.setMode('term');
 		lab.input('\x15');
 		lab.type(ex.cmd);
 		focusTerm();
@@ -542,6 +552,18 @@ finishBtn?.addEventListener('click', async () => {
 
 // ---------- go ----------
 lab.setIdentity(D.user);
+if (D.oracle) {
+	lab.setOracle(D.oracleText ?? []);
+	sql = mountSqlWorkspace({
+		dock,
+		grid,
+		term: $('#term')!,
+		head: $('#dock-head')!,
+		t: T,
+		signedIn: D.signedIn,
+		onMode: (m) => m === 'term' && requestAnimationFrame(() => fit?.())
+	});
+}
 paintState();
 if (!$('#day-body')!.hidden) {
 	void startTerminal();

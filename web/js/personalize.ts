@@ -49,3 +49,41 @@ EOF
 grep -q zz-learn /etc/bashrc || echo '[ -r /etc/profile.d/zz-learn.sh ] && . /etc/profile.d/zz-learn.sh' >> /etc/bashrc
 `;
 }
+
+/** An Oracle account (GET /api/oracle/account). */
+export type OracleCreds = { user: string; pass: string; epoch: number; lab: string; remote: string };
+
+/**
+ * Oracle subject: mounts sqlplus (the read-only disk labelled kworacle at
+ * /opt/oracle) and, with an account, writes the connect aliases LAB and
+ * REMOTE and the learner's ORA_USER and ORA_PASS. Run as root; idempotent.
+ * In the lab the database is the host "oracle" (the app's proxy opens only it).
+ */
+export function oracleScript(c: OracleCreds | null): string {
+	const svc = (x: string, d: string) => String(x || '').replace(/[^A-Za-z0-9_]/g, '') || d;
+	const tns = (alias: string, name: string) =>
+		`${alias} =\n  (DESCRIPTION =\n    (ADDRESS = (PROTOCOL = TCP)(HOST = oracle)(PORT = 1521))\n    (CONNECT_DATA = (SERVER = DEDICATED)(SERVICE_NAME = ${name}))\n  )\n`;
+	let s = `set -e
+mkdir -p /opt/oracle /etc/oracle
+if ! mountpoint -q /opt/oracle; then mount -t erofs -o ro "$(blkid -L kworacle)" /opt/oracle; fi
+ln -sf /opt/oracle/bin/sqlplus /usr/local/bin/sqlplus
+h=$(hostname); grep -qw "$h" /etc/hosts || echo "127.0.0.1 $h" >> /etc/hosts
+printf '%s\\n' 'NAMES.DIRECTORY_PATH = (TNSNAMES, EZCONNECT)' > /etc/oracle/sqlnet.ora
+`;
+	if (c) {
+		s += `cat > /etc/oracle/tnsnames.ora <<'ORA'
+${tns('LAB', svc(c.lab, 'FREEPDB1'))}
+${tns('REMOTE', svc(c.remote, 'REMOTEPDB'))}ORA
+cat > /etc/profile.d/oracle.sh <<'ORA'
+export ORA_USER=${q(c.user)}
+export ORA_PASS=${q(c.pass)}
+export TNS_ADMIN=/etc/oracle
+ORA
+chmod 644 /etc/profile.d/oracle.sh /etc/oracle/*.ora
+`;
+	}
+	return s;
+}
+
+/** The environment every command gets on an Oracle lab. */
+export const oracleEnv = (c: OracleCreds | null): Record<string, string> => (c ? { ORA_USER: c.user, ORA_PASS: c.pass, TNS_ADMIN: '/etc/oracle' } : {});

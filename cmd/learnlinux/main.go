@@ -6,8 +6,11 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -19,6 +22,7 @@ import (
 	"github.com/xenycx/learn-linux/internal/config"
 	"github.com/xenycx/learn-linux/internal/db"
 	"github.com/xenycx/learn-linux/internal/lab"
+	"github.com/xenycx/learn-linux/internal/oracle"
 	"github.com/xenycx/learn-linux/internal/social"
 	"github.com/xenycx/learn-linux/internal/web"
 )
@@ -59,6 +63,24 @@ func main() {
 		// (node lab/server.mjs) starts on first use.
 		labc := lab.New(cfg)
 		defer labc.Close()
+		// Oracle SQL subject: the shared database (off without ORACLE_URL).
+		om, err := oracle.New(oracle.Settings{URL: cfg.OracleURL, LabPDB: cfg.OracleLabPDB, RemotePDB: cfg.OracleRemotePDB}, pool)
+		if err != nil {
+			log.Printf("oracle: %v", err)
+		}
+		if om.Enabled() {
+			defer om.Close()
+			key := make([]byte, 24)
+			_, _ = rand.Read(key)
+			h.Oracle, h.LabNetKey = om, hex.EncodeToString(key)
+			labc.Oracle = om
+			labc.NetURL = "ws://127.0.0.1:" + port(cfg.Addr) + "/lab/net?k=" + h.LabNetKey
+			go func() {
+				if err := om.Ensure(ctx, true); err != nil {
+					log.Printf("%v (will try again on first use)", err)
+				}
+			}()
+		}
 		deps := ai.Deps{DB: pool, AI: ai.NewClient(pool, cfg), Lab: labc}
 		ai.Register(h.Jobs, deps)
 		h.AI = &deps
@@ -89,6 +111,14 @@ func main() {
 	default:
 		log.Fatalf("unknown command %q (use serve or migrate)", cmd)
 	}
+}
+
+// port is the port of a listen address (":3000", "0.0.0.0:3000").
+func port(addr string) string {
+	if _, p, err := net.SplitHostPort(addr); err == nil && p != "" {
+		return p
+	}
+	return "3000"
 }
 
 func serve(ctx context.Context, cfg config.Config, h http.Handler) {

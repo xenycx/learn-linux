@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -315,6 +316,15 @@ func (a *Autopilot) subjects(ctx context.Context, courses []CourseSnap, courseSu
 	index := map[string]int{}
 	for i, x := range subs {
 		index[x.ID] = i
+		// The Oracle subject needs its database: without ORACLE_URL every
+		// check would fail and spend AI money on rewrites.
+		if x.Pack == "oracle" && a.Cfg.OracleURL == "" {
+			subs[i].Settings.Autopilot = false
+		}
+		// AUTOPILOT_SUBJECTS=oracle,git: work only on these (empty: all).
+		if len(a.Cfg.AutopilotSubjects) > 0 && !slices.Contains(a.Cfg.AutopilotSubjects, x.ID) {
+			subs[i].Settings.Autopilot = false
+		}
 	}
 	for _, c := range courses {
 		if i, ok := index[courseSubject[c.ID]]; ok {

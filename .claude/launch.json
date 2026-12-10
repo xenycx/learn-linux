@@ -40,6 +40,15 @@
         "go build -o bin/learnlinux-test ./cmd/learnlinux && set -a && . ./.env && set +a && PORT=3101 DEV=1 JOBS=0 exec ./bin/learnlinux-test serve"
       ],
       "port": 3101
+    },
+    {
+      "name": "learn-go-oracle",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "go build -o bin/learnlinux-ora ./cmd/learnlinux && set -a && . ./.env && set +a && PORT=3102 LAB_PORT=3198 DEV=1 JOBS=1 AUTOPILOT_SUBJECTS=oracle exec ./bin/learnlinux-ora serve"
+      ],
+      "port": 3102
     }
   ]
 }

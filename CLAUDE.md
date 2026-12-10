@@ -230,3 +230,13 @@ npm run dev                   # the built-in browser uses .claude/launch.json "l
 - **Uploads:** profile picture and banner in `user_media`, served at `/media/{kind}/{id}`. `users.avatar` points at the upload; `users.oauth_avatar` keeps the sign-in picture.
 - **New subject:** one prompt, the AI drafts every field (`internal/ai/subject.go`) and says which lab tools it would use or lacks.
 - **Certificates:** `/admin/certs` explains how they are made and can issue one by hand.
+
+## Oracle SQL subject (Go only, migration 0015, details in `docs/oracle.md`)
+- **Real Oracle:** one Oracle Database 23ai Free (container `gvenzl/oracle-free:23-slim-faststart`) with two PDBs: `FREEPDB1` (alias LAB) and `REMOTEPDB` (alias REMOTE, made by the app). DB links go between them.
+- **Env:** `ORACLE_URL=oracle://sys:PW@host:1521/FREE` turns it on. Without it the subject is off and the autopilot skips it. `AUTOPILOT_SUBJECTS=oracle,...` limits the autopilot to some subjects.
+- **Accounts:** `internal/oracle`: each learner gets `LW_...` in both PDBs (table `oracle_accounts`). The checker gets throwaway `LV_...` users per VM. Missing users are made again; the lab re-runs setups when the account `epoch` changes.
+- **Lab:** sqlplus is a separate disk `vm/oracle.erofs` (built by `rootfs/oracle/build.sh`, sha in `vm.lock.json` `extras`), attached only on Oracle pages. The network is a Wisp proxy at `/lab/net` that opens only `oracle:1521`. `ORA_USER` and `ORA_PASS` are set in every shell and exec.
+- **Prompts:** `internal/ai/pack_oracle.go` (pack `oracle`, practice `oracle`). Checks run `sqlplus -s -l "$ORA_USER/$ORA_PASS@lab"` heredocs and read USER_ views.
+- **Memory:** the app lowers Oracle to SGA 640M (about 1.1 GB) after one Oracle restart. `pga_aggregate_limit` can't go below 2G: never set it lower, or Oracle won't start.
+- **SQL window (`web/js/sqlws.ts`):** on Oracle days the dock has SQL and Terminal modes. Tabs, editor, F8 / Ctrl+Enter, grid, Objects, Commit / Rollback, LAB / REMOTE. It drives the learner's own sqlplus on pipes (`lab.spawnProc`, `pty: false`) in CSV mode, one session per database. The placement test still has only the terminal.
+- **Test:** `ORACLE_E2E=1 go test ./internal/lab -run TestOracleE2E` (see `docs/oracle.md`).

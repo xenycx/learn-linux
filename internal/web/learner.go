@@ -136,8 +136,9 @@ func (s *Server) review(w http.ResponseWriter, r *http.Request, lang string) {
 		"user":    map[string]any{"username": u.LabName(), "displayName": u.Name, "greeting": []string{i18n.T("en", "labHello", u.Name, u.LabName()), i18n.T("en", "labHelloSub")}},
 		"crew":    crewClient(d.Crew, lang),
 		"subject": d.Subject,
-		"met":     s.metNames(ctx, u.ID),
-		"t":       clientStrings(lang),
+		"oracle":  s.oracleSubject(ctx, rv.SubjectID), "oracleText": oracleText(),
+		"met": s.metNames(ctx, u.ID),
+		"t":   clientStrings(lang),
 	}
 	s.render(w, r, 200, "day", Page{Lang: lang, Title: wb.Title + " · " + d.CourseTitle, Path: "/review/" + strconv.Itoa(rv.ID) + stepSuffix(step), Class: "day", Data: d})
 }

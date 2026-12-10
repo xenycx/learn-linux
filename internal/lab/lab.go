@@ -21,8 +21,21 @@ import (
 	"time"
 
 	"github.com/xenycx/learn-linux/internal/config"
+	"github.com/xenycx/learn-linux/internal/oracle"
 	"github.com/xenycx/learn-linux/internal/workbook"
 )
+
+type kindKey struct{}
+
+// WithOracle marks a check as one for the Oracle subject: its VMs get sqlplus,
+// the network to the database, and fresh database accounts.
+func WithOracle(ctx context.Context) context.Context { return context.WithValue(ctx, kindKey{}, "oracle") }
+
+// IsOracle says whether ctx carries WithOracle.
+func IsOracle(ctx context.Context) bool { v, _ := ctx.Value(kindKey{}).(string); return v == "oracle" }
+
+// ErrNoOracle: an Oracle check with no database configured.
+var ErrNoOracle = errors.New("the Oracle database is not set up (ORACLE_URL)")
 
 // VerifyVersion is the version of the verifier rules. Bump it (here and in
 // lab/server.mjs) when the checks get stricter: the autopilot then re-checks
@@ -73,6 +86,10 @@ type Client struct {
 	stdin   io.WriteCloser
 	running bool
 	exited  chan struct{}
+
+	// Oracle checks: the accounts, and the lab network (the app's /lab/net).
+	Oracle *oracle.Manager
+	NetURL string
 }
 
 // New makes a client. Nothing starts until the first call.
@@ -254,7 +271,36 @@ func (c *Client) Run(ctx context.Context, script, user string) (Res, error) {
 // lab/server.mjs for the rules). The real example outputs are written into
 // wb's example sections, like verify.ts did.
 func (c *Client) Verify(ctx context.Context, wb *workbook.Workbook, ev Events) (*Result, error) {
-	res, err := c.post(ctx, "/verify", map[string]any{"workbook": wb})
+	body := map[string]any{"workbook": wb}
+	if IsOracle(ctx) {
+		if !c.Oracle.Enabled() {
+			return nil, ErrNoOracle
+		}
+		// One fresh account per VM the helper starts: one per exercise, one
+		// for all of them together, one for the examples.
+		n, ex := 0, 0
+		for _, s := range wb.Sections {
+			switch s.Type {
+			case "exercise":
+				n++
+			case "example":
+				ex = 1
+			}
+		}
+		if wb.Challenge != nil {
+			n++
+		}
+		if n > 1 {
+			n++
+		}
+		accounts, done, err := c.Oracle.Temp(ctx, n+ex)
+		if err != nil {
+			return nil, err
+		}
+		defer done()
+		body["oracle"] = map[string]any{"accounts": accounts, "net": c.NetURL}
+	}
+	res, err := c.post(ctx, "/verify", body)
 	if err != nil {
 		return nil, err
 	}
