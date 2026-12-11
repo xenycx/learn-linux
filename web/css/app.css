@@ -4591,7 +4591,7 @@ body[data-backdrop]::before { content: ''; position: fixed; inset: 0; z-index: -
 }
 .subj-row ul {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
 	gap: 0.75rem;
 	margin: 0;
 	padding: 0;
@@ -4601,9 +4601,9 @@ body[data-backdrop]::before { content: ''; position: fixed; inset: 0; z-index: -
 	display: grid;
 	grid-template-columns: auto minmax(0, 1fr) auto;
 	align-items: center;
-	gap: 0.9rem;
+	gap: 1rem;
 	height: 100%;
-	padding: 0.85rem 1rem;
+	padding: 1rem 1.1rem;
 	border: 1px solid var(--rule);
 	border-radius: var(--r-cell);
 	background: var(--raised);
@@ -4632,6 +4632,8 @@ body[data-backdrop]::before { content: ''; position: fixed; inset: 0; z-index: -
 }
 .subj-row .txt {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0.15rem;
 	min-width: 0;
 }
 .subj-row .txt b {
@@ -4647,9 +4649,23 @@ body[data-backdrop]::before { content: ''; position: fixed; inset: 0; z-index: -
 	font-size: 0.85rem;
 	line-height: 1.4;
 }
-.subj-row .hid {
-	justify-self: start;
+.subj-row .meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.35rem 0.6rem;
 	margin-top: 0.3rem;
+}
+.subj-row .go {
+	color: var(--faint);
+	transition: color 0.2s var(--ease), transform 0.2s var(--ease);
+}
+.subj-row a:hover .go,
+.subj-row a:focus-visible .go {
+	color: var(--sa);
+	transform: translateX(2px);
+}
+.subj-row .hid {
 	padding: 0.05rem 0.45rem;
 	border: 1px dashed var(--rule-2);
 	border-radius: var(--r-ctl);
@@ -4837,7 +4853,7 @@ body > main { flex: 1 0 auto; }
 
 /* C: wide screens use the width. Reading text keeps its own ch limits. */
 :root { --page-max: 1600px; }
-.hero, .me-strip, .nums, .how, .duo, .path, .course-top, .course-body, .page-wide { max-width: var(--page-max); }
+.hero, .me-strip, .subj-row, .nums, .how, .duo, .path, .course-top, .course-body, .page-wide { max-width: var(--page-max); }
 .me-shell { max-width: calc(var(--page-max) + var(--side)); }
 .me-shell > .page-wide { max-width: none; }
 @media (min-width: 1280px) {

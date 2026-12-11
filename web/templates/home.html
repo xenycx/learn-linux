@@ -50,6 +50,21 @@
   {{end}}
 </section>
 
+{{if $d.Subjects}}
+<section class="subj-row" aria-labelledby="subj-h">
+  <h2 id="subj-h">{{.T "subj.title"}}</h2>
+  <ul>
+    {{range $d.Subjects}}
+    <li style="--sa:{{.Accent}}"><a href="/{{.ID}}">
+      <span class="glyph" aria-hidden="true">{{.Glyph}}</span>
+      <span class="txt"><b>{{.Title}}</b>{{if .Tagline}}<span class="tl">{{.Tagline}}</span>{{end}}
+        <span class="meta"><span class="num n">{{if eq .Courses 1}}{{$p.T "subj.course1"}}{{else}}{{$p.T "subj.courses" .Courses}}{{end}}</span>{{if .Hidden}}<span class="hid">{{$p.T "subj.hidden"}}</span>{{end}}</span></span>
+      <span class="go" aria-hidden="true">{{icon "arrow-right" 16}}</span>
+    </a></li>
+    {{end}}
+  </ul>
+</section>
+{{end}}
 {{if $p.User}}{{template "home-path" .}}{{end}}
 
 <section class="nums" aria-label="{{.T "home.numsLabel"}}">
@@ -62,20 +77,6 @@
   </ul>
 </section>
 
-{{if $d.Subjects}}
-<section class="subj-row" aria-labelledby="subj-h">
-  <h2 id="subj-h">{{.T "subj.title"}}</h2>
-  <ul>
-    {{range $d.Subjects}}
-    <li style="--sa:{{.Accent}}"><a href="/{{.ID}}">
-      <span class="glyph" aria-hidden="true">{{.Glyph}}</span>
-      <span class="txt"><b>{{.Title}}</b>{{if .Tagline}}<span class="tl">{{.Tagline}}</span>{{end}}{{if .Hidden}}<span class="hid">{{$p.T "subj.hidden"}}</span>{{end}}</span>
-      <span class="num n">{{if eq .Courses 1}}{{$p.T "subj.course1"}}{{else}}{{$p.T "subj.courses" .Courses}}{{end}}</span>
-    </a></li>
-    {{end}}
-  </ul>
-</section>
-{{end}}
 
 <section class="how" aria-labelledby="how-h">
   <div class="path-head">
