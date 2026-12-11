@@ -3,8 +3,8 @@ package web
 import (
 	"context"
 	"encoding/json"
-	"html/template"
 	"errors"
+	"html/template"
 	"net/http"
 	"strconv"
 	"strings"
@@ -29,11 +29,12 @@ type shopItemView struct {
 	social.Item
 	Name, Text string
 	Owned      bool
-	On         bool         // worn now
-	Vars       template.CSS // terminal theme preview colours
-	Class      string       // styled frame class
-	Look       string       // the name without the group
-	Light      bool         // a light terminal theme
+	On         bool          // worn now
+	Vars       template.CSS  // terminal theme preview colours
+	Class      string        // styled frame class
+	Look       string        // the name without the group
+	Light      bool          // a light terminal theme
+	Chip       template.HTML // a name badge, drawn
 }
 
 type ledgerView struct {
@@ -56,6 +57,8 @@ type shopView struct {
 	Have, All int          // looks owned and for sale
 	Banners   []shopItemView
 	Backdrops []shopItemView
+	Flairs    []shopItemView
+	Name      string // the viewer's shown name, for the name badge preview
 	Ledger    []ledgerView
 	Earn      []earnLine
 	Avatar    string // the viewer's avatar, for the frame preview
@@ -97,7 +100,7 @@ func (s *Server) shopPage(w http.ResponseWriter, r *http.Request, lang string) {
 	var owned map[string]bool
 	if u != nil {
 		var tz string
-		_ = s.DB.QueryRow(ctx, `select tz, coalesce(handle, '') from users where id = $1`, u.ID).Scan(&tz, &v.Handle)
+		_ = s.DB.QueryRow(ctx, `select tz, coalesce(handle, ''), coalesce(nullif(trim(name), ''), coalesce(handle, '')) from users where id = $1`, u.ID).Scan(&tz, &v.Handle, &v.Name)
 		v.Wallet = social.LoadWallet(ctx, s.DB, u.ID)
 		v.Today = social.EarnedToday(ctx, s.DB, u.ID, tz)
 		st := social.LoadStreak(ctx, s.DB, u.ID)
@@ -140,6 +143,11 @@ func (s *Server) shopPage(w http.ResponseWriter, r *http.Request, lang string) {
 		case "backdrop":
 			iv.On = v.Wallet.Backdrop == strings.TrimPrefix(it.ID, "backdrop-")
 			v.Backdrops = append(v.Backdrops, iv)
+		case "flair":
+			iv.On = v.Wallet.Flair == iv.Look
+			f, _ := social.FlairOf(iv.Look)
+			iv.Chip = flairChip(f, iv.Name)
+			v.Flairs = append(v.Flairs, iv)
 		}
 	}
 	v.Default = template.CSS(social.WorkshopTheme.Vars())

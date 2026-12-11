@@ -23,7 +23,10 @@ type Look struct {
 var Banners = []Look{{"grid", 0}, {"scan", 0}, {"circuit", PriceBanner}, {"topo", PriceBanner}, {"rain", PriceBanner}, {"dunes", PriceBanner}, {"stars", PriceBanner},
 	{"waves", PriceBanner}, {"hex", PriceBanner}, {"zigzag", PriceBanner}, {"plaid", PriceBanner}, {"checker", PriceBanner}, {"bubbles", PriceBanner},
 	{"bars", PriceBanner}, {"sine", PriceBanner}, {"prompt", PriceBanner}, {"confetti", PriceBannerRare}, {"mountains", PriceBannerRare},
-	{"nebula", PriceBannerRare}, {"synth", PriceBannerRare}, {"matrix", PriceBannerRare}, {"sunrise", PriceBannerRare}}
+	{"nebula", PriceBannerRare}, {"synth", PriceBannerRare}, {"matrix", PriceBannerRare}, {"sunrise", PriceBannerRare},
+	{"keys", PriceBanner}, {"halftone", PriceBanner}, {"hazard", PriceBanner}, {"ripple", PriceBanner}, {"chevron", PriceBanner},
+	{"hexdump", PriceBanner}, {"pixels", PriceBanner}, {"weave", PriceBanner}, {"skyline", PriceBannerRare}, {"aurora", PriceBannerRare},
+	{"radar", PriceBannerRare}, {"crt", PriceBannerRare}, {"embers", PriceBannerRare}}
 
 // Backdrops are the public profile page backgrounds.
 var Backdrops = []Look{{"dots", 0}, {"blueprint", PriceBackdrop}, {"aurora", PriceBackdrop}, {"paper", PriceBackdrop},

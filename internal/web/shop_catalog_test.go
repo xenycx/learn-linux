@@ -1,6 +1,8 @@
 package web
 
 import (
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/xenycx/learn-linux/internal/i18n"
@@ -29,5 +31,31 @@ func TestShopNames(t *testing.T) {
 				t.Errorf("%s: no background name %s", l, b.Name)
 			}
 		}
+	}
+}
+
+// Every styled frame, paid banner and name badge has its CSS.
+func TestShopCSS(t *testing.T) {
+	b, err := os.ReadFile("../../web/css/app.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	css := string(b)
+	for _, f := range social.FrameStyles {
+		if !strings.Contains(css, ".fr-"+f.Name+" ") {
+			t.Errorf("no CSS for frame %s", f.Name)
+		}
+	}
+	for _, l := range social.Banners {
+		if !strings.Contains(css, ".bn-"+l.Name) {
+			t.Errorf("no CSS for banner %s", l.Name)
+		}
+	}
+	seen := map[string]bool{}
+	for _, f := range social.Flairs {
+		if seen[f.Name] || f.Glyph == "" || f.Price <= 0 {
+			t.Errorf("bad name badge %+v", f)
+		}
+		seen[f.Name] = true
 	}
 }

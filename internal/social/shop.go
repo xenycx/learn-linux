@@ -28,7 +28,7 @@ const (
 // Item is one thing for sale.
 type Item struct {
 	ID    string
-	Group string // streak, term, cursor, frame, banner, backdrop
+	Group string // streak, term, cursor, frame, banner, backdrop, flair
 	Price int
 	Color string // swatch
 }
@@ -47,6 +47,9 @@ func ShopCatalog() []Item {
 	}
 	for _, f := range FrameStyles {
 		out = append(out, Item{ID: "frame-" + f.Name, Group: "frame", Price: f.Price, Color: f.Color})
+	}
+	for _, f := range Flairs {
+		out = append(out, Item{ID: "flair-" + f.Name, Group: "flair", Price: f.Price, Color: f.Color})
 	}
 	for _, b := range Banners {
 		if b.Price > 0 {
@@ -230,11 +233,11 @@ func Owned(ctx context.Context, q db.Q, userID string) map[string]bool {
 }
 
 // Equip wears an owned (or free) look, or takes a group off ("term-",
-// "cursor-", "frame-", "banner-" or "backdrop-" with no name).
+// "cursor-", "frame-", "banner-", "backdrop-" or "flair-" with no name).
 func Equip(ctx context.Context, q db.Q, userID, item string) error {
 	col, val := "", ""
 	switch {
-	case item == "term-", item == "cursor-", item == "frame-", item == "banner-", item == "backdrop-":
+	case item == "term-", item == "cursor-", item == "frame-", item == "banner-", item == "backdrop-", item == "flair-":
 		col = strings.TrimSuffix(item, "-")
 	case FreeLook(item):
 		col, _, _ = strings.Cut(item, "-")

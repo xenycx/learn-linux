@@ -29,7 +29,7 @@
     <input id="grant-n" name="n" type="number" step="1" min="-100000" max="100000" placeholder="+50" required>
     <button class="btn small go">Give coins</button>
   </form></div>
-  <p class="dim small">Wearing: terminal <span class="mono">{{if $d.Wallet.Term}}{{$d.Wallet.Term}}{{else}}default{{end}}</span>, frame <span class="mono">{{if $d.Wallet.Frame}}{{$d.Wallet.Frame}}{{else}}none{{end}}</span>.</p>
+  <p class="dim small">Wearing: terminal <span class="mono">{{if $d.Wallet.Term}}{{$d.Wallet.Term}}{{else}}default{{end}}</span>, frame <span class="mono">{{if $d.Wallet.Frame}}{{$d.Wallet.Frame}}{{else}}none{{end}}</span>, name badge <span class="mono">{{if $d.Wallet.Flair}}{{$d.Wallet.Flair}}{{else}}none{{end}}</span>.</p>
 </section>
 {{with $d.Tutor}}<section class="panel" data-fold="u-tutor"><div class="phead"><h2>{{icon "activity" 18}} AI helper limits</h2>{{if .Limits.Blocked}}<span class="st st-failed">blocked</span>{{end}}</div>
   <dl class="spend">

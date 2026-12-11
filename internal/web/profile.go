@@ -178,6 +178,25 @@ func avatar(p social.Person, size int) template.HTML {
 	return template.HTML(fmt.Sprintf(`<img class="%s" src="%s" alt="" width="%d" height="%d" style="%s" referrerpolicy="no-referrer" loading="lazy">`, cls, template.HTMLEscapeString(p.Avatar), size, size, strings.TrimPrefix(ring, ";")))
 }
 
+// flair is a person's worn name badge, a small key cap after the name
+// ("" when none). lang names it for screen readers.
+func flair(lang string, p social.Person) template.HTML {
+	f, ok := social.FlairOf(p.Flair)
+	if !ok {
+		return ""
+	}
+	return flairChip(f, i18n.T(lang, "item.flair-"+f.Name))
+}
+
+func flairChip(f social.Flair, title string) template.HTML {
+	t := template.HTMLEscapeString(title)
+	in := template.HTMLEscapeString(f.Glyph)
+	if f.Icon != "" {
+		in = `<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="` + f.Icon + `"/></svg>`
+	}
+	return template.HTML(fmt.Sprintf(`<span class="flair fl-%s" style="--fl:%s" title="%s" aria-label="%s">%s</span>`, f.Name, f.Color, t, t, in))
+}
+
 func displayName(p social.Person) string {
 	if strings.TrimSpace(p.Name) != "" {
 		return p.Name

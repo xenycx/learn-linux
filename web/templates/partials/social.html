@@ -10,7 +10,7 @@
   <div class="lc-body">
     <div class="lc-ava">{{ava $u.Person 96}}</div>
     <div class="lc-who">
-      <h1>{{dname $u.Person}}</h1>
+      <h1>{{dname $u.Person}}{{flair $p.Lang $u.Person}}</h1>
       <p class="lc-meta"><span class="handle">@{{$u.Handle}}</span>{{with $u.Location}}<span>{{.}}</span>{{end}}{{if and $u.GitHub $u.Settings.GitHub}}<a href="https://github.com/{{$u.GitHub}}" rel="nofollow noopener" target="_blank">GitHub {{icon "external" 12}}</a>{{end}}</p>
       {{with $u.Bio}}<p class="lc-bio">{{.}}</p>{{end}}
       {{if and $u.Links (not $u.Banned)}}<ul class="lc-links" aria-label="{{.T "fLinks"}}">{{range $u.Links}}<li><a href="{{.URL}}" rel="me nofollow ugc noopener" target="_blank">{{if eq .Kind "web"}}{{icon "globe" 14}}{{else}}{{icon "link" 14}}{{end}}{{with site .Kind}}<span class="ln-site">{{.}}</span>{{end}}<span class="ln-label">{{.Label}}</span></a></li>{{end}}</ul>{{end}}
@@ -203,7 +203,7 @@
       {{range .Items}}<li class="fi k-{{.Kind}}">
         {{if $who}}<a class="fi-who" href="/u/{{.Who.Handle}}">{{ava .Who 28}}</a>{{end}}
         <span class="fi-g">{{if .Glyph}}{{.Glyph}}{{else if .Count}}<span class="ex-count num">{{.Count}}</span>{{end}}</span>
-        <span class="fi-t">{{if $who}}<a class="fi-name" href="/u/{{.Who.Handle}}">{{dname .Who}}</a> {{end}}{{if .Href}}<a href="{{.Href}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}</span>
+        <span class="fi-t">{{if $who}}<a class="fi-name" href="/u/{{.Who.Handle}}">{{dname .Who}}</a>{{flair $p.Lang .Who}} {{end}}{{if .Href}}<a href="{{.Href}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}</span>
         {{if or .CanKudos .Kudos}}<button type="button" class="kudos{{if .Mine}} on{{end}}" {{if .CanKudos}}data-kudos="{{.ID}}"{{else}}disabled{{end}} aria-pressed="{{if .Mine}}true{{else}}false{{end}}" title="{{$p.T "kudosTitle"}}"><span class="bell-g">\a</span> <span class="num">{{.Kudos}}</span></button>{{end}}
       </li>{{end}}
     </ul>
@@ -213,7 +213,7 @@
 {{end}}
 
 {{define "person"}}{{$p := .P}}{{$x := .X}}
-<li class="person"><a href="/u/{{$x.Handle}}">{{ava $x.Person 40}}<span><b>{{dname $x.Person}}</b><span class="dim small">@{{$x.Handle}}</span></span></a>
+<li class="person"><a href="/u/{{$x.Handle}}">{{ava $x.Person 40}}<span><b>{{dname $x.Person}}{{flair $p.Lang $x.Person}}</b><span class="dim small">@{{$x.Handle}}</span></span></a>
   {{if $p.User}}<button type="button" class="btn small{{if not $x.Following}} go{{end}}" data-follow="{{$x.ID}}" data-on="{{if $x.Following}}1{{end}}" data-t-follow="{{$p.T "follow"}}" data-t-unfollow="{{$p.T "unfollow"}}">{{if $x.Following}}{{$p.T "unfollow"}}{{else}}{{$p.T "follow"}}{{end}}</button>{{end}}
 </li>
 {{end}}

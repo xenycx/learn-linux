@@ -16,7 +16,7 @@
   {{else}}
     <p class="dim">{{.T "boardWeekLead"}}</p>
     <ol class="board">
-      {{range $v.Lines}}<li class="{{if .Me}}me{{end}}"><span class="rk num">{{.Rank}}</span><a href="/u/{{.Person.Handle}}">{{ava .Person 32}} <span>{{dname .Person}}</span></a><span class="pts num">{{$p.T "points" .Points}}</span></li>
+      {{range $v.Lines}}<li class="{{if .Me}}me{{end}}"><span class="rk num">{{.Rank}}</span><a href="/u/{{.Person.Handle}}">{{ava .Person 32}} <span>{{dname .Person}}{{flair $p.Lang .Person}}</span></a><span class="pts num">{{$p.T "points" .Points}}</span></li>
       {{else}}<li class="dim">{{.T "boardEmpty"}}</li>{{end}}
     </ol>
     {{with $v.Mine}}{{if gt .Rank 50}}<p class="board-me num">{{$p.T "yourRank" .Rank .Points}}</p>{{end}}{{end}}

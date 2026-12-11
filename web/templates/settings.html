@@ -18,7 +18,7 @@
             <span data-pv-ava="crew" {{if ne $u.AvatarKind "crew"}}hidden{{end}}><span class="ava crew" data-pv-face>{{if $u.Fav}}{{face $u.Fav 64}}{{else}}{{face "bash" 64}}{{end}}</span></span>
           </span>
           <div class="pv-who">
-            <b class="pv-name" data-pv-name>{{dname $u.Person}}</b>
+            <span class="pv-nm"><b class="pv-name" data-pv-name>{{dname $u.Person}}</b>{{flair $p.Lang $u.Person}}</span>
             <span class="pv-meta"><span class="handle">@<span data-pv-handle>{{$u.Handle}}</span></span><span data-pv-loc {{if not $u.Location}}hidden{{end}}>{{$u.Location}}</span></span>
           </div>
           <p class="pv-bio" data-pv-bio {{if not $u.Bio}}hidden{{end}}>{{$u.Bio}}</p>

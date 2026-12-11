@@ -38,6 +38,9 @@ const (
 	PriceFrameFine = 90
 	PriceFrameRare = 160
 	PriceFrameGold = 250
+	PriceFlair     = 60 // a name badge
+	PriceFlairRare = 120
+	PriceFlairEpic = 200
 )
 
 // TermThemes are the lab terminal themes for sale, in shop order. The free
@@ -73,6 +76,21 @@ var TermThemes = []TermTheme{
 	theme("batumi", PriceTermEpic, "#061520 #dff2f7 #ffd166  #0d2433 #ff6b6b #5ce0a8 #ffd166 #4aa8ff #c08aff #3fd6e0 #dff2f7 #3d5c70 #ff8f8f #8aebc4 #ffe099 #7ac2ff #d6b0ff #7ae6ed #ffffff"),
 	theme("kazbegi", PriceTermEpic, "#0f141b #eef4fb #cfe3ff  #1a222d #e8838a #9bd1b0 #e5d3a1 #9cc2eb #bfa9e0 #a3d9e6 #eef4fb #5b6777 #f2a3a8 #b9e3c9 #efe2bd #bdd7f2 #d4c4ec #c2e7f0 #ffffff"),
 	theme("mtatsminda", PriceTermEpic, "#0a0c18 #f0e6cc #ffcc4d  #15182b #ff6f61 #8fd18a #ffcc4d #6b8aff #e08aff #4dd2e0 #f0e6cc #4f5373 #ff9085 #b0e3ad #ffdd85 #9ab0ff #ebb0ff #85e3ed #fffaeb"),
+	theme("copper", PriceTerm, "#120c09 #f0dccb #e0884a  #1f1611 #e0604a #a8b05a #e0a04a #6f8fb0 #c07a8f #6fb0a0 #f0dccb #6b5244 #f07f6a #c2ca7a #f0bc72 #92aecb #d69aac #92cabd #fff3ea"),
+	theme("slate", PriceTerm, "#0f1318 #d5dbe3 #9fb3c8  #1a2028 #e07a7a #8fc49a #e0c48a #7fa3d6 #b095d0 #7fc4cc #d5dbe3 #55606e #f09a9a #acd8b5 #ecd6a8 #a0bde6 #c8b2e3 #a0d8de #f5f8fb"),
+	theme("moss", PriceTerm, "#0e110a #dfe3c8 #b5c46a  #191e12 #d06a50 #9cb85a #d6c060 #7a9cb0 #b88aa0 #78b09a #dfe3c8 #50573f #e08a70 #b8d07a #e6d488 #9cbac8 #cfa8ba #98c8b4 #f6f8ea"),
+	theme("rust", PriceTerm, "#150b07 #f2d9c8 #d9622b  #24140d #e04a3a #b0a85a #e0903a #8a8fb0 #c86a7a #8ab0a0 #f2d9c8 #6b4636 #f06a5a #ccc47a #f0ac62 #a8adca #dc8a98 #a8cabe #fff1e8"),
+	theme("plum", PriceTerm, "#150c18 #ecdcef #d68aff  #22152a #ff7096 #8ad6a0 #f0c27a #8a9cff #d68aff #7ad0d6 #ecdcef #5e4a66 #ff94b0 #ade6bf #f5d6a3 #adbaff #e6adff #a3e2e6 #fff7ff"),
+	theme("steel", PriceTerm, "#0c1014 #cfd8e0 #4fd6ff  #161c22 #ff6b7f #6be0a8 #e8d27a #4fa8ff #a88cff #4fd6ff #cfd8e0 #4d5966 #ff92a0 #95ebc2 #f0e0a3 #80c2ff #c4b0ff #85e4ff #f2f7fb"),
+	theme("honey", PriceTerm, "#110c04 #f5e4c0 #ffc23d  #1f1709 #ff7a52 #b8cc5a #ffc23d #7aa8d6 #d68aa8 #7ac2a8 #f5e4c0 #6b5630 #ff9a78 #d0e07e #ffd574 #9ec2e6 #e6aac2 #9ed6c2 #fff8e6"),
+	theme("graphite", PriceTermPlain, "#16171a #c8c9cc #e6e6e6  #222327 #c79a9a #a3b8a3 #c9c09a #9aa8c4 #b8a3c4 #9ac0c0 #c8c9cc #5a5c62 #d8b0b0 #bccdbc #dbd3b2 #b2bed6 #ccbad6 #b2d3d3 #f0f0f2"),
+	theme("abyss", PriceTermRare, "#02070d #b8e8f0 #2bf0d8  #08131c #ff5c7a #2bf0a0 #e6f05c #2b9cf0 #9c6bff #2bf0d8 #b8e8f0 #2f4a5c #ff85a0 #6bf5c0 #eff58a #6bbcf5 #bb9cff #6bf5e4 #e6fbff"),
+	theme("oxide", PriceTermRare, "#0b1210 #d6e8df #4fc2a0  #14201c #e07a5a #4fc2a0 #d6b06a #5a9cb8 #b0849c #5ac2c2 #d6e8df #45605a #f09a7a #7fd8bc #e6c890 #80b8d0 #c8a2b6 #85d6d6 #f0faf5"),
+	theme("linen", PriceTermRare, "#f3eee6 #3a3530 #c2571f  #3a3530 #b33a2e #4a7a32 #8a5d00 #2f5f9e #8a3f7a #1f7a74 #6e665c #6e665c #c94a3c #4f8a35 #9a6a00 #3f72b8 #a0508e #22908a #1f1b17"),
+	theme("borjomi", PriceTermRare, "#061412 #d4f2ec #7fe0d0  #0d221f #ff7f7f #6fe0a8 #e8dc8a #5fb8e0 #b89cf0 #7fe0d0 #d4f2ec #3f5f5a #ff9f9f #9ff0c8 #f0e8ad #8fd0f0 #d0bcf5 #a8f0e4 #f2fffc"),
+	theme("tbilisi", PriceTermEpic, "#160e0c #f5e3d6 #ff8a4c  #24180f #ff5f52 #9bd68a #ffb547 #6fb0e6 #e0849e #4fd0c0 #f5e3d6 #66524a #ff8578 #b8e6ab #ffcd80 #9ccbf0 #eca8bc #85e0d4 #fff8f2"),
+	theme("colchis", PriceTermEpic, "#07120c #f0e8c8 #f2c14e  #10201a #e0604a #6ad08a #f2c14e #5aa0d0 #c08ad0 #4fc8b0 #f0e8c8 #44604e #f08070 #92e0aa #f7d47e #85bce0 #d6aae0 #7ad8c4 #fffbe8"),
+	theme("infrared", PriceTermEpic, "#0c0608 #ffe0e6 #ff3d6e  #1c0e12 #ff3d6e #ffb03d #ffe03d #b05aff #ff5ad6 #ff8a5a #ffe0e6 #5c3a42 #ff7096 #ffc670 #ffec80 #c88aff #ff8ae4 #ffad8a #fff4f6"),
 }
 
 // WorkshopTheme is the free default palette.
@@ -90,7 +108,7 @@ func TermThemeOf(name string) TermTheme {
 
 // Light says whether the theme has a light background.
 func (t TermTheme) Light() bool {
-	return t.Name == "paper" || t.Name == "snow"
+	return t.Name == "paper" || t.Name == "snow" || t.Name == "linen"
 }
 
 // Dir is the colour ls gives folders (bold blue, drawn bright).
@@ -141,6 +159,19 @@ var FrameStyles = []FrameStyle{
 	{"pulse", PriceFrameRare, "#5ee08a"},
 	{"spin", PriceFrameGold, "#ff6fae"},
 	{"gold", PriceFrameGold, "#f2c14e"},
+	{"hazard", PriceFrameFine, "#ffb547"},
+	{"copper", PriceFrameFine, "#c8743c"},
+	{"jade", PriceFrameFine, "#3dbf8a"},
+	{"ruby", PriceFrameFine, "#e0304a"},
+	{"amethyst", PriceFrameFine, "#a06bff"},
+	{"ice", PriceFrameFine, "#8cc3ff"},
+	{"segments", PriceFrameRare, "#5ee08a"},
+	{"radar", PriceFrameRare, "#5ee08a"},
+	{"lava", PriceFrameRare, "#ff5a1f"},
+	{"frost", PriceFrameRare, "#bfe6ff"},
+	{"plasma", PriceFrameRare, "#c35bff"},
+	{"diamond", PriceFrameGold, "#e6f4ff"},
+	{"forge", PriceFrameGold, "#ffb547"},
 }
 
 func frameStyle(name string) (FrameStyle, bool) {
@@ -163,4 +194,42 @@ func FrameClass(id string) string {
 		return "fr-" + n
 	}
 	return ""
+}
+
+// Flair is a name badge: a small key cap worn next to the learner's name on
+// the profile, boards, people lists and the feed. It is bought, never
+// earned, so it stays apart from the earned badges.
+type Flair struct {
+	Name  string
+	Price int
+	Glyph string // short mono text on the key
+	Color string
+	Icon  string // an SVG path (16 by 16) drawn instead of the glyph, for shapes fonts lack
+}
+
+// Flairs are the name badges for sale, in shop order.
+var Flairs = []Flair{
+	{"bootok", PriceFlair, "[OK]", "#5ee08a", ""},
+	{"sudo", PriceFlair, "sudo", "#ff6b6b", ""},
+	{"tilde", PriceFlair, "~", "#ffb547", ""},
+	{"wq", PriceFlair, ":wq", "#8cc3ff", ""},
+	{"regex", PriceFlair, ".*", "#3dd6c6", ""},
+	{"coffee", PriceFlair, "c[_]", "#c8925a", ""},
+	{"heart", PriceFlair, "<3", "#ff6fae", ""},
+	{"owl", PriceFlair, "(o,o)", "#a98bff", ""},
+	{"uptime", PriceFlairRare, "99.9%", "#c6e86b", ""},
+	{"ka", PriceFlairRare, "ქ", "#e8323c", ""},
+	{"star", PriceFlairRare, "*", "#f2c14e", "M8 1.2l2.1 4.3 4.7.7-3.4 3.3.8 4.7L8 12l-4.2 2.2.8-4.7L1.2 6.2l4.7-.7z"},
+	{"crown", PriceFlairEpic, "^", "#f2c14e", "M2 12.2L1 4l4 3.2L8 2l3 5.2L15 4l-1 8.2zM2 13.4h12V15H2z"},
+	{"rgb", PriceFlairEpic, "RGB", "#ff6fae", ""},
+}
+
+// FlairOf finds a name badge by name.
+func FlairOf(name string) (Flair, bool) {
+	for _, f := range Flairs {
+		if f.Name == name {
+			return f, true
+		}
+	}
+	return Flair{}, false
 }

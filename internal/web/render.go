@@ -156,6 +156,7 @@ func funcs() template.FuncMap {
 		},
 		"ava":   avatar,
 		"dname": displayName,
+		"flair": flair,
 		"sdate": shortDate,
 		"ymd":   func(t time.Time) string { return t.Format("2006-01-02") },
 		"ym":    func(t time.Time) string { return t.Format("2006-01") },

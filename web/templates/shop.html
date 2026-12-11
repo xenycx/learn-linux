@@ -23,6 +23,7 @@
     <a href="#sh-term">{{icon "terminal" 15}} {{.T "shopTerm"}} <span class="num">{{len $v.Terms}}</span></a>
     <a href="#sh-cursor">{{icon "terminal" 15}} {{.T "shopCursor"}} <span class="num">{{len $v.Cursors}}</span></a>
     <a href="#sh-frame">{{icon "ring" 15}} {{.T "shopFrame"}} <span class="num">{{len $v.Frames}}</span></a>
+    <a href="#sh-flair">{{icon "spark" 15}} {{.T "shopFlair"}} <span class="num">{{len $v.Flairs}}</span></a>
     <a href="#sh-banner">{{icon "palette" 15}} {{.T "shopBanner"}} <span class="num">{{len $v.Banners}}</span></a>
     <a href="#sh-backdrop">{{icon "palette" 15}} {{.T "shopBackdrop"}} <span class="num">{{len $v.Backdrops}}</span></a>
     {{if $v.SignedIn}}<span class="shop-show" role="radiogroup" aria-label="{{.T "shopShow"}}">
@@ -122,6 +123,24 @@
         {{range $v.Frames}}
         <article class="look frame-look{{if .On}} on{{end}}" style="--frame:{{.Color}}"{{if .Owned}} data-have{{end}}>
           <div class="frame-pv framed{{with .Class}} {{.}}{{end}}">{{template "shop-ava" $v}}</div>
+          <div class="look-foot"><span>{{.Name}}</span>{{template "look-btn" (dict "P" $p "I" . "V" $v)}}</div>
+        </article>
+        {{end}}
+      </div>
+    </section>
+
+    <section aria-labelledby="sh-flair">
+      <div class="sec-head"><h2 id="sh-flair">{{icon "spark" 20}} {{.T "shopFlair"}}</h2></div>
+      <p class="dim small sec-lead">{{.T "item.flair.d"}}</p>
+      <div class="looks flairs">
+        <article class="look flair-look{{if eq $w.Flair ""}} on{{end}}" data-have>
+          <div class="flair-pv" aria-hidden="true"><b>{{if $v.Name}}{{$v.Name}}{{else}}{{.T "shopYou"}}{{end}}</b></div>
+          <div class="look-foot"><span>{{.T "item.flair-none"}}</span>
+            {{if $v.SignedIn}}{{if eq $w.Flair ""}}<span class="wearing">{{icon "check" 14}}</span>{{else}}<button type="button" class="btn small" data-wear="flair-">{{.T "shopWear"}}</button>{{end}}{{end}}</div>
+        </article>
+        {{range $v.Flairs}}
+        <article class="look flair-look{{if .On}} on{{end}}"{{if .Owned}} data-have{{end}}>
+          <div class="flair-pv" aria-hidden="true"><b>{{if $v.Name}}{{$v.Name}}{{else}}{{$p.T "shopYou"}}{{end}}</b>{{.Chip}}</div>
           <div class="look-foot"><span>{{.Name}}</span>{{template "look-btn" (dict "P" $p "I" . "V" $v)}}</div>
         </article>
         {{end}}

@@ -22,6 +22,7 @@ type Person struct {
 	AvatarKind string // oauth or crew
 	Fav        string // favourite command
 	Frame      string // a bought profile frame item id, or ""
+	Flair      string // a worn name badge, by name, or ""
 }
 
 // Uploaded says the picture is the learner's own upload (/media/avatar/...).
@@ -65,11 +66,11 @@ func (p *Profile) Rib(favColor string) string {
 }
 
 const personCols = `u.id, coalesce(u.handle, ''), u.name, coalesce(u.avatar, ''), u.avatar_kind, coalesce(u.fav_command, ''),
-	coalesce((select w.frame from wallets w where w.user_id = u.id), '')`
+	coalesce((select w.frame from wallets w where w.user_id = u.id), ''), coalesce((select w.flair from wallets w where w.user_id = u.id), '')`
 
 func scanPerson(r interface{ Scan(...any) error }) (Person, error) {
 	var p Person
-	err := r.Scan(&p.ID, &p.Handle, &p.Name, &p.Avatar, &p.AvatarKind, &p.Fav, &p.Frame)
+	err := r.Scan(&p.ID, &p.Handle, &p.Name, &p.Avatar, &p.AvatarKind, &p.Fav, &p.Frame, &p.Flair)
 	return p, err
 }
 
@@ -95,7 +96,7 @@ func loadProfile(ctx context.Context, q db.Q, where string, arg any) (*Profile, 
 		u.tz, u.created_at, u.handle_changed_at, u.social_banned, exists(select 1 from oauth_accounts o where o.user_id = u.id and o.provider = 'github'),
 		u.links, u.interests, u.accent, coalesce(w.banner, ''), coalesce(w.backdrop, ''),
 		u.banner_img, coalesce(u.oauth_avatar, '')
-		from users u left join wallets w on w.user_id = u.id where `+where, arg).Scan(&p.ID, &p.Handle, &p.Name, &p.Avatar, &p.AvatarKind, &p.Fav, &p.Frame, &p.Email, &p.Username, &p.Bio, &p.Location, &p.Goal,
+		from users u left join wallets w on w.user_id = u.id where `+where, arg).Scan(&p.ID, &p.Handle, &p.Name, &p.Avatar, &p.AvatarKind, &p.Fav, &p.Frame, &p.Flair, &p.Email, &p.Username, &p.Bio, &p.Location, &p.Goal,
 		&p.TZ, &p.Joined, &p.HandleAt, &p.Banned, &gh, &links, &p.Interests, &p.Accent, &p.Banner, &p.Backdrop,
 		&p.BannerImg, &p.OAuthAva)
 	if err != nil {

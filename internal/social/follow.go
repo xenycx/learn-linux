@@ -256,7 +256,7 @@ func WeekBoard(ctx context.Context, q db.Q, viewer string, only []string) ([]Boa
 	rank, prev := 0, -1
 	for i := 0; rows.Next(); i++ {
 		var l BoardLine
-		if err := rows.Scan(&l.Person.ID, &l.Person.Handle, &l.Person.Name, &l.Person.Avatar, &l.Person.AvatarKind, &l.Person.Fav, &l.Person.Frame, &l.Points); err != nil {
+		if err := rows.Scan(&l.Person.ID, &l.Person.Handle, &l.Person.Name, &l.Person.Avatar, &l.Person.AvatarKind, &l.Person.Fav, &l.Person.Frame, &l.Person.Flair, &l.Points); err != nil {
 			return nil, err
 		}
 		if l.Points != prev {
