@@ -173,7 +173,7 @@ func (a *Autopilot) Snapshot(ctx context.Context, force bool) (Snapshot, error) 
 	if s.Settings, err = a.effective(ctx); err != nil {
 		return s, err
 	}
-	rows, err := a.DB.Query(ctx, `select id, title::text, status, published, subject_id from courses order by created_at, id`)
+	rows, err := a.DB.Query(ctx, `select id, title::text, status, published, subject_id, coalesce((settings->>'manual')::boolean, false) from courses order by created_at, id`)
 	if err != nil {
 		return s, err
 	}
@@ -181,7 +181,7 @@ func (a *Autopilot) Snapshot(ctx context.Context, force bool) (Snapshot, error) 
 	courses, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (CourseSnap, error) {
 		var c CourseSnap
 		var title, sid string
-		err := r.Scan(&c.ID, &title, &c.Status, &c.Published, &sid)
+		err := r.Scan(&c.ID, &title, &c.Status, &c.Published, &sid, &c.Manual)
 		courseSubject[c.ID] = sid
 		var t map[string]string
 		_ = json.Unmarshal([]byte(title), &t)

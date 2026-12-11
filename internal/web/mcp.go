@@ -204,6 +204,8 @@ const mcpInstructions = `Admin tools for the Learn Linux course site (learn.xeny
 - To let the AI rewrite a day with your instructions: rewrite_day with a note. A live day stays live until the rewrite passes.
 - Oracle exercises: prefer query tasks ({"query": "SELECT ...", "ordered": bool}, check and solution empty: the site builds them). Learners work in a SQL window, never in sqlplus.
 - create_course takes one plain request; the AI picks the subject, the level and any courses that must come first.
+- To write a whole course yourself, with no site AI: new_course with your own day plan (it is marked manual, so the autopilot never writes its days), then for each day save_day with workbook (primary language) and workbook_other (the same structure in the other language). A day that passes the lab check is published, and the course becomes visible with it. set_course hides or shows a course, or marks an AI course manual so you can take it over.
+- Workbook shape: get_day on any published day of the same subject is the best template.
 - AI calls cost money (about $0.05 per day written). Lab checks are free but take a minute.`
 
 type mcpTool struct {
@@ -236,9 +238,31 @@ var mcpTools = []mcpTool{
 		"day_id": mcpNum("day id (from get_course)"), "lang": mcpStr("en or ka (optional)")}, "day_id")},
 	{"check_day", "Run a workbook's exercises in a real lab VM (setup fails the check, the solution passes it). Free, about a minute. Without workbook: the stored one.", mcpObj(map[string]any{
 		"day_id": mcpNum("day id"), "workbook": map[string]any{"type": "object", "description": "workbook JSON to test (optional)"}, "exercise": mcpStr("only this exercise id (optional)")}, "day_id")},
-	{"save_day", "Save a new workbook for a day in its primary language. The old version is kept. By default it must pass the lab check first. The other language is kept when the structure is the same, else it is re-translated.", mcpObj(map[string]any{
-		"day_id": mcpNum("day id"), "workbook": map[string]any{"type": "object", "description": "the full workbook JSON"},
-		"skip_check": map[string]any{"type": "boolean", "description": "save without the lab check (not recommended)"}}, "day_id", "workbook")},
+	{"save_day", "Save a new workbook for a day in its primary language. The old version is kept. By default it must pass the lab check first, and a day that passes is published (with its course). Give workbook_other to set the other language yourself; else the other language is kept when the structure is the same, or the site AI translates it.", mcpObj(map[string]any{
+		"day_id": mcpNum("day id"), "workbook": map[string]any{"type": "object", "description": "the full workbook JSON, in the course's primary language"},
+		"workbook_other": map[string]any{"type": "object", "description": "the same workbook in the other language (optional): same sections and ids, only the prose differs; code is taken from workbook"},
+		"publish":        map[string]any{"type": "boolean", "description": "publish the day and its course (default: true when the lab check passes)"},
+		"skip_check":     map[string]any{"type": "boolean", "description": "save without the lab check (not recommended)"}}, "day_id", "workbook")},
+	{"new_course", "Make a course from your own plan, with no site AI. It is marked manual, so the autopilot never writes its days: write each one with save_day.", mcpObj(map[string]any{
+		"subject":       mcpStr("subject id, for example oracle or linux"),
+		"title":         mcpStr("title in the primary language"),
+		"title_other":   mcpStr("title in the other language (optional)"),
+		"goal":          mcpStr("one sentence: what the learner can do after the course"),
+		"level":         map[string]any{"type": "string", "enum": []string{"beginner", "intermediate", "advanced"}},
+		"lang":          map[string]any{"type": "string", "enum": []string{"ka", "en"}, "description": "primary language (default: the autopilot's)"},
+		"summary":       mcpStr("short course summary in the primary language (optional)"),
+		"summary_other": mcpStr("summary in the other language (optional)"),
+		"prereqs":       map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "ids of courses that must come first"},
+		"days": map[string]any{"type": "array", "description": "the day plan in order", "items": mcpObj(map[string]any{
+			"title":               mcpStr("day title"),
+			"objectives":          map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+			"lab":                 map[string]any{"type": "string", "enum": []string{"terminal", "concept"}},
+			"estimated_minutes":   mcpNum("minutes (optional)"),
+			"concepts_introduced": map[string]any{"type": "array", "items": mcpObj(map[string]any{"id": mcpStr("subject.name, for example oracle.select"), "name": mcpStr("name"), "description": mcpStr("one line")}, "id", "name")},
+			"concepts_reinforced": map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+		}, "title")}}, "subject", "title", "goal", "days")},
+	{"set_course", "Show or hide a course for learners, or mark it manual (the autopilot then never writes or rewrites its days).", mcpObj(map[string]any{
+		"course": mcpStr("course id or slug"), "visible": map[string]any{"type": "boolean"}, "manual": map[string]any{"type": "boolean"}}, "course")},
 	{"rewrite_day", "Queue an AI rewrite of a day with your instructions (about $0.05). A live day stays live until the rewrite passes.", mcpObj(map[string]any{
 		"day_id": mcpNum("day id"), "note": mcpStr("what to change, in plain words")}, "day_id", "note")},
 	{"rewrite_course", "Queue AI rewrites of every written day of a course, in order, with one note (about $0.05 per day).", mcpObj(map[string]any{
@@ -291,9 +315,7 @@ func (s *Server) mcpTool(ctx context.Context, name string, raw json.RawMessage) 
 		if tag.RowsAffected() == 0 {
 			return nil, errors.New("no such subject")
 		}
-		homeCache.mu.Lock()
-		homeCache.m = nil
-		homeCache.mu.Unlock()
+		s.clearHomeCache()
 		return "Subject " + a.Subject + " is now " + a.Status + ".", nil
 	case "list_courses":
 		var a struct{ Subject string }
@@ -330,12 +352,45 @@ func (s *Server) mcpTool(ctx context.Context, name string, raw json.RawMessage) 
 		var a struct {
 			DayID     int             `json:"day_id"`
 			Workbook  json.RawMessage `json:"workbook"`
+			Other     json.RawMessage `json:"workbook_other"`
+			Publish   *bool           `json:"publish"`
 			SkipCheck bool            `json:"skip_check"`
 		}
 		if err := mcpArgs(raw, &a); err != nil {
 			return nil, err
 		}
-		return s.mcpSave(ctx, a.DayID, a.Workbook, a.SkipCheck)
+		return s.mcpSave(ctx, a.DayID, a.Workbook, a.Other, a.Publish, a.SkipCheck)
+	case "new_course":
+		var a mcpNewCourse
+		if err := mcpArgs(raw, &a); err != nil {
+			return nil, err
+		}
+		return s.mcpNewCourse(ctx, a)
+	case "set_course":
+		var a struct {
+			Course  string `json:"course"`
+			Visible *bool  `json:"visible"`
+			Manual  *bool  `json:"manual"`
+		}
+		if err := mcpArgs(raw, &a); err != nil {
+			return nil, err
+		}
+		c, err := s.mcpFindCourse(ctx, a.Course)
+		if err != nil {
+			return nil, err
+		}
+		if a.Visible != nil {
+			if _, err := s.DB.Exec(ctx, `update courses set published = $2 where id = $1`, c.ID, *a.Visible); err != nil {
+				return nil, err
+			}
+		}
+		if a.Manual != nil {
+			if _, err := s.DB.Exec(ctx, `update courses set settings = coalesce(settings, '{}'::jsonb) || jsonb_build_object('manual', $2::boolean) where id = $1`, c.ID, *a.Manual); err != nil {
+				return nil, err
+			}
+		}
+		s.clearHomeCache()
+		return s.mcpCourse(ctx, strconv.Itoa(c.ID))
 	case "rewrite_day":
 		var a struct {
 			DayID int `json:"day_id"`
@@ -637,7 +692,7 @@ func sameShape(a, b *workbook.Workbook) bool {
 	return true
 }
 
-func (s *Server) mcpSave(ctx context.Context, id int, raw json.RawMessage, skipCheck bool) (any, error) {
+func (s *Server) mcpSave(ctx context.Context, id int, raw, otherRaw json.RawMessage, publish *bool, skipCheck bool) (any, error) {
 	d, err := s.loadEditDay(ctx, id)
 	if err != nil {
 		return nil, err
@@ -687,7 +742,22 @@ func (s *Server) mcpSave(ctx context.Context, id int, raw json.RawMessage, skipC
 	}
 	out := map[string]*workbook.Workbook{d.Primary: a}
 	translate := false
-	if oraw, ok := d.Workbook[other]; ok && string(oraw) != "null" {
+	if len(otherRaw) > 0 && string(otherRaw) != "null" {
+		// The other language from the caller: its prose over this structure.
+		o, err := parseWB(otherRaw, "workbook_other")
+		if err != nil {
+			return nil, err
+		}
+		if !sameShape(a, o) {
+			return nil, errors.New("workbook_other must have the same sections, ids, hints, options and rows as workbook")
+		}
+		merged, err := workbook.WithProse(*a, o.Prose())
+		if err != nil {
+			return nil, fmt.Errorf("workbook_other: %v", err)
+		}
+		merged.FillQueries()
+		out[other] = ai.Plain(&merged)
+	} else if oraw, ok := d.Workbook[other]; ok && string(oraw) != "null" {
 		if old, err := workbook.Parse(oraw); err == nil && sameShape(a, old) {
 			if merged, err := workbook.WithProse(*a, old.Prose()); err == nil {
 				merged.FillQueries()
@@ -698,6 +768,12 @@ func (s *Server) mcpSave(ctx context.Context, id int, raw json.RawMessage, skipC
 		} else {
 			translate = true
 		}
+	} else {
+		translate = true // a new day: the site AI translates it
+	}
+	pub := check != nil && check.OK
+	if publish != nil {
+		pub = *publish
 	}
 	tx, err := s.DB.Begin(ctx)
 	if err != nil {
@@ -714,14 +790,32 @@ func (s *Server) mcpSave(ctx context.Context, id int, raw json.RawMessage, skipC
 		ver = check
 	}
 	if _, err := tx.Exec(ctx, `update course_days set workbook = $2, summary = $3, version = $4,
-		verification = coalesce($5::jsonb, verification), verified_with = case when $5::jsonb is null then verified_with else $6 end, updated_at = now() where id = $1`,
-		d.ID, out, a.Summary, d.Version+1, ver, ai.VerifyVersion); err != nil {
+		verification = coalesce($5::jsonb, verification), verified_with = case when $5::jsonb is null then verified_with else $6 end,
+		status = case when $7 then 'published' else status end, updated_at = now() where id = $1`,
+		d.ID, out, a.Summary, d.Version+1, ver, ai.VerifyVersion, pub); err != nil {
 		return nil, err
+	}
+	if pub {
+		if _, err := tx.Exec(ctx, `update courses set published = true,
+			status = case when status in ('draft', 'planning', 'planned') then 'approved' else status end where id = $1`, d.CourseID); err != nil {
+			return nil, err
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
-	res := map[string]any{"saved": true, "version": d.Version + 1}
+	// Memory: later days and courses build on what this day teaches.
+	var subject string
+	_ = s.DB.QueryRow(ctx, `select subject_id from courses where id = $1`, d.CourseID).Scan(&subject)
+	var plan ai.DayPlan
+	if b, err := json.Marshal(d.Plan); err == nil {
+		_ = json.Unmarshal(b, &plan)
+	}
+	if err := (ai.Deps{DB: s.DB}).RecordConcepts(ctx, d.ID, subject, plan, a); err != nil {
+		return nil, fmt.Errorf("saved, but the concepts were not recorded: %v", err)
+	}
+	s.clearHomeCache()
+	res := map[string]any{"saved": true, "version": d.Version + 1, "published": pub}
 	if translate {
 		if j, err := s.Jobs.Enqueue(ctx, jobs.TranslateDay, map[string]any{"dayId": d.ID}, s.firstAdminID(ctx)); err == nil {
 			res["translate_job"] = j
@@ -757,4 +851,113 @@ func (s *Server) queueRewrite(ctx context.Context, dayID int, note string) (int,
 		return 0, err
 	}
 	return s.Jobs.Enqueue(ctx, jobs.WriteDay, map[string]any{"dayId": dayID}, s.firstAdminID(ctx))
+}
+
+type mcpNewCourse struct {
+	Subject      string       `json:"subject"`
+	Title        string       `json:"title"`
+	TitleOther   string       `json:"title_other"`
+	Goal         string       `json:"goal"`
+	Level        string       `json:"level"`
+	Lang         string       `json:"lang"`
+	Summary      string       `json:"summary"`
+	SummaryOther string       `json:"summary_other"`
+	Prereqs      []int        `json:"prereqs"`
+	Days         []ai.DayPlan `json:"days"`
+}
+
+// mcpNewCourse stores a course and its day plan as given: no AI. The course is
+// manual, so the autopilot leaves its days to save_day.
+func (s *Server) mcpNewCourse(ctx context.Context, a mcpNewCourse) (any, error) {
+	a.Title, a.Goal = strings.TrimSpace(a.Title), strings.TrimSpace(a.Goal)
+	if a.Title == "" || a.Goal == "" {
+		return nil, errors.New("title and goal are needed")
+	}
+	if len(a.Days) == 0 || len(a.Days) > 30 {
+		return nil, errors.New("give 1 to 30 days")
+	}
+	var known bool
+	if err := s.DB.QueryRow(ctx, `select exists (select 1 from subjects where id = $1)`, a.Subject).Scan(&known); err != nil || !known {
+		return nil, fmt.Errorf("no such subject: %q", a.Subject)
+	}
+	for _, p := range a.Prereqs {
+		var ok bool
+		if err := s.DB.QueryRow(ctx, `select exists (select 1 from courses where id = $1)`, p).Scan(&ok); err != nil || !ok {
+			return nil, fmt.Errorf("no such prerequisite course: %d", p)
+		}
+	}
+	level := a.Level
+	if level != "intermediate" && level != "advanced" {
+		level = "beginner"
+	}
+	lang := a.Lang
+	if lang != "ka" && lang != "en" {
+		lang = "ka"
+		var raw []byte
+		if s.DB.QueryRow(ctx, `select value from settings where key = 'autopilot'`).Scan(&raw) == nil {
+			var v map[string]any
+			if json.Unmarshal(raw, &v) == nil && v["primaryLang"] == "en" {
+				lang = "en"
+			}
+		}
+	}
+	other := "en"
+	if lang == "en" {
+		other = "ka"
+	}
+	id, err := ai.CreateCourse(ctx, s.DB, ai.NewCourse{Title: ai.Undash(a.Title), Goal: ai.Undash(a.Goal), Level: level, Days: len(a.Days),
+		PrimaryLang: lang, Release: "all", Translate: true, Prereqs: a.Prereqs, SubjectID: a.Subject})
+	if err != nil {
+		return nil, err
+	}
+	title := map[string]string{lang: ai.Undash(a.Title)}
+	if t := strings.TrimSpace(a.TitleOther); t != "" {
+		title[other] = ai.Undash(t)
+	}
+	summary := map[string]string{}
+	if t := strings.TrimSpace(a.Summary); t != "" {
+		summary[lang] = ai.Undash(t)
+	}
+	if t := strings.TrimSpace(a.SummaryOther); t != "" {
+		summary[other] = ai.Undash(t)
+	}
+	tx, err := s.DB.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `update courses set title = $2, summary = $3, status = 'approved',
+		settings = coalesce(settings, '{}'::jsonb) || '{"manual": true}'::jsonb where id = $1`, id, title, summary); err != nil {
+		return nil, err
+	}
+	var dayIDs []int
+	for i, d := range a.Days {
+		d.Day = i + 1
+		d.Title = ai.Undash(strings.TrimSpace(d.Title))
+		if d.Lab != "concept" {
+			d.Lab = "terminal"
+		}
+		if d.EstimatedMinutes == 0 {
+			d.EstimatedMinutes = 45
+		}
+		var did int
+		if err := tx.QueryRow(ctx, `insert into course_days (course_id, day, plan, status) values ($1, $2, $3, 'planned') returning id`, id, d.Day, d).Scan(&did); err != nil {
+			return nil, err
+		}
+		dayIDs = append(dayIDs, did)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	var slug string
+	_ = s.DB.QueryRow(ctx, `select slug from courses where id = $1`, id).Scan(&slug)
+	return map[string]any{"id": id, "slug": slug, "primary_lang": lang, "day_ids": dayIDs, "manual": true,
+		"next": "write each day with save_day (workbook plus workbook_other); a day that passes the lab check is published"}, nil
+}
+
+// clearHomeCache drops the cached home numbers after a catalog change.
+func (s *Server) clearHomeCache() {
+	homeCache.mu.Lock()
+	homeCache.m = nil
+	homeCache.mu.Unlock()
 }

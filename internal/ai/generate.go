@@ -323,44 +323,8 @@ func (d Deps) WriteDay(ctx context.Context, r Run, dayID int) (map[string]any, e
 	}
 
 	// Memory: record what this day introduced / reinforced (unknown ids get a catalog entry).
-	planned := map[string]Concept{}
-	for _, x := range day.Plan.ConceptsIntroduced {
-		if _, ok := planned[x.ID]; !ok {
-			planned[x.ID] = x
-		}
-	}
-	var ups []Concept
-	seen := map[string]bool{}
-	for _, id := range append(slices.Clone(wb.ConceptsIntroduced), wb.ConceptsReinforced...) {
-		if seen[id] {
-			continue
-		}
-		seen[id] = true
-		if p, ok := planned[id]; ok {
-			ups = append(ups, p)
-		} else {
-			parts := strings.Split(id, ".")
-			ups = append(ups, Concept{ID: id, Name: strings.Join(parts[1:], " ")})
-		}
-	}
-	if err := d.upsertConcepts(ctx, ups, subjectID); err != nil {
+	if err := d.RecordConcepts(ctx, dayID, subjectID, day.Plan, wb); err != nil {
 		return nil, err
-	}
-	if _, err := d.DB.Exec(ctx, `delete from day_concepts where day_id = $1`, dayID); err != nil {
-		return nil, err
-	}
-	for _, id := range wb.ConceptsIntroduced {
-		if _, err := d.DB.Exec(ctx, `insert into day_concepts (day_id, concept_id, kind) values ($1, $2, 'introduced') on conflict do nothing`, dayID, id); err != nil {
-			return nil, err
-		}
-	}
-	for _, id := range wb.ConceptsReinforced {
-		if slices.Contains(wb.ConceptsIntroduced, id) {
-			continue
-		}
-		if _, err := d.DB.Exec(ctx, `insert into day_concepts (day_id, concept_id, kind) values ($1, $2, 'reinforced') on conflict do nothing`, dayID, id); err != nil {
-			return nil, err
-		}
 	}
 
 	verified := result != nil && result.OK
@@ -1150,6 +1114,51 @@ func firstValue(m map[string]json.RawMessage) json.RawMessage {
 	}
 	for _, v := range m {
 		return v
+	}
+	return nil
+}
+
+// RecordConcepts stores what a day introduced and reinforced, the memory later
+// days and courses build on. Ids the plan does not name get a catalog entry.
+func (d Deps) RecordConcepts(ctx context.Context, dayID int, subjectID string, plan DayPlan, wb *workbook.Workbook) error {
+	planned := map[string]Concept{}
+	for _, x := range plan.ConceptsIntroduced {
+		if _, ok := planned[x.ID]; !ok {
+			planned[x.ID] = x
+		}
+	}
+	var ups []Concept
+	seen := map[string]bool{}
+	for _, id := range append(slices.Clone(wb.ConceptsIntroduced), wb.ConceptsReinforced...) {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		if p, ok := planned[id]; ok {
+			ups = append(ups, p)
+		} else {
+			parts := strings.Split(id, ".")
+			ups = append(ups, Concept{ID: id, Name: strings.Join(parts[1:], " ")})
+		}
+	}
+	if err := d.upsertConcepts(ctx, ups, subjectID); err != nil {
+		return err
+	}
+	if _, err := d.DB.Exec(ctx, `delete from day_concepts where day_id = $1`, dayID); err != nil {
+		return err
+	}
+	for _, id := range wb.ConceptsIntroduced {
+		if _, err := d.DB.Exec(ctx, `insert into day_concepts (day_id, concept_id, kind) values ($1, $2, 'introduced') on conflict do nothing`, dayID, id); err != nil {
+			return err
+		}
+	}
+	for _, id := range wb.ConceptsReinforced {
+		if slices.Contains(wb.ConceptsIntroduced, id) {
+			continue
+		}
+		if _, err := d.DB.Exec(ctx, `insert into day_concepts (day_id, concept_id, kind) values ($1, $2, 'reinforced') on conflict do nothing`, dayID, id); err != nil {
+			return err
+		}
 	}
 	return nil
 }

@@ -166,6 +166,7 @@ type CourseSnap struct {
 	Days          []DaySnap
 	Bank          string // none, queued, writing, ready, failed: its placement test
 	BankAttempts  int    // placement_bank jobs the autopilot started
+	Manual        bool   // written by hand: the autopilot never plans or writes it
 }
 
 // IdeaSnap is an unused course idea.
@@ -271,6 +272,9 @@ func PendingDays(c CourseSnap) []DaySnap {
 
 // IsUnfinished: a course still needs work from the autopilot (and it has not given up on it).
 func IsUnfinished(c CourseSnap) bool {
+	if c.Manual {
+		return false
+	}
 	if c.Status == "draft" || c.Status == "planning" || len(c.Days) == 0 {
 		return c.PlanAttempts < MaxPlanAttempts
 	}
@@ -285,7 +289,7 @@ func NeedsBank(c CourseSnap) bool {
 			hasPublished = true
 		}
 	}
-	if !c.Published || IsUnfinished(c) || !hasPublished {
+	if !c.Published || IsUnfinished(c) || !hasPublished || (c.Manual && len(PendingDays(c)) > 0) {
 		return false
 	}
 	if c.Bank == "ready" || c.Bank == "queued" || c.Bank == "writing" {

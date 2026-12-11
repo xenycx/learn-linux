@@ -144,6 +144,21 @@ func TestOldestUnfinishedFirst(t *testing.T) {
 	eq(t, a[0].CourseID, 2)
 }
 
+func TestManualCourseSkipped(t *testing.T) {
+	a := Decide(snap(withCourses(
+		course(func(c *CourseSnap) {
+			c.ID = 1
+			c.Status = "approved"
+			c.Manual = true
+			c.Published = true
+			c.Days = []DaySnap{day(1, "published"), day(2, "planned")}
+		}),
+		course(func(c *CourseSnap) { c.ID = 2; c.Status = "draft" }),
+	)))
+	eq(t, a[0].Kind, "plan")
+	eq(t, a[0].CourseID, 2)
+}
+
 func TestBudget(t *testing.T) {
 	c := course(func(c *CourseSnap) {
 		c.Status = "planned"

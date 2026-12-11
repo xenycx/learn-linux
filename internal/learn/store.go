@@ -27,6 +27,7 @@ type CourseSettings struct {
 	Release   string `json:"release"`
 	Translate bool   `json:"translate"`
 	Practice  string `json:"practice,omitempty"` // overrides the subject's practice kind
+	Manual    bool   `json:"manual,omitempty"`   // written by hand (MCP): the autopilot never writes its days
 }
 
 type Course struct {
