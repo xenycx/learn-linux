@@ -7,3 +7,7 @@ build/
 static/vm/
 /vm/
 /bin/
+
+# Notes for Claude: never in GitHub
+/CLAUDE.md
+/TODO.md
