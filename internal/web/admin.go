@@ -473,6 +473,27 @@ func (s *Server) adminHomeAction(w http.ResponseWriter, r *http.Request) {
 		}
 		http.Redirect(w, r, fmt.Sprintf("/admin/courses/%d", id), http.StatusSeeOther)
 		return
+	case "createFromPrompt":
+		prompt := strings.TrimSpace(f.Get("prompt"))
+		if len(prompt) < 5 || len(prompt) > 1000 {
+			formErr(w, "Say what to learn in 5 to 1000 characters")
+			return
+		}
+		sub := strings.TrimSpace(f.Get("subjectId"))
+		// A picked suggestion: mark it used, and keep its subject.
+		if ideaID, _ := strconv.Atoi(f.Get("ideaId")); ideaID > 0 {
+			var isub string
+			if s.DB.QueryRow(ctx, `update course_ideas set used = true where id = $1 returning subject_id`, ideaID).Scan(&isub) == nil && sub == "" {
+				sub = isub
+			}
+		}
+		if sub != "" {
+			if _, err := s.formSubject(ctx, sub); err != nil {
+				formErr(w, err.Error())
+				return
+			}
+		}
+		s.enqueueBack(w, r, jobs.CreateFromPrompt, map[string]any{"prompt": prompt, "subjectId": sub, "by": uid}, "/admin", "Working on it: the AI picks the subject and what must come first")
 	case "recheck":
 		s.enqueueBack(w, r, jobs.RecheckDays, map[string]any{"force": true}, "/admin", "Re-check queued")
 	case "suggest":
@@ -481,9 +502,9 @@ func (s *Server) adminHomeAction(w http.ResponseWriter, r *http.Request) {
 			formErr(w, err.Error())
 			return
 		}
-		to := "/admin"
+		to := "/admin?new=1"
 		if f.Get("filter") != "" {
-			to += "?subject=" + subject
+			to += "&subject=" + subject
 		}
 		s.enqueueBack(w, r, jobs.SuggestCourses, map[string]any{"subjectId": subject}, to, "Asking the AI for "+subject+" ideas")
 	case "rejectIdea":
@@ -497,11 +518,11 @@ func (s *Server) adminHomeAction(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, r, err)
 			return
 		}
-		back(w, r, "/admin", "Idea rejected. The AI will not suggest anything like it.")
+		back(w, r, "/admin?new=1", "Idea rejected. The AI will not suggest anything like it.")
 	case "unrejectIdea":
 		id, _ := strconv.Atoi(f.Get("id"))
 		_, _ = s.DB.Exec(ctx, `update course_ideas set used = false, rejected = false, reject_reason = null where id = $1 and rejected`, id)
-		back(w, r, "/admin", "Idea is back in the list")
+		back(w, r, "/admin?new=1", "Idea is back in the list")
 	case "autopilotSave", "autopilotToggle", "autopilotRunNow":
 		if s.Pilot == nil {
 			formErr(w, "The autopilot is not running in this server")

@@ -8,7 +8,20 @@ import { celebrate } from './celebrate';
 import { ask } from './ui';
 import { heredocSQL, mountSqlWorkspace, type SqlWorkspace } from './sqlws';
 
-type Ex = { key: string; setupKey: string; setup: string; check: string; hints: number; concepts: string[]; passed: boolean; used: number };
+type Ex = {
+	key: string;
+	setupKey: string;
+	setup: string;
+	check: string;
+	hints: number;
+	concepts: string[];
+	passed: boolean;
+	used: number;
+	id: string;
+	/** A query task: the page saves the learner's SELECT before the check. */
+	query?: boolean;
+	db?: 'lab' | 'remote';
+};
 type Data = {
 	lang: string;
 	dayId: number;
@@ -404,6 +417,11 @@ exEls.forEach((el, i) => {
 		ex.used = Math.min(ex.hints, ex.used + 1);
 		paintHints();
 	});
+	const taskTab = `${T.sqlTask} ${i + 1}`;
+	$('[data-sqltask]', el)?.addEventListener('click', () => {
+		openDock(true);
+		sql?.openTask(taskTab, ex.db ?? 'lab', (T.sqlTaskStart ?? '').replace('{n}', String(i + 1)) + '\n');
+	});
 	$('[data-reset]', el)!.addEventListener('click', async () => {
 		openDock(true);
 		say('info', T.preparing);
@@ -424,10 +442,24 @@ exEls.forEach((el, i) => {
 				}
 			}
 			label.textContent = T.checking;
+			if (ex.query) {
+				// Save the learner's SELECT where the check reads it.
+				const q = sql?.queryFor(taskTab);
+				if (!q) {
+					say('no', T.sqlNoQuery);
+					return;
+				}
+				const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(q)));
+				await lab.exec(`mkdir -p "$HOME/.sql" && printf %s '${b64}' | base64 -d > "$HOME/.sql/${ex.id}.sql"`, 'user');
+			}
 			const r = await lab.exec(ex.check, 'user');
 			const ok = r.exitCode === 0;
 			if (ok) say('ok', T.passed);
-			else say('no', (r.stdout || r.stderr).trim().split('\n').slice(-3).join('\n') || T.notYet);
+			else {
+				const why = (r.stdout || r.stderr).trim().split('\n').slice(-3).join('\n') || T.notYet;
+				// Rows the SQL window changed stay invisible to the check until Commit.
+				say('no', !ex.query && sql?.pending() ? `${why}\n${T.sqlUncommitted}` : why);
+			}
 			if (ok && !ex.passed) {
 				ex.passed = true;
 				paintPassed();

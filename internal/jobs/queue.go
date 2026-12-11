@@ -18,15 +18,16 @@ import (
 
 // Types of jobs.
 const (
-	PlanCourse     = "plan_course"
-	WriteDay       = "write_day"
-	TranslateDay   = "translate_day"
-	GenerateCourse = "generate_course"
-	SuggestCourses = "suggest_courses"
-	WriteReview    = "write_review"
-	PlacementBank  = "placement_bank"
-	RecheckDays    = "recheck_days"
-	DraftCast      = "draft_cast"
+	PlanCourse       = "plan_course"
+	WriteDay         = "write_day"
+	TranslateDay     = "translate_day"
+	GenerateCourse   = "generate_course"
+	SuggestCourses   = "suggest_courses"
+	WriteReview      = "write_review"
+	PlacementBank    = "placement_bank"
+	RecheckDays      = "recheck_days"
+	DraftCast        = "draft_cast"
+	CreateFromPrompt = "create_from_prompt"
 )
 
 // Job is a claimed row.

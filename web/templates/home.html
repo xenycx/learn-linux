@@ -69,7 +69,7 @@
     {{range $d.Subjects}}
     <li style="--sa:{{.Accent}}"><a href="/{{.ID}}">
       <span class="glyph" aria-hidden="true">{{.Glyph}}</span>
-      <span class="txt"><b>{{.Title}}</b>{{if .Tagline}}<span class="tl">{{.Tagline}}</span>{{end}}</span>
+      <span class="txt"><b>{{.Title}}</b>{{if .Tagline}}<span class="tl">{{.Tagline}}</span>{{end}}{{if .Hidden}}<span class="hid">{{$p.T "subj.hidden"}}</span>{{end}}</span>
       <span class="num n">{{if eq .Courses 1}}{{$p.T "subj.course1"}}{{else}}{{$p.T "subj.courses" .Courses}}{{end}}</span>
     </a></li>
     {{end}}

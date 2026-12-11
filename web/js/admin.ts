@@ -135,6 +135,21 @@ document.addEventListener('click', (e) => {
 		(d?.querySelector('textarea, input:not([type=hidden]), select') as HTMLElement | null)?.focus();
 		return;
 	}
+	// A suggestion fills the one-prompt box of the new course dialog.
+	const idea = t.closest<HTMLElement>('[data-idea]');
+	if (idea) {
+		const f = document.getElementById('np-form') as HTMLFormElement | null;
+		if (f) {
+			const ta = f.querySelector<HTMLTextAreaElement>('textarea[name=prompt]')!;
+			ta.value = idea.dataset.ideaText ?? '';
+			(f.querySelector('input[name=ideaId]') as HTMLInputElement).value = idea.dataset.idea ?? '';
+			const sel = f.querySelector<HTMLSelectElement>('select[name=subjectId]');
+			if (sel) sel.value = idea.dataset.ideaSubject ?? '';
+			document.querySelectorAll('[data-idea]').forEach((x) => x.classList.toggle('on', x === idea));
+			ta.focus();
+		}
+		return;
+	}
 	if (t.closest('[data-close]')) {
 		(t.closest('dialog') as HTMLDialogElement | null)?.close();
 		return;

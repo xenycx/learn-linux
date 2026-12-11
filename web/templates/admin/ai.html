@@ -49,6 +49,21 @@
   {{else}}<div class="aempty">{{icon "activity" 20}}<b>No AI calls in the last 24 hours.</b></div>{{end}}
 </section>
 
+<section class="panel" aria-labelledby="aim-mcp-h">
+  <h2 id="aim-mcp-h">Claude access (MCP)</h2>
+  <p class="dim small">Lets Claude Code read and fix courses on this site: list courses, read and edit lessons, check them in the lab, queue AI rewrites, make courses from one prompt. Endpoint: <span class="mono">{{$d.MCPURL}}</span></p>
+  {{with $d.MCPToken}}
+  <p class="flash" role="status">{{icon "alert" 14}} Copy this now. It is shown only once.</p>
+  <p class="dim small">Run this in a terminal, in the project folder:</p>
+  <pre class="mono mcp-cmd">claude mcp add --transport http --scope local learn {{$d.MCPURL}} --header "Authorization: Bearer {{.}}"</pre>
+  {{else}}
+  <p class="dim small">{{if $d.MCPSince}}A token exists, made {{$d.MCPSince}}. A new one replaces it.{{else}}No token yet.{{end}}</p>
+  {{end}}
+  <form method="post" action="/admin/ai/mcp-token"{{if $d.MCPSince}} data-confirm="Make a new token?" data-confirm-body="The old token stops working at once." data-confirm-yes="Make new token"{{end}}>
+    <button class="btn{{if not $d.MCPSince}} go{{end}}">{{icon "spark" 14}} {{if $d.MCPSince}}New token{{else}}Make a token{{end}}</button>
+  </form>
+</section>
+
 <dialog class="aiw" id="aiw" aria-labelledby="aiw-h">
   <form method="post" action="/admin/ai/providers" autocomplete="off" id="aiw-form">
     <header class="aiw-head">

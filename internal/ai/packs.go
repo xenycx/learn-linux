@@ -30,6 +30,8 @@ type Pack struct {
 	Scope      string // suggest: what the subject covers
 	Foundation string // suggest: the first course of an empty path
 	Audience   string // translate: "sysadmins"
+	// PlacementNote is added to the placement prompt ("" for none).
+	PlacementNote string
 }
 
 const teachFirst = `- Teach exactly today's NEW concepts. Use KNOWN concepts freely without re-explaining them (a short reminder is fine). Never rely on a concept that is neither known nor taught today.`

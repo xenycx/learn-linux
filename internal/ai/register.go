@@ -7,7 +7,7 @@ import (
 	"github.com/xenycx/learn-linux/internal/jobs"
 )
 
-// Register adds the handlers of all 9 job types to the queue and sets
+// Register adds the handlers of all 10 job types to the queue and sets
 // q.OnFail to put days, banks and courses back in a state the admin can act
 // on. Port of runJob and the catch block in src/lib/server/jobs.ts.
 func Register(q *jobs.Queue, d Deps) {
@@ -37,6 +37,12 @@ func Register(q *jobs.Queue, d Deps) {
 	q.Handle(jobs.DraftCast, func(ctx context.Context, j *jobs.Job) (any, error) {
 		sub, _ := j.Payload["subjectId"].(string)
 		return d.DraftCast(ctx, RunOf(j), sub)
+	})
+	q.Handle(jobs.CreateFromPrompt, func(ctx context.Context, j *jobs.Job) (any, error) {
+		prompt, _ := j.Payload["prompt"].(string)
+		sub, _ := j.Payload["subjectId"].(string)
+		by, _ := j.Payload["by"].(string)
+		return d.CreateFromPrompt(ctx, RunOf(j), q, prompt, sub, by)
 	})
 	q.Handle(jobs.GenerateCourse, func(ctx context.Context, j *jobs.Job) (any, error) {
 		return d.generateCourse(ctx, j)

@@ -972,7 +972,15 @@
   "sqlStatements": "{n} ბრძანება",
   "sqlRenameTip": "სახელის შესაცვლელად ორჯერ დააწკაპე",
   "sqlDbTip": "ბაზა, რომელშიც ეს ფანჯარა მუშაობს",
-  "sqlExample": "მაგალითი"
+  "sqlExample": "მაგალითი",
+  "sqlTask": "დავალება",
+  "sqlWriteHere": "SQL ფანჯარაში დაწერა",
+  "sqlTaskStart": "-- დავალება {n}: SELECT ქვემოთ დაწერე",
+  "sqlNoQuery": "ჯერ SQL ფანჯარაში დაწერე SELECT, მერე დააჭირე „შემოწმებას“.",
+  "sqlUncommitted": "შენი ცვლილებები ჯერ არ არის შენახული. დააჭირე Commit-ს და შეამოწმე თავიდან.",
+  "sqlQueryTag": "პასუხი: ერთი SELECT",
+  "subj.hidden": "მხოლოდ ადმინი ხედავს",
+  "practiceIntroSql": "ცხრილები უკვე მზადაა. დაწერე SQL ფანჯარაში, მერე შეამოწმე."
  },
  "en": {
   "siteName": "Linux Workshop",
@@ -1947,6 +1955,14 @@
   "sqlStatements": "{n} statements",
   "sqlRenameTip": "Double-click to rename",
   "sqlDbTip": "The database this window works in",
-  "sqlExample": "Example"
+  "sqlExample": "Example",
+  "sqlTask": "Task",
+  "sqlWriteHere": "Write it in SQL",
+  "sqlTaskStart": "-- Task {n}: write your SELECT below",
+  "sqlNoQuery": "Write your SELECT in the SQL window first, then press Check.",
+  "sqlUncommitted": "Your changes are not committed yet. Press Commit, then Check again.",
+  "sqlQueryTag": "Answer: one SELECT",
+  "subj.hidden": "Only admins see this",
+  "practiceIntroSql": "Your tables are ready. Write SQL in the SQL window, then Check."
  }
 }

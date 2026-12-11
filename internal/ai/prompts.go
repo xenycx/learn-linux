@@ -355,12 +355,19 @@ WHAT TO WRITE
 ` + STYLE + `
 
 ` + p.Contract + `
-In tasks "hints" may be []. The learner gets no help in the test.
+In tasks "hints" may be []. The learner gets no help in the test.` + placementNote(p) + `
 
 FORMAT: JSON only:
 {"quizzes": [{"id": kebab-id, "question": str, "options": [str, str, str, str], "answer": index, "explanation": str, "concepts": [conceptId]}],
  "tasks": [{"id": kebab-id, "task": str, "setup": str, "check": str, "solution": str, "hints": [], "concepts": [conceptId]}]}
 Write all prose in ` + LangName(lang) + `. Commands, flags, paths, code and program output stay in English.`
+}
+
+func placementNote(p Pack) string {
+	if p.PlacementNote == "" {
+		return ""
+	}
+	return "\n" + p.PlacementNote
 }
 
 // PlacementInput is what PlacementUser needs.

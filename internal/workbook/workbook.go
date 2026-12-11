@@ -29,7 +29,8 @@ type FlagRow struct {
 //	example:  Command, Explanation, Setup?, ExpectError?, Output?
 //	flags:    Command, Rows
 //	try:      Prompt
-//	exercise: ID, Task, Setup, Check, Solution, Hints (1-3), Concepts
+//	exercise: ID, Task, Setup, Check, Solution, Hints (1-3), Concepts,
+//	          or Query (+ Ordered, DB): then Check and Solution are built
 //	quiz:     Question, Options (2+), Answer, Explanation
 type Section struct {
 	Type        string    `json:"type"`
@@ -50,6 +51,11 @@ type Section struct {
 	Question    string    `json:"question,omitempty"`
 	Options     []string  `json:"options,omitempty"`
 	Answer      *int      `json:"answer,omitempty"`
+	// Query exercises (Oracle): the right SELECT. The site builds Check and
+	// Solution from it (FillQuery), so the learner just writes a query.
+	Query   string `json:"query,omitempty"`
+	Ordered bool   `json:"ordered,omitempty"`
+	DB      string `json:"db,omitempty"`
 }
 
 // MarshalJSON keeps required fields even when empty (quiz explanation, example explanation...).
@@ -76,6 +82,15 @@ func (s Section) MarshalJSON() ([]byte, error) {
 	case "exercise":
 		m["id"], m["task"], m["setup"], m["check"], m["solution"] = s.ID, s.Task, s.Setup, s.Check, s.Solution
 		m["hints"], m["concepts"] = nonNil(s.Hints), nonNil(s.Concepts)
+		if s.Query != "" {
+			m["query"] = s.Query
+			if s.Ordered {
+				m["ordered"] = true
+			}
+			if s.DB == "remote" {
+				m["db"] = "remote"
+			}
+		}
 	case "quiz":
 		m["question"], m["options"], m["explanation"] = s.Question, nonNil(s.Options), s.Explanation
 		a := 0
@@ -150,6 +165,7 @@ func Parse(raw []byte) (*Workbook, error) {
 	if err := w.Validate(); err != nil {
 		return nil, err
 	}
+	w.FillQueries()
 	return &w, nil
 }
 
@@ -199,6 +215,9 @@ func validateSection(s *Section, path string, add func(string, string)) {
 		}
 		if n := len(s.Hints); n < 1 || n > 3 {
 			add(path+".hints", "needs 1 to 3 hints")
+		}
+		if s.Query != "" && !IsQuery(s.Query) {
+			add(path+".query", "must be one SELECT (or WITH) statement")
 		}
 		if len(s.Concepts) < 1 {
 			add(path+".concepts", "needs at least 1 concept")

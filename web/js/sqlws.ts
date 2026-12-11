@@ -447,7 +447,19 @@ const I = {
 	skip: svg('<path d="M6 12h12"/>', 13)
 };
 
-export type SqlWorkspace = { mode(): 'sql' | 'term'; setMode(m: 'sql' | 'term'): void; focus(): void; openExample(name: string, db: Db, sql: string): void };
+export type SqlWorkspace = {
+	mode(): 'sql' | 'term';
+	setMode(m: 'sql' | 'term'): void;
+	focus(): void;
+	openExample(name: string, db: Db, sql: string): void;
+	/** Opens (or picks) the tab of a query task; start is its first text. */
+	openTask(name: string, db: Db, start: string): void;
+	/** The learner's SELECT for a task: from its own tab, else the open tab.
+	 *  The query under the cursor wins, else the last one. */
+	queryFor(name: string): string | null;
+	/** Changes that are not committed yet, in either database. */
+	pending(): boolean;
+};
 
 export function mountSqlWorkspace(o: { dock: HTMLElement; term: HTMLElement; head: HTMLElement; grid: HTMLElement; t: T; signedIn: boolean; onMode: (m: 'sql' | 'term') => void }): SqlWorkspace {
 	const t = o.t;
@@ -998,6 +1010,25 @@ export function mountSqlWorkspace(o: { dock: HTMLElement; term: HTMLElement; hea
 				pick(same.id);
 			} else newTab(sql, name, db);
 			void run('all');
-		}
+		},
+		openTask(name, db, start) {
+			setMode('sql');
+			const same = saved.tabs.find((x) => x.name === name);
+			if (same) pick(same.id);
+			else newTab(start, name, db);
+			ta.selectionStart = ta.selectionEnd = ta.value.length;
+		},
+		queryFor(name) {
+			const x = saved.tabs.find((y) => y.name === name) ?? tab();
+			const qs = split(x.text).filter((s) => s.kind === 'query' && !s.skip);
+			if (!qs.length) return null;
+			if (x.id === saved.active) {
+				const a = ta.selectionStart;
+				const hit = qs.find((s) => a >= s.from && a <= s.to + 1);
+				if (hit) return hit.text;
+			}
+			return qs[qs.length - 1].text;
+		},
+		pending: () => sessions.lab.pending || sessions.remote.pending
 	};
 }

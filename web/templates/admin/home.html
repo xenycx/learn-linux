@@ -70,43 +70,6 @@
 </section>
 {{/* E: placement bank status */}}{{if $d.BankTotal}}<p class="abanks dim small">{{icon "route" 14}} Placement banks: <b>{{$d.Banks}} of {{$d.BankTotal}}</b> published {{plural $d.BankTotal "course" "courses"}}.{{if $d.BankMissing}} <a href="/admin/courses/{{$d.BankMissing}}#pl-h">Write the next one</a> ·{{end}} <a href="/placement" target="_blank" rel="noopener">Open the test</a></p>{{end}}
 
-<section class="panel" aria-labelledby="ideas-h" data-fold="a-ideas">
-  <div class="phead"><h2 id="ideas-h">{{icon "bulb" 18}} Course ideas {{with $d.Ideas}}<span class="count">{{len .}}</span>{{end}}</h2>
-  <div class="row-actions">
-    {{with $d.Rejected}}<button class="btn small" data-open="d-rejected">Rejected <span class="mono dim">{{len .}}</span></button>{{end}}
-    <form method="post" action="/admin/suggest">{{if $d.Filter}}<input type="hidden" name="filter" value="1">{{end}}
-      {{if $d.Subjects}}<label class="sr" for="sug-subj">Subject to suggest for</label><select id="sug-subj" name="subjectId" class="sel small">{{range $d.SubjectList}}<option value="{{.ID}}" {{if eq .ID $d.NewSubject}}selected{{end}}>{{.Title}}</option>{{end}}</select>
-      {{else}}<input type="hidden" name="subjectId" value="{{$d.NewSubject}}">{{end}}
-      <button class="btn small" {{if $d.Suggests}}disabled{{end}} data-pending="Asking the AI...">{{icon "spark" 14}} {{if $d.Suggests}}Thinking...{{else}}Suggest courses{{end}}</button></form>
-  </div></div>
-  {{if $d.Ideas}}
-  <ul class="ideas">
-  {{range $d.Ideas}}
-    <li>
-      <div class="it">
-        {{if $d.Subjects}}{{with index $d.Subjects .SubjectID}}<span class="stag" style="--sa: {{.Colour}}" title="Subject">{{.Glyph}} {{.ID}}</span>{{else}}<span class="stag" style="--sa: #888" title="Unknown subject">{{.SubjectID}}</span>{{end}}{{end}}<b>{{.Title}}</b> <span class="mono dim">{{.Level}} · {{.Days}} days</span>
-        <p>{{.Goal}}</p>
-        {{with .Prereqs}}<p class="dim small">After: {{join . ", "}}</p>{{end}}
-      </div>
-      <button class="btn small icon-only" popovertarget="m-i{{.ID}}" aria-label="Actions for {{.Title}}">{{template "dots"}}</button>
-      <div popover id="m-i{{.ID}}" class="menu">
-        <a href="/admin?idea={{.ID}}">Make a course from it...</a>
-        <hr><button class="danger" data-open="d-ri{{.ID}}">Reject...</button>
-      </div>
-      <dialog id="d-ri{{.ID}}" class="dlg" aria-labelledby="d-ri{{.ID}}-h">
-        <form method="post" action="/admin/rejectIdea" class="aform">
-          <header><h2 id="d-ri{{.ID}}-h">Reject "{{.Title}}"?</h2>{{template "x"}}</header>
-          <input type="hidden" name="id" value="{{.ID}}">
-          <p class="dim small">The AI will not suggest this again, or anything like it.</p>
-          <label>Why? <small>optional, the AI reads it</small><textarea name="reason" rows="3" maxlength="300" placeholder="Too close to Shell basics"></textarea></label>
-          <footer><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go danger-go">Reject idea</button></footer>
-        </form>
-      </dialog>
-    </li>
-  {{end}}
-  </ul>
-  {{else}}<div class="aempty">{{icon "bulb" 20}}<b>No ideas {{if $d.Filter}}for this subject {{end}}in stock.</b><p>Ask the AI for ideas that continue the path.</p></div>{{end}}
-</section>
 
 <section class="panel" aria-labelledby="jobs-h" data-fold="a-jobs">
   <h2 id="jobs-h">Recent jobs <span class="count">{{len $d.Jobs}}</span></h2>
@@ -124,10 +87,54 @@
 </dialog>
 {{end}}
 
+{{range $d.Ideas}}
+<dialog id="d-ri{{.ID}}" class="dlg" aria-labelledby="d-ri{{.ID}}-h">
+  <form method="post" action="/admin/rejectIdea" class="aform">
+    <header><h2 id="d-ri{{.ID}}-h">Reject "{{.Title}}"?</h2>{{template "x"}}</header>
+    <input type="hidden" name="id" value="{{.ID}}">
+    <p class="dim small">The AI will not suggest this again, or anything like it.</p>
+    <label>Why? <small>optional, the AI reads it</small><textarea name="reason" rows="3" maxlength="300" placeholder="Too close to Shell basics"></textarea></label>
+    <footer><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go danger-go">Reject idea</button></footer>
+  </form>
+</dialog>
+{{end}}
+
 <dialog id="d-new" class="dlg wide" aria-labelledby="new-h"{{if or $d.FormIdea $d.OpenNew}} data-autoopen{{end}}>
   {{$i := $d.FormIdea}}
+  <header><h2 id="new-h">{{icon "spark" 18}} New course</h2>{{template "x"}}</header>
+  {{if not $i}}
+  <form method="post" action="/admin/createFromPrompt" class="aform" id="np-form">
+    <input type="hidden" name="ideaId" value="">
+    <label>What should learners learn? <textarea name="prompt" rows="3" required minlength="5" maxlength="1000" placeholder="Oracle DB links, for people who know basic SELECT"></textarea></label>
+    {{if gt (len $d.SubjectList) 1}}<label>Subject <select name="subjectId"><option value="">Let the AI pick</option>{{range $d.SubjectList}}<option value="{{.ID}}">{{.Title}} ({{.ID}})</option>{{end}}</select></label>{{end}}
+    <p class="dim small">The AI picks the subject, level and length. If the path lacks the basics, it adds those courses first. Then it plans and writes every course. About $0.02 to plan each course, $0.05 per day written.</p>
+    <footer><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go" data-pending="Starting...">Create</button></footer>
+  </form>
+  <section class="np-sug" aria-labelledby="np-sug-h">
+    <div class="np-sug-head"><h3 id="np-sug-h">{{icon "bulb" 15}} Suggestions <span class="dim small">pick one to fill the box</span></h3>
+      <div class="row-actions">
+        {{with $d.Rejected}}<button type="button" class="btn small plain" data-open="d-rejected">Rejected <span class="mono dim">{{len .}}</span></button>{{end}}
+        <form method="post" action="/admin/suggest">{{if $d.Filter}}<input type="hidden" name="filter" value="1">{{end}}
+          {{if $d.Subjects}}<label class="sr" for="sug-subj">Subject to suggest for</label><select id="sug-subj" name="subjectId" class="sel small">{{range $d.SubjectList}}<option value="{{.ID}}" {{if eq .ID $d.NewSubject}}selected{{end}}>{{.Title}}</option>{{end}}</select>
+          {{else}}<input type="hidden" name="subjectId" value="{{$d.NewSubject}}">{{end}}
+          <button class="btn small" {{if $d.Suggests}}disabled{{end}} data-pending="Asking the AI...">{{icon "spark" 14}} {{if $d.Suggests}}Thinking...{{else}}Suggest more{{end}}</button></form>
+      </div></div>
+    {{if $d.Ideas}}<ul class="np-ideas">
+    {{range $d.Ideas}}
+      <li>
+        <button type="button" class="np-idea" data-idea="{{.ID}}" data-idea-subject="{{.SubjectID}}" data-idea-text="{{.Title}}: {{.Goal}}">
+          <span class="np-top">{{if $d.Subjects}}{{with index $d.Subjects .SubjectID}}<span class="stag" style="--sa: {{.Colour}}">{{.Glyph}} {{.ID}}</span>{{end}}{{end}}<b>{{.Title}}</b> <span class="mono dim">{{.Level}} · {{.Days}} days</span></span>
+          <span class="np-goal">{{.Goal}}</span>
+          {{with .Prereqs}}<span class="dim small">After: {{join . ", "}}</span>{{end}}
+        </button>
+        <button type="button" class="btn small icon-only plain" data-open="d-ri{{.ID}}" aria-label="Reject {{.Title}}" title="Reject">{{icon "x" 14}}</button>
+      </li>
+    {{end}}
+    </ul>{{else}}<p class="dim small">No suggestions {{if $d.Filter}}for this subject {{end}}yet. Press Suggest more and the AI proposes what fits next on the path.</p>{{end}}
+  </section>
+  <details class="manual-new"><summary>Manual form</summary>
+  {{end}}
   <form method="post" action="/admin/create" class="aform">
-    <header><h2 id="new-h">{{icon "spark" 18}} New course</h2>{{template "x"}}</header>
     {{if $i}}<p class="dim small">From idea #{{$i.ID}}.</p><input type="hidden" name="ideaId" value="{{$i.ID}}">{{end}}
     {{if gt (len $d.SubjectList) 1}}<label>Subject <select name="subjectId" data-subj-select>{{range $d.SubjectList}}<option value="{{.ID}}" {{if eq .ID $d.NewSubject}}selected{{end}}>{{.Title}} ({{.ID}})</option>{{end}}</select></label>
     {{else}}<input type="hidden" name="subjectId" value="{{$d.NewSubject}}">{{end}}
@@ -149,6 +156,7 @@
     <label>Notes for the AI <textarea name="notes" rows="3" placeholder="Focus on log analysis. Use realistic web server logs.">{{if $i}}{{$i.Rationale}}{{end}}</textarea></label>
     <footer><span class="dim small">Planning costs about $0.02.</span><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go" data-pending="Creating...">Create and plan</button></footer>
   </form>
+  {{if not $i}}</details>{{end}}
 </dialog>
 {{end}}
 

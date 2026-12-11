@@ -68,6 +68,7 @@ func (s *Server) routes() {
 	m := s.mux
 	m.HandleFunc("GET /vm/{file}", s.serveVM)
 	m.HandleFunc("GET /healthz", s.healthz)
+	m.HandleFunc("/mcp", s.serveMCP)
 	m.Handle("GET /assets/", s.Assets)
 	m.HandleFunc("GET /favicon.svg", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "public, max-age=86400")
@@ -108,7 +109,7 @@ func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	p := r.URL.Path
-	if strings.HasPrefix(p, "/vm/") || p == "/healthz" || p == "/favicon.svg" || strings.HasPrefix(p, "/assets/") || p == "/lab/net" {
+	if strings.HasPrefix(p, "/vm/") || p == "/healthz" || p == "/favicon.svg" || strings.HasPrefix(p, "/assets/") || p == "/lab/net" || p == "/mcp" {
 		s.mux.ServeHTTP(w, r)
 		return
 	}

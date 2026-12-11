@@ -116,6 +116,7 @@ type homeData struct {
 type subjCard struct {
 	ID, Title, Tagline, Glyph, Accent string
 	Courses                           int
+	Hidden                            bool // still building: only admins see it
 }
 
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{3,8}$`)
@@ -201,10 +202,22 @@ func (s *Server) renderHome(w http.ResponseWriter, r *http.Request, lang string,
 	if sub == nil {
 		d.Placement = s.Learn.PlacementAvailable(ctx)
 		d.Roster = crew.Shelf()
-		if live := s.liveSubjects(ctx); len(live) > 1 {
+		live := s.liveSubjects(ctx)
+		// Admins also see subjects that are still being built, marked hidden.
+		if u := UserOf(r); u != nil && u.IsAdmin() {
+			if all, err := s.Learn.Subjects(ctx, false); err == nil {
+				live = live[:0]
+				for _, l := range all {
+					if l.Status == "live" || l.Status == "building" {
+						live = append(live, l)
+					}
+				}
+			}
+		}
+		if len(live) > 1 {
 			counts, _ := s.Learn.SubjectCounts(ctx)
 			for _, l := range live {
-				c := subjCard{ID: l.ID, Title: l.Title.Pick(lang), Tagline: l.Tagline.Pick(lang), Glyph: l.Glyph, Accent: l.Accent, Courses: counts[l.ID].Published}
+				c := subjCard{ID: l.ID, Title: l.Title.Pick(lang), Tagline: l.Tagline.Pick(lang), Glyph: l.Glyph, Accent: l.Accent, Courses: counts[l.ID].Published, Hidden: l.Status != "live"}
 				if !hexColor.MatchString(c.Accent) {
 					c.Accent = "#ffb547"
 				}
@@ -485,6 +498,7 @@ type sectionView struct {
 	*workbook.Section
 	I    int
 	Crew []string
+	SQL  string // an Oracle example shown as its SQL only
 }
 
 type dayData struct {
@@ -509,6 +523,7 @@ type dayData struct {
 	Concept     bool
 	Review      int          // review workbook id (0 for a course day)
 	Subject     string       // the subject whose crew the lesson uses ("" or linux: the Linux crew)
+	Oracle      bool         // the SQL window is on this page
 	Badge       *badgeCard   // the course badge, on the finish card
 	Offer       *reviewOffer // a review workbook offer, on the finish card
 }
@@ -612,6 +627,7 @@ func (s *Server) day(w http.ResponseWriter, r *http.Request, lang string) {
 	if idx > 0 {
 		prevIDs = []int{days[idx-1].ID}
 	}
+	d.Oracle = s.oracleLab(ctx, c)
 	d.Client = map[string]any{
 		"lang": lang, "dayId": day.ID, "courseId": c.ID, "signedIn": uid != "", "base": base, "step": step,
 		"release": release, "prevDayIds": prevIDs, "completed": d.Completed, "concept": d.Concept,
@@ -619,7 +635,7 @@ func (s *Server) day(w http.ResponseWriter, r *http.Request, lang string) {
 		"user":    map[string]any{"username": name, "displayName": display, "greeting": []string{i18n.T("en", "labHello", display, name), i18n.T("en", "labHelloSub")}},
 		"crew":    crewClient(d.Crew, lang),
 		"subject": d.Subject,
-		"oracle":  s.oracleLab(ctx, c), "oracleText": oracleText(),
+		"oracle":  d.Oracle, "oracleText": oracleText(),
 		"met": s.metNames(r.Context(), uid),
 		"t":   clientStrings(lang),
 	}
@@ -676,7 +692,7 @@ func crewClient(names []string, lang string) []crewInfo {
 }
 
 // The SQL window's strings (Oracle days).
-var sqlKeys = []string{"sqlMode", "sqlTerminal", "sqlRun", "sqlRunTip", "sqlStop", "sqlCommit", "sqlRollback", "sqlPending", "sqlNewTab", "sqlCloseTab", "sqlObjects", "sqlRefresh", "sqlNoObjects", "sqlOutput", "sqlResult", "sqlRows", "sqlRow1", "sqlNoRows", "sqlLimited", "sqlConnecting", "sqlEmpty", "sqlSkipFormat", "sqlSkipTerm", "sqlSkipSession", "sqlStopped", "sqlGuest", "sqlDown", "sqlDone", "sqlStatements", "sqlRenameTip", "sqlDbTip", "sqlExample"}
+var sqlKeys = []string{"sqlMode", "sqlTerminal", "sqlRun", "sqlRunTip", "sqlStop", "sqlCommit", "sqlRollback", "sqlPending", "sqlNewTab", "sqlCloseTab", "sqlObjects", "sqlRefresh", "sqlNoObjects", "sqlOutput", "sqlResult", "sqlRows", "sqlRow1", "sqlNoRows", "sqlLimited", "sqlConnecting", "sqlEmpty", "sqlSkipFormat", "sqlSkipTerm", "sqlSkipSession", "sqlStopped", "sqlGuest", "sqlDown", "sqlDone", "sqlStatements", "sqlRenameTip", "sqlDbTip", "sqlExample", "sqlTask", "sqlTaskStart", "sqlNoQuery", "sqlUncommitted"}
 
 // Strings the browser needs.
 func clientStrings(lang string) map[string]string {
@@ -702,6 +718,10 @@ type clientEx struct {
 	Concepts []string `json:"concepts"`
 	Passed   bool     `json:"passed"`
 	Used     int      `json:"used"`
+	// Query exercises: the page saves the learner's SELECT before the check.
+	ID    string `json:"id"`
+	Query bool   `json:"query,omitempty"`
+	DB    string `json:"db,omitempty"`
 }
 
 type clientExample struct {
@@ -734,7 +754,11 @@ func (s *Server) fillLesson(d *dayData, wb *workbook.Workbook, prefix string, at
 			names := crew.FromCode(sub, sec.Command)
 			add(names...)
 			cexample = append(cexample, clientExample{I: i, Setup: sec.Setup, Cmd: sec.Command})
-			d.Learn = append(d.Learn, sectionView{Section: sec, I: i, Crew: names})
+			v := sectionView{Section: sec, I: i, Crew: names}
+			if _, q, ok := workbook.HeredocSQL(sec.Command); ok {
+				v.SQL = q
+			}
+			d.Learn = append(d.Learn, v)
 		case "flags":
 			d.Learn = append(d.Learn, sectionView{Section: sec, I: i, Crew: crew.FromCode(sub, sec.Command)})
 		default:
@@ -744,10 +768,15 @@ func (s *Server) fillLesson(d *dayData, wb *workbook.Workbook, prefix string, at
 	for i, ex := range wb.Exercises() {
 		key := prefix + ":" + ex.ID
 		a := attempts[key]
+		code := ex.Solution
+		if ex.Query != "" {
+			code = ex.Query
+		}
 		v := exView{Section: ex, Key: key, SetupKey: strings.Replace(key, ":", "-x-", 1), N: i + 1, Challenge: ex == wb.Challenge, Passed: a.Passed, Used: a.Hints,
-			Crew: crew.FromCode(sub, ex.Solution)}
+			Crew: crew.FromCode(sub, code)}
 		d.Exercises = append(d.Exercises, v)
-		cex = append(cex, clientEx{Key: key, SetupKey: v.SetupKey, Setup: ex.Setup, Check: ex.Check, Hints: len(ex.Hints), Concepts: ex.Concepts, Passed: a.Passed, Used: a.Hints})
+		cex = append(cex, clientEx{Key: key, SetupKey: v.SetupKey, Setup: ex.Setup, Check: ex.Check, Hints: len(ex.Hints), Concepts: ex.Concepts, Passed: a.Passed, Used: a.Hints,
+			ID: ex.ID, Query: ex.Query != "", DB: ex.DB})
 	}
 	d.Quizzes = wb.Quizzes()
 	answers := make([]int, len(d.Quizzes))

@@ -27,7 +27,7 @@
     <a href="/admin" {{if or (eq $p "/admin") (hasPrefix $p "/admin/courses") (hasPrefix $p "/admin/days")}}aria-current="page"{{end}}>{{icon "book" 18}}<span>Courses</span>{{if .Review}}<b class="as-n bad" title="Days to review">{{.Review}}</b>{{end}}</a>
     <a href="/admin/subjects" {{if hasPrefix $p "/admin/subjects"}}aria-current="page"{{end}}>{{icon "list" 18}}<span>Subjects</span></a>
     <a href="/admin/path" {{if hasPrefix $p "/admin/path"}}aria-current="page"{{end}}>{{icon "route" 18}}<span>Path board</span></a>
-    <a href="/admin#ideas-h">{{icon "bulb" 18}}<span>Ideas</span></a>
+    <a href="/admin?new=1">{{icon "bulb" 18}}<span>New course</span></a>
     <a href="/admin#jobs-h" {{if hasPrefix $p "/admin/jobs"}}aria-current="page"{{end}}>{{icon "terminal" 18}}<span>Jobs</span>{{if .Queued}}<b class="as-n busy" title="Queued or running">{{.Queued}}</b>{{end}}</a>
     <a href="/admin/ai" {{if hasPrefix $p "/admin/ai"}}aria-current="page"{{end}}>{{icon "bulb" 18}}<span>AI models</span></a>
   </nav>

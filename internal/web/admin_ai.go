@@ -22,6 +22,7 @@ import (
 func (s *Server) adminAIRoutes() {
 	m := s.mux
 	m.HandleFunc("GET /admin/ai", s.admin(s.adminAI))
+	m.HandleFunc("POST /admin/ai/mcp-token", s.admin(s.adminMCPToken))
 	m.HandleFunc("POST /admin/ai/routes", s.admin(s.adminAIRoutesSave))
 	m.HandleFunc("POST /admin/ai/providers", s.admin(s.adminAIProviderSave))
 	m.HandleFunc("POST /admin/ai/providers/{id}", s.admin(s.adminAIProviderSave))
@@ -61,7 +62,20 @@ func (s *Server) aiClient() *ai.Client {
 	return ai.NewClient(s.DB, s.Cfg)
 }
 
-func (s *Server) adminAI(w http.ResponseWriter, r *http.Request) {
+func (s *Server) adminAI(w http.ResponseWriter, r *http.Request) { s.renderAI(w, r, "") }
+
+// adminMCPToken makes a new MCP token (the old one stops working) and shows it once.
+func (s *Server) adminMCPToken(w http.ResponseWriter, r *http.Request) {
+	t, err := s.NewMCPToken(r.Context())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	s.renderAI(w, r, t)
+}
+
+func (s *Server) renderAI(w http.ResponseWriter, r *http.Request, newToken string) {
 	ctx := r.Context()
 	list, err := ai.ListProviders(ctx, s.DB)
 	if err != nil {
@@ -105,6 +119,7 @@ func (s *Server) adminAI(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, 200, "admin/ai", Page{Lang: "en", Title: "AI models · admin", Data: map[string]any{
 		"Env": env, "Providers": rows, "Routes": routes, "Spend": spend, "Total": total, "Presets": ai.Presets,
 		"Flash": qs.Get("done"), "Err": qs.Get("err"), "Fake": s.Cfg.AIFake,
+		"MCPToken": newToken, "MCPSince": s.mcpTokenInfo(ctx), "MCPURL": strings.TrimRight(s.Cfg.Origin, "/") + "/mcp",
 	}})
 }
 

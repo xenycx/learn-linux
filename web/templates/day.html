@@ -62,7 +62,7 @@
         <figure class="example" style="--rib:{{$m.Color}}" data-example="{{.I}}">
           <div class="cmdrow">
             {{face $owner 34}}
-            <pre class="cmd"><span class="ps">$ </span>{{.Command}}</pre>
+            {{if .SQL}}<pre class="cmd sql"><span class="ps">SQL&gt; </span>{{.SQL}}</pre>{{else}}<pre class="cmd"><span class="ps">$ </span>{{.Command}}</pre>{{end}}
             <button type="button" class="btn small run" data-run="{{.I}}">{{icon "play" 12}} {{$p.T "runInTerminal"}}</button>
           </div>
           {{with .Output}}<pre class="out" aria-label="{{$p.T "output"}}">{{.}}</pre>{{end}}
@@ -93,7 +93,7 @@
   <section class="step" data-step="practice" {{if ne $d.Step "practice"}}hidden{{end}}>
     {{if $d.Exercises}}
     <div class="practice-score">
-      <span>{{.T "practiceIntro"}}</span>
+      <span>{{if $d.Oracle}}{{.T "practiceIntroSql"}}{{else}}{{.T "practiceIntro"}}{{end}}</span>
     </div>
     {{range $i, $e := $d.Exercises}}
       {{$owner := "bash"}}{{if $e.Crew}}{{$owner = index $e.Crew 0}}{{end}}
@@ -104,10 +104,12 @@
           <span class="faces">{{range $e.Crew}}{{if (crew .).Line}}{{face . 30}}{{end}}{{end}}</span>
         </div>
         <div class="task prose">{{mdin $e.Task $d.Subject}}</div>
+        {{if $e.Query}}<p class="ex-qtag">{{icon "terminal" 14}} {{$p.T "sqlQueryTag"}}</p>{{end}}
         <ol class="hints">
           {{range $j, $h := $e.Hints}}<li data-hint="{{$j}}" hidden>{{icon "bulb" 16}}<div class="prose">{{mdin $h $d.Subject}}</div></li>{{end}}
         </ol>
         <div class="ex-actions">
+          {{if $e.Query}}<button type="button" class="btn" data-sqltask>{{icon "terminal" 16}} <span>{{$p.T "sqlWriteHere"}}</span></button>{{end}}
           <button type="button" class="btn go check" data-check>{{icon "check" 16}} <span>{{$p.T "check"}}</span></button>
           <button type="button" class="btn" data-hint-btn>{{icon "bulb" 16}} <span>{{$p.T "hint"}}</span> <span class="num" data-hint-count></span></button>
           <button type="button" class="btn plain reset" data-reset title="{{$p.T "resetExerciseTitle"}}">{{icon "retry" 15}} {{$p.T "resetExercise"}}</button>

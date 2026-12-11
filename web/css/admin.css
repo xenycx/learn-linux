@@ -594,3 +594,34 @@ dialog.aiw::backdrop { background: rgb(5 5 8 / 0.6); backdrop-filter: blur(2px);
 .aiw-preset { align-content: start; }
 .aiw-step select, .aiw-step input { width: 100%; min-width: 0; max-width: 100%; }
 .aiw-step { min-width: 0; }
+
+/* MCP token command */
+.mcp-cmd {
+	margin: 0.5rem 0 0.9rem;
+	padding: 0.7rem 0.85rem;
+	border-radius: var(--r-ctl);
+	background: var(--raised-2);
+	border: 1px solid var(--rule-2);
+	font-size: 0.8rem;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	user-select: all;
+}
+
+/* New course: the manual form folds under the one-prompt form */
+.manual-new { margin-top: 14px; border-top: 1px solid var(--rule); padding-top: 10px; }
+.manual-new > summary { cursor: pointer; font-size: 13px; color: var(--quiet); margin-bottom: 10px; }
+.manual-new > summary:hover { color: var(--text); }
+
+/* Suggestions inside the new course dialog */
+.np-sug { margin-top: 16px; border-top: 1px solid var(--rule); padding-top: 12px; display: grid; gap: 10px; }
+.np-sug-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.np-sug-head h3 { margin: 0; font-size: 15px; display: flex; gap: 6px; align-items: center; }
+.np-sug-head form { display: flex; gap: 6px; align-items: center; }
+.np-ideas { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 300px; overflow: auto; }
+.np-ideas li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: start; }
+.np-idea { display: grid; gap: 4px; text-align: left; width: 100%; padding: 9px 11px; border-radius: var(--r-ctl); border: 1px solid var(--rule); background: var(--raised-2); color: var(--text); font: inherit; cursor: pointer; }
+.np-idea:hover, .np-idea:focus-visible { border-color: var(--rule-2); outline: none; }
+.np-idea.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.np-top { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.np-goal { font-size: 13px; color: var(--quiet); }
