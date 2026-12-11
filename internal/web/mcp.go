@@ -206,6 +206,7 @@ const mcpInstructions = `Admin tools for the Learn Linux course site (learn.xeny
 - create_course takes one plain request; the AI picks the subject, the level and any courses that must come first.
 - To write a whole course yourself, with no site AI: new_course with your own day plan (it is marked manual, so the autopilot never writes its days), then for each day save_day with workbook (primary language) and workbook_other (the same structure in the other language). A day that passes the lab check is published, and the course becomes visible with it. set_course hides or shows a course, or marks an AI course manual so you can take it over.
 - Workbook shape: get_day on any published day of the same subject is the best template.
+- Everything else the admin UI does: page reads any page as the admin (text, forms with current values, links), then admin_action posts the same form. autopilot, cancel_job, list_ideas and ai_spend are typed shortcuts.
 - AI calls cost money (about $0.05 per day written). Lab checks are free but take a minute.`
 
 type mcpTool struct {
@@ -483,6 +484,9 @@ func (s *Server) mcpTool(ctx context.Context, name string, raw json.RawMessage) 
 			return nil, errors.New("no such job")
 		}
 		return map[string]any{"id": a.JobID, "type": typ, "status": status, "payload": payload, "result": result, "log": logs, "error": errS}, nil
+	}
+	if out, ok, err := s.mcpAdminTool(ctx, name, raw); ok {
+		return out, err
 	}
 	return nil, errors.New("unknown tool: " + name)
 }

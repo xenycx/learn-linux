@@ -78,6 +78,11 @@ func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 }
 
 // FromRequest is the signed-in user, or nil.
+// UserByID loads one user.
+func (s *Store) UserByID(ctx context.Context, id string) (*User, error) {
+	return scanUser(s.DB.QueryRow(ctx, `select `+userCols+` from users u where u.id = $1`, id))
+}
+
 func (s *Store) FromRequest(r *http.Request) *User {
 	c, err := r.Cookie(SessionCookie)
 	if err != nil || c.Value == "" {
