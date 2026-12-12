@@ -26,7 +26,7 @@
 	font-display: swap;
 }
 /* Noto Sans Georgian fitted to the JetBrains Mono cell (tools/georgian-mono.py),
-   so Georgian lines up in the terminal and the code editors. */
+   so Georgian lines up in the terminal and the code editors (--code). */
 @font-face {
 	font-family: 'Lab Mono Georgian';
 	src: url('../fonts/georgian-mono.woff2') format('woff2');
@@ -58,7 +58,9 @@
 	--accent: var(--nav);
 
 	--sans: 'Noto Sans', 'Noto Sans Georgian', system-ui, sans-serif;
-	--mono: 'JetBrains Mono', 'Lab Mono Georgian', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+	--mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+	/* Code you type or run: Georgian keeps the cell width (labels use --mono). */
+	--code: 'JetBrains Mono', 'Lab Mono Georgian', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 	--r-cell: 10px;
 	--r-ctl: 6px;
 	--bar: 56px;
@@ -5474,6 +5476,7 @@ button.bd-art[aria-pressed='true'] > span { background: var(--nav); color: #111;
 	margin: 0;
 	padding: 10px 12px;
 	font: inherit;
+	font-family: var(--code);
 	line-height: inherit;
 	letter-spacing: 0;
 	white-space: pre;
@@ -5825,6 +5828,7 @@ button.bd-art[aria-pressed='true'] > span { background: var(--nav); color: #111;
 	margin: 0;
 	padding: 10px 12px;
 	font: inherit;
+	font-family: var(--code);
 	font-size: 0.8rem;
 	line-height: 1.5;
 	white-space: pre-wrap;
