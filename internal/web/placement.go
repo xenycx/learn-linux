@@ -111,7 +111,7 @@ func (s *Server) placementIn(w http.ResponseWriter, r *http.Request, lang string
 		"placementSetupFailed", "placementBlockPassed", "placementBlockPassedLead", "placementSeeResult", "placementResult", "placementNonePassed", "placementSomePassed",
 		"placementAllPassed", "placementContinueWith", "placementFailed", "placementStopped", "placementNoTest", "placementNotReached", "placementTaskShort",
 		"placementGuestSaved", "placementSaved", "placementLabWait", "placementRetake", "question", "nextQuestion", "correct", "wrong", "quizKeys", "prepare",
-		"preparing", "prepared", "check", "checking", "passed", "notYet", "nextStep", "nextCourse", "passedByTest", "signIn", "labBooting", "labReady"}
+		"preparing", "prepared", "check", "checking", "passed", "notYet", "nextStep", "nextCourse", "passedByTest", "signIn", "labBooting", "labReady", "startHere", "completed"}
 	t := map[string]string{}
 	for _, k := range keys {
 		t[k] = i18n.T(lang, k, "{a}", "{b}")
