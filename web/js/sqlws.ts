@@ -763,7 +763,21 @@ export function mountSqlWorkspace(o: { dock: HTMLElement; term: HTMLElement; hea
 		root.classList.toggle('busy', !!s);
 	}
 	stopBtn.addEventListener('click', () => running?.stop());
-	runBtn.addEventListener('click', () => void run('all'));
+	// Run uses the editor's selection if there is one, so focus goes back to
+	// the editor (the selection stays visible and F8 keeps working).
+	runBtn.addEventListener('click', () => {
+		ta.focus({ preventScroll: true });
+		void run('all');
+	});
+	// F8 and Ctrl+Enter also work when focus is elsewhere in the SQL window.
+	root.addEventListener('keydown', (e) => {
+		if (e.target === ta || (e.target as HTMLElement).closest('input, textarea, [contenteditable]')) return;
+		if (e.key === 'F8' || ((e.ctrlKey || e.metaKey) && e.key === 'Enter')) {
+			e.preventDefault();
+			ta.focus({ preventScroll: true });
+			void run(e.key === 'F8' ? 'all' : 'one');
+		}
+	});
 
 	async function run(what: 'all' | 'one', src?: string, quiet = false) {
 		if (running) return;
