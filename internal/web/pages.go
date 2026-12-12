@@ -500,6 +500,11 @@ type sectionView struct {
 	I    int
 	Crew []string
 	SQL  string // an Oracle example shown as its SQL only
+	// try steps (trysteps.go): the script that gets it ready, whether that
+	// script replays the examples above (Oracle days only), and its query.
+	Prep   string
+	Replay bool
+	TrySQL string
 }
 
 type dayData struct {
@@ -766,6 +771,9 @@ func (s *Server) fillLesson(d *dayData, wb *workbook.Workbook, prefix string, at
 			d.Learn = append(d.Learn, v)
 		case "flags":
 			d.Learn = append(d.Learn, sectionView{Section: sec, I: i, Crew: crew.FromCode(sub, sec.Command)})
+		case "try":
+			prep, replay := tryPrep(wb, i)
+			d.Learn = append(d.Learn, sectionView{Section: sec, I: i, Prep: prep, Replay: replay, TrySQL: trySQL(sec.Prompt)})
 		default:
 			d.Learn = append(d.Learn, sectionView{Section: sec, I: i})
 		}

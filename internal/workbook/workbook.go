@@ -30,7 +30,7 @@ type FlagRow struct {
 //	explain:  Markdown
 //	example:  Command, Explanation, Setup?, ExpectError?, Output?
 //	flags:    Command, Rows
-//	try:      Prompt
+//	try:      Prompt, Setup? (gets the try ready: what it looks at)
 //	exercise: ID, Task, Setup, Check, Solution, Hints (1-3), Concepts,
 //	          or Query (+ Ordered, DB): then Check and Solution are built
 //	quiz:     Question, Options (2+), Answer, Explanation
@@ -81,6 +81,9 @@ func (s Section) MarshalJSON() ([]byte, error) {
 		m["command"], m["rows"] = s.Command, nonNil(s.Rows)
 	case "try":
 		m["prompt"] = s.Prompt
+		if s.Setup != "" {
+			m["setup"] = s.Setup
+		}
 	case "exercise":
 		m["id"], m["task"], m["setup"], m["check"], m["solution"] = s.ID, s.Task, s.Setup, s.Check, s.Solution
 		m["hints"], m["concepts"] = nonNil(s.Hints), nonNil(s.Concepts)

@@ -251,11 +251,20 @@ async function verifyIn(fresh, wb, { log, progress }) {
 	}
 	const sections = wb.sections ?? [];
 	const examples = sections.filter((s) => s.type === 'example');
-	if (examples.length) {
+	// A try step's setup runs where the try sits, between the examples (the page runs it the same way).
+	const tries = sections.flatMap((s, i) => (s.type === 'try' && s.setup ? [{ n: sections.slice(0, i).filter((x) => x.type === 'example').length, setup: s.setup }] : []));
+	if (examples.length || tries.length) {
 		progress('examples', 1, 1, `Running ${examples.length} example${examples.length === 1 ? '' : 's'} in the lab`);
 		const vm = await fresh();
+		const trySetup = async (n) => {
+			for (const t of tries.filter((x) => x.n === n)) {
+				const r = await run(vm, t.setup, 'root');
+				if (r.exitCode !== 0) failures.push({ id: `try-${n}`, phase: 'example', problem: `a "try" setup failed (exit ${r.exitCode}): it must make what the try looks at`, ...r });
+			}
+		};
 		try {
 			for (const [i, ex] of examples.entries()) {
+				await trySetup(i);
 				if (ex.setup) await run(vm, ex.setup, 'root');
 				const r = await run(vm, ex.command, 'user');
 				// Oracle: the checker's throwaway user is not the learner's; show a neutral name.
@@ -268,6 +277,7 @@ async function verifyIn(fresh, wb, { log, progress }) {
 					failures.push({ id: `example-${i + 1}`, phase: 'example', problem: `example command failed (exit ${r.exitCode}): ${ex.command}`, ...r });
 				}
 			}
+			await trySetup(examples.length);
 			log(`  ✓ ${examples.length} examples captured`);
 		} finally {
 			await stopVm(vm);

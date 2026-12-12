@@ -786,6 +786,8 @@ span.chip {
 .try .prose {
 	flex: 1;
 }
+.try .try-go { margin: 0.75rem 0 0; }
+.try-run[aria-busy='true'] { opacity: 0.7; cursor: progress; }
 
 .next-step {
 	display: flex;

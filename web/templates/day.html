@@ -80,7 +80,10 @@
           </table>
         </div>
       {{else if eq .Type "try"}}
-        <div class="try">{{icon "terminal" 20}}<div class="prose"><p><strong>{{$p.T "tryIt"}}.</strong></p>{{mdin .Prompt $d.Subject}}</div></div>
+        {{$prep := ""}}{{if or (not .Replay) $d.Oracle}}{{$prep = .Prep}}{{end}}
+        <div class="try">{{icon "terminal" 20}}<div class="prose"><p><strong>{{$p.T "tryIt"}}.</strong></p>{{mdin .Prompt $d.Subject}}
+          {{if or $d.Oracle $prep}}<p class="try-go"><button type="button" class="btn small try-run" data-try="{{.I}}" data-name="{{$p.T "tryIt"}}"{{with $prep}} data-prep="{{.}}"{{end}}{{with .TrySQL}} data-sql="{{.}}"{{end}}>{{icon "play" 12}} {{if $d.Oracle}}{{$p.T "tryInSql"}}{{else}}{{$p.T "tryInTerm"}}{{end}}</button></p>{{end}}
+        </div></div>
       {{end}}
     {{end}}
     <div class="next-step">

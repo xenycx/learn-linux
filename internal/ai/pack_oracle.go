@@ -78,14 +78,15 @@ RULES FOR BOTH
 - "solution" (CHANGE tasks only): bash run as USER: the sqlplus commands that solve the task using ONLY known concepts and today's concepts; the check must then pass. COMMIT after DML.
 - Each exercise is checked on its own fresh, empty user: a task may rely only on what its own setup made (and Oracle built-ins like DUAL).
 - "hints": 1-3, from gentle to almost-the-answer. Hints talk about SQL, never about the terminal.
-- Example blocks: "command" is ONE sqlplus -s heredoc and nothing else. The learner sees only the SQL inside it, and its Run button runs that SQL in the SQL window; the real sqlplus output is captured and shown, so keep it short (SET LINESIZE 120 PAGESIZE 50, COLUMN x FORMAT A20 are hidden from the learner). Shell around it only on sqlplus days. An example's optional "setup" (root) makes its own objects, named with the prefix ex_. Examples run one after another in one schema; they never use an exercise's objects. An example that shows an ORA- error on purpose uses WHENEVER SQLERROR EXIT FAILURE and sets "expect_error": true.`
+- Example blocks: "command" is ONE sqlplus -s heredoc and nothing else. The learner sees only the SQL inside it, and its Run button runs that SQL in the SQL window; the real sqlplus output is captured and shown, so keep it short (SET LINESIZE 120 PAGESIZE 50, COLUMN x FORMAT A20 are hidden from the learner). Shell around it only on sqlplus days. An example's optional "setup" (root) makes its own objects, named with the prefix ex_. Examples run one after another in one schema; they never use an exercise's objects. An example that shows an ORA- error on purpose uses WHENEVER SQLERROR EXIT FAILURE and sets "expect_error": true.
+- "Try it" blocks: the learner may never have pressed Run on the examples above, and the outputs on the page were recorded by the checker. If the try looks at a table, give it a "setup" (root, one sqlplus heredoc) that makes that table with exactly the rows the try expects: DROP TABLE IF EXISTS ... PURGE, CREATE TABLE, INSERT, COMMIT. Name the query to run in a code span, for example: Run ` + "`SELECT * FROM ex_customers;`" + `.`
 
 // oracleSchema is SCHEMA with the query task fields.
 const oracleSchema = `{"day": int, "title": str, "summary": str, "estimated_minutes": int, "concepts_introduced": [id], "concepts_reinforced": [id],
  "sections": [
    {"type":"explain","markdown":str} |
    {"type":"example","command":str,"explanation":str,"setup"?:str,"expect_error"?:bool} |
-   {"type":"try","prompt":str} |
+   {"type":"try","prompt":str,"setup"?:str} |
    {"type":"exercise","id":kebab-id,"task":str,"setup":str,"query"?:str,"ordered"?:bool,"db"?:"remote","check":str,"solution":str,"hints":[str],"concepts":[id]} |
    {"type":"quiz","question":str,"options":[str],"answer":index,"explanation":str}
  ],

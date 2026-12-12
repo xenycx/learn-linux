@@ -360,6 +360,50 @@ for (const b of $$<HTMLButtonElement>('[data-run]')) {
 	});
 }
 
+// ---------- try it ----------
+// A try step often looks at what the examples above it made (an Oracle
+// table). The outputs on the page were recorded by the checker, so the page
+// gets the try ready itself: its own setup, or on Oracle days the examples
+// above it (the server decides, data-prep). Once, the first time the box is
+// on screen; the button runs it again, then opens the SQL window or the
+// terminal.
+const tryBtns = $$<HTMLButtonElement>('[data-try]');
+const prepTry = (b: HTMLButtonElement, force: boolean) =>
+	b.dataset.prep ? lab.setupOnce(`${D.prefix}-t-${b.dataset.try}`, b.dataset.prep, { force }).catch(() => null) : Promise.resolve(null);
+for (const b of tryBtns) {
+	b.addEventListener('click', async () => {
+		openDock(true);
+		await lab.boot();
+		if (lab.state !== 'ready') return;
+		b.disabled = true;
+		b.setAttribute('aria-busy', 'true');
+		await prepTry(b, true);
+		b.disabled = false;
+		b.removeAttribute('aria-busy');
+		if (sql) {
+			sql.openTask(`${b.dataset.name ?? ''} ${tryBtns.indexOf(b) + 1}`.trim(), 'lab', b.dataset.sql ?? '');
+			sql.focus();
+			return;
+		}
+		sql?.setMode('term');
+		focusTerm();
+	});
+}
+const autoTry = tryBtns.filter((b) => b.dataset.prep);
+if (autoTry.length && 'IntersectionObserver' in window) {
+	const io = new IntersectionObserver((entries) => {
+		for (const e of entries) {
+			if (!e.isIntersecting) continue;
+			io.unobserve(e.target);
+			const b = e.target as HTMLButtonElement;
+			// Oracle days start the lab anyway; elsewhere only use a running one.
+			if (D.oracle) void lab.boot().then(() => lab.state === 'ready' && prepTry(b, false));
+			else if (lab.state === 'ready') void prepTry(b, false);
+		}
+	});
+	for (const b of autoTry) io.observe(b);
+}
+
 // ---------- exercises ----------
 // Exercise files are set up once, in page order, when the lab is ready.
 const queuePrepare: (() => Promise<unknown>)[] = [];
