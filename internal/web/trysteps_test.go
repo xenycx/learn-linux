@@ -24,11 +24,13 @@ func TestTryPrep(t *testing.T) {
 	if s, replay := tryPrep(wb, 7); replay || s != "own setup" {
 		t.Errorf("own setup: %q %v", s, replay)
 	}
-	if q := trySQL(wb.Sections[5].Prompt); q != "SELECT * FROM ex_customers;" {
+	if q := trySQL(wb, 5); q != "SELECT * FROM ex_customers;" {
 		t.Errorf("trySQL: %q", q)
 	}
-	if q := trySQL("Type `ls -l` and `DROP TABLE x;`"); q != "" {
-		t.Errorf("only queries: %q", q)
+	// No query in the prompt: the nearest example above (not the error one).
+	wb.Sections[5].Prompt = "Type `ls -l` and `DROP TABLE x;`"
+	if q := trySQL(wb, 5); q != "INSERT INTO t VALUES (1);" {
+		t.Errorf("example above: %q", q)
 	}
 }
 

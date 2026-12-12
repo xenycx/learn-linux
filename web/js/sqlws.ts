@@ -453,7 +453,9 @@ function payload(s: Stmt): string {
 
 // ---------- the window ----------
 
-type Tab = { id: number; name: string; db: Db; text: string };
+// page: the day a lesson tab (Example, Try it, Task) belongs to. Free tabs
+// have none and show on every page.
+type Tab = { id: number; name: string; db: Db; text: string; page?: string };
 type Saved = { tabs: Tab[]; active: number; mode: 'sql' | 'term'; resH: number; objects: boolean };
 
 const KEY = 'sqlws:v1';
@@ -510,7 +512,7 @@ export type SqlWorkspace = {
 	pending(): boolean;
 };
 
-export function mountSqlWorkspace(o: { dock: HTMLElement; term: HTMLElement; head: HTMLElement; grid: HTMLElement; t: T; signedIn: boolean; onMode: (m: 'sql' | 'term') => void }): SqlWorkspace {
+export function mountSqlWorkspace(o: { dock: HTMLElement; term: HTMLElement; head: HTMLElement; grid: HTMLElement; t: T; signedIn: boolean; page: string; onMode: (m: 'sql' | 'term') => void }): SqlWorkspace {
 	const t = o.t;
 	const sessions: Record<Db, Session> = { lab: new Session('lab'), remote: new Session('remote') };
 	const server: Record<Db, ServerDb> = { lab: new ServerDb('lab'), remote: new ServerDb('remote') };
@@ -525,6 +527,18 @@ export function mountSqlWorkspace(o: { dock: HTMLElement; term: HTMLElement; hea
 		const s = JSON.parse(localStorage.getItem(KEY) ?? '') as Saved;
 		if (s.tabs?.length) saved = { ...saved, ...s };
 	} catch {}
+	// Only free tabs and this day's lesson tabs show here.
+	const mine = (x: Tab) => !x.page || x.page === o.page;
+	const shown = () => saved.tabs.filter(mine);
+	if (!shown().length) saved.tabs.push({ id: Math.max(0, ...saved.tabs.map((x) => x.id)) + 1, name: 'SQL 1', db: 'lab', text: '' });
+	if (!saved.tabs.some((x) => x.id === saved.active && mine(x))) saved.active = shown()[0].id;
+	// A lesson tab of this day by name. Tabs from before lesson tabs had a
+	// page are dropped: they could hold another day's SQL.
+	const lessonTab = (name: string) => {
+		for (const x of saved.tabs) if (!x.page && x.name === name) results.delete(x.id);
+		saved.tabs = saved.tabs.filter((x) => x.page || x.name !== name);
+		return saved.tabs.find((x) => x.page === o.page && x.name === name);
+	};
 	const results = new Map<number, { list: Result[]; pick: number; errLines: Set<number> }>();
 	const save = () => localStorage.setItem(KEY, JSON.stringify(saved));
 	let running: { stop(): void } | null = null;
@@ -573,19 +587,19 @@ export function mountSqlWorkspace(o: { dock: HTMLElement; term: HTMLElement; hea
 	const olist = $('.sqw-olist');
 	const objBtn = $('.sqw-objs');
 
-	const tab = () => saved.tabs.find((x) => x.id === saved.active) ?? saved.tabs[0];
+	const tab = () => saved.tabs.find((x) => x.id === saved.active && mine(x)) ?? shown()[0];
 
 	// ----- tabs -----
 	function paintTabs() {
 		tabsEl.replaceChildren(
-			...saved.tabs.map((x) => {
+			...shown().map((x) => {
 				const b = document.createElement('div');
 				b.className = 'sqw-tab' + (x.id === saved.active ? ' on' : '');
 				b.setAttribute('role', 'tab');
 				b.setAttribute('aria-selected', String(x.id === saved.active));
 				b.tabIndex = 0;
 				b.title = t.sqlRenameTip;
-				b.innerHTML = `<span class="db ${x.db}">${x.db === 'lab' ? 'L' : 'R'}</span><span class="nm"></span>` + (saved.tabs.length > 1 ? `<button type="button" class="x" aria-label="${t.sqlCloseTab}">${I.x}</button>` : '');
+				b.innerHTML = `<span class="db ${x.db}">${x.db === 'lab' ? 'L' : 'R'}</span><span class="nm"></span>` + (shown().length > 1 ? `<button type="button" class="x" aria-label="${t.sqlCloseTab}">${I.x}</button>` : '');
 				b.querySelector('.nm')!.textContent = x.name;
 				b.addEventListener('click', (e) => {
 					if ((e.target as HTMLElement).closest('.x')) return closeTab(x.id);
@@ -624,19 +638,20 @@ export function mountSqlWorkspace(o: { dock: HTMLElement; term: HTMLElement; hea
 			}
 		});
 	}
-	function newTab(text = '', name = '', db: Db = tab().db) {
+	function newTab(text = '', name = '', db: Db = tab().db, page?: string) {
 		const id = Math.max(0, ...saved.tabs.map((x) => x.id)) + 1;
-		const n = saved.tabs.length + 1;
-		saved.tabs.push({ id, name: name || `SQL ${n}`, db, text });
+		const n = shown().length + 1;
+		saved.tabs.push({ id, name: name || `SQL ${n}`, db, text, ...(page ? { page } : {}) });
 		pick(id);
 		return id;
 	}
 	function closeTab(id: number) {
-		const i = saved.tabs.findIndex((x) => x.id === id);
-		if (i < 0 || saved.tabs.length < 2) return;
-		saved.tabs.splice(i, 1);
+		const list = shown();
+		const i = list.findIndex((x) => x.id === id);
+		if (i < 0 || list.length < 2) return;
+		saved.tabs = saved.tabs.filter((x) => x.id !== id);
 		results.delete(id);
-		if (saved.active === id) saved.active = saved.tabs[Math.max(0, i - 1)].id;
+		if (saved.active === id) saved.active = list[i > 0 ? i - 1 : 1].id;
 		pick(saved.active);
 	}
 	function pick(id: number) {
@@ -1112,23 +1127,23 @@ export function mountSqlWorkspace(o: { dock: HTMLElement; term: HTMLElement; hea
 		focus: () => ta.focus({ preventScroll: true }),
 		openExample(name, db, sql) {
 			setMode('sql');
-			const same = saved.tabs.find((x) => x.name === name);
+			const same = lessonTab(name);
 			if (same) {
 				same.text = sql;
 				same.db = db;
 				pick(same.id);
-			} else newTab(sql, name, db);
+			} else newTab(sql, name, db, o.page);
 			void run('all');
 		},
 		openTask(name, db, start) {
 			setMode('sql');
-			const same = saved.tabs.find((x) => x.name === name);
+			const same = lessonTab(name);
 			if (same) pick(same.id);
-			else newTab(start, name, db);
+			else newTab(start, name, db, o.page);
 			ta.selectionStart = ta.selectionEnd = ta.value.length;
 		},
 		queryFor(name) {
-			const x = saved.tabs.find((y) => y.name === name) ?? tab();
+			const x = saved.tabs.find((y) => y.page === o.page && y.name === name) ?? tab();
 			const qs = split(x.text).filter((s) => s.kind === 'query' && !s.skip);
 			if (!qs.length) return null;
 			if (x.id === saved.active) {

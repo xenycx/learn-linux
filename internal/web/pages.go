@@ -773,7 +773,7 @@ func (s *Server) fillLesson(d *dayData, wb *workbook.Workbook, prefix string, at
 			d.Learn = append(d.Learn, sectionView{Section: sec, I: i, Crew: crew.FromCode(sub, sec.Command)})
 		case "try":
 			prep, replay := tryPrep(wb, i)
-			d.Learn = append(d.Learn, sectionView{Section: sec, I: i, Prep: prep, Replay: replay, TrySQL: trySQL(sec.Prompt)})
+			d.Learn = append(d.Learn, sectionView{Section: sec, I: i, Prep: prep, Replay: replay, TrySQL: trySQL(wb, i)})
 		default:
 			d.Learn = append(d.Learn, sectionView{Section: sec, I: i})
 		}

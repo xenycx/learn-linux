@@ -650,6 +650,7 @@ if (D.oracle) {
 		head: $('#dock-head')!,
 		t: T,
 		signedIn: D.signedIn,
+		page: D.prefix,
 		onMode: (m) => m === 'term' && requestAnimationFrame(() => fit?.())
 	});
 }

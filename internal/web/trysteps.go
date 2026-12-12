@@ -38,12 +38,22 @@ func tryPrep(wb *workbook.Workbook, i int) (script string, replay bool) {
 
 var codeSpan = regexp.MustCompile("`([^`\n]+)`")
 
-// trySQL is the first query the prompt names in a code span, for the SQL
-// window's "Try it" tab (the learner still presses Run).
-func trySQL(prompt string) string {
-	for _, m := range codeSpan.FindAllStringSubmatch(prompt, -1) {
+// trySQL is what the SQL window's "Try it" tab starts with (the learner
+// still presses Run): the first query the try names in a code span, else the
+// SQL of the nearest example above it, which the try usually asks to change.
+func trySQL(wb *workbook.Workbook, i int) string {
+	for _, m := range codeSpan.FindAllStringSubmatch(wb.Sections[i].Prompt, -1) {
 		if q := strings.TrimSpace(m[1]); workbook.IsQuery(q) {
 			return q
+		}
+	}
+	for j := i - 1; j >= 0; j-- {
+		ex := wb.Sections[j]
+		if ex.Type != "example" || ex.ExpectError {
+			continue
+		}
+		if _, q, ok := workbook.HeredocSQL(ex.Command); ok {
+			return strings.TrimSpace(q)
 		}
 	}
 	return ""
