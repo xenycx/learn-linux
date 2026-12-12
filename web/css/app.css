@@ -25,6 +25,14 @@
 	font-weight: 100 800;
 	font-display: swap;
 }
+/* Noto Sans Georgian fitted to the JetBrains Mono cell (tools/georgian-mono.py),
+   so Georgian lines up in the terminal and the code editors. */
+@font-face {
+	font-family: 'Lab Mono Georgian';
+	src: url('../fonts/georgian-mono.woff2') format('woff2');
+	font-display: swap;
+	unicode-range: U+10A0-10FF, U+1C90-1CBF, U+2D00-2D2F;
+}
 
 :root {
 	color-scheme: dark;
@@ -50,7 +58,7 @@
 	--accent: var(--nav);
 
 	--sans: 'Noto Sans', 'Noto Sans Georgian', system-ui, sans-serif;
-	--mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+	--mono: 'JetBrains Mono', 'Lab Mono Georgian', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 	--r-cell: 10px;
 	--r-ctl: 6px;
 	--bar: 56px;

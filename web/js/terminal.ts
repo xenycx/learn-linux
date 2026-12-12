@@ -35,9 +35,15 @@ export async function mountTerminal(host: HTMLElement) {
 		ansi['bright' + n[0].toUpperCase() + n.slice(1)] = p.ansi[i + 8];
 	});
 	host.style.background = p.bg;
-	const [{ Terminal }, { FitAddon }] = await Promise.all([import('@xterm/xterm'), import('@xterm/addon-fit')]);
+	const [{ Terminal }, { FitAddon }] = await Promise.all([
+		import('@xterm/xterm'),
+		import('@xterm/addon-fit'),
+		// xterm measures glyph widths once, so the fonts must be there first.
+		document.fonts.load("13.5px 'JetBrains Mono'").catch(() => {}),
+		document.fonts.load("13.5px 'Lab Mono Georgian'", 'ა').catch(() => {})
+	]);
 	const term = new Terminal({
-		fontFamily: "'JetBrains Mono', ui-monospace, monospace",
+		fontFamily: "'JetBrains Mono', 'Lab Mono Georgian', ui-monospace, monospace",
 		fontSize: 13.5,
 		lineHeight: 1.25,
 		...cursor(),
