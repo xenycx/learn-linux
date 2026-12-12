@@ -693,7 +693,7 @@ func crewClient(names []string, lang string) []crewInfo {
 }
 
 // The SQL window's strings (Oracle days).
-var sqlKeys = []string{"sqlMode", "sqlTerminal", "sqlRun", "sqlRunTip", "sqlStop", "sqlCommit", "sqlRollback", "sqlPending", "sqlNewTab", "sqlCloseTab", "sqlObjects", "sqlRefresh", "sqlNoObjects", "sqlOutput", "sqlResult", "sqlRows", "sqlRow1", "sqlNoRows", "sqlLimited", "sqlConnecting", "sqlEmpty", "sqlSkipFormat", "sqlSkipTerm", "sqlSkipSession", "sqlStopped", "sqlGuest", "sqlDown", "sqlDone", "sqlStatements", "sqlRenameTip", "sqlDbTip", "sqlExample", "sqlTask", "sqlTaskStart", "sqlNoQuery", "sqlUncommitted"}
+var sqlKeys = []string{"sqlMode", "sqlTerminal", "sqlRun", "sqlRunTip", "sqlStop", "sqlCommit", "sqlRollback", "sqlPending", "sqlNewTab", "sqlCloseTab", "sqlObjects", "sqlRefresh", "sqlNoObjects", "sqlOutput", "sqlResult", "sqlRows", "sqlRow1", "sqlNoRows", "sqlLimited", "sqlConnecting", "sqlEmpty", "sqlSkipFormat", "sqlSkipTerm", "sqlSkipSession", "sqlStopped", "sqlGuest", "sqlDown", "sqlDone", "sqlStatements", "sqlRenameTip", "sqlDbTip", "sqlExample", "sqlTask", "sqlTaskStart", "sqlNoQuery", "sqlUncommitted", "sqlChkCount", "sqlChkOrder", "sqlChkValues", "sqlChkError", "sqlChkNotQuery", "sqlChkRight"}
 
 // Strings the browser needs.
 func clientStrings(lang string) map[string]string {
@@ -723,6 +723,9 @@ type clientEx struct {
 	ID    string `json:"id"`
 	Query bool   `json:"query,omitempty"`
 	DB    string `json:"db,omitempty"`
+	// The right SELECT: the server compares the learner's rows with its rows.
+	Right   string `json:"right,omitempty"`
+	Ordered bool   `json:"ordered,omitempty"`
 }
 
 type clientExample struct {
@@ -780,7 +783,7 @@ func (s *Server) fillLesson(d *dayData, wb *workbook.Workbook, prefix string, at
 		}
 		d.Exercises = append(d.Exercises, v)
 		cex = append(cex, clientEx{Key: key, SetupKey: v.SetupKey, Setup: ex.Setup, Check: ex.Check, Hints: len(ex.Hints), Concepts: ex.Concepts, Passed: a.Passed, Used: a.Hints,
-			ID: ex.ID, Query: ex.Query != "", DB: ex.DB})
+			ID: ex.ID, Query: ex.Query != "", DB: ex.DB, Right: ex.Query, Ordered: ex.Ordered})
 	}
 	d.Quizzes = wb.Quizzes()
 	answers := make([]int, len(d.Quizzes))

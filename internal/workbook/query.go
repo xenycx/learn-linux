@@ -7,6 +7,7 @@ package workbook
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -258,4 +259,37 @@ func tableCols(body string) []string {
 		cols = append(cols, strings.ToLower(strings.Trim(f[0], `"`)))
 	}
 	return cols
+}
+
+// Verdict is how a learner's rows compare with the right rows, the same
+// rules as QueryCheck: unordered tasks accept any order.
+type Verdict struct {
+	OK   bool   `json:"ok"`
+	Why  string `json:"why,omitempty"` // order, count, values
+	Got  int    `json:"got"`
+	Want int    `json:"want"`
+}
+
+// CompareRows compares two results, one line per row.
+func CompareRows(got, want []string, ordered bool) Verdict {
+	v := Verdict{Got: len(got), Want: len(want)}
+	if slices.Equal(got, want) {
+		v.OK = true
+		return v
+	}
+	gs, ws := slices.Clone(got), slices.Clone(want)
+	slices.Sort(gs)
+	slices.Sort(ws)
+	same := slices.Equal(gs, ws)
+	switch {
+	case same && !ordered:
+		v.OK = true
+	case same:
+		v.Why = "order"
+	case len(got) != len(want):
+		v.Why = "count"
+	default:
+		v.Why = "values"
+	}
+	return v
 }

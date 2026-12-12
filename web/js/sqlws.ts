@@ -1,8 +1,10 @@
 // The SQL window on Oracle days, like a desktop SQL tool: tabs, an editor,
-// Run, a results grid, objects, Commit and Rollback. Under it is the
-// learner's own sqlplus in the lab (one session per database, LAB and
-// REMOTE), so it sees what the terminal sees and a transaction lasts
-// until Commit. sqlplus prints CSV; this file turns it into grids.
+// Run, a results grid, objects, Commit and Rollback. Statements run on the
+// server, in a session it keeps open for this page (one per database, LAB
+// and REMOTE): one request per Run, and a transaction lasts until Commit.
+// Only sqlplus commands the server does not know (VAR, PRINT, @, SPOOL ...)
+// go to the learner's own sqlplus in the lab, which prints CSV; this file
+// turns that into grids too.
 import { lab, type Proc } from './lab';
 
 type T = Record<string, string>;
@@ -392,6 +394,53 @@ class Session {
 	}
 }
 
+// ---------- the server's session ----------
+
+/** sqlplus commands the server runs itself; the rest need real sqlplus. */
+const SERVER_PLUS = /^(?:DESC|DESCRIBE|PRO|PROMPT|EXEC|EXECUTE|SHO|SHOW|SET|REM|REMARK)\b/i;
+const onServer = (s: Stmt) => s.skip != null || s.kind !== 'plus' || SERVER_PLUS.test(s.text);
+
+type ServerResult = { ok: boolean; message: string; output?: string; cols?: string[]; num?: boolean[]; rows?: Cell[][]; query?: boolean; limited?: boolean; errLine?: number; ms: number };
+
+/** The page's id: its sessions on the server are its own. */
+const SID = (crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/[^A-Za-z0-9-]/g, '');
+
+class ServerDb {
+	pending = false;
+	opened = false;
+	private chain: Promise<unknown> = Promise.resolve();
+	constructor(readonly db: Db) {}
+
+	/** Runs statements alone on this session (runs never overlap). */
+	run(stmts: Stmt[]): Promise<ServerResult[]> {
+		const job = this.chain.then(async () => {
+			const r = await fetch('/api/oracle/sql', {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ sid: SID, db: this.db, stmts: stmts.map((x) => ({ text: payloadText(x), kind: x.kind })) })
+			});
+			const j = (await r.json().catch(() => ({}))) as { results?: ServerResult[]; pending?: boolean; error?: string };
+			if (!r.ok || !j.results) throw new Error(r.status === 401 ? 'guest' : j.error || 'down');
+			this.opened = true;
+			this.pending = !!j.pending;
+			return j.results;
+		});
+		this.chain = job.catch(() => {});
+		return job;
+	}
+
+	stop() {
+		void fetch('/api/oracle/sql/stop', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sid: SID, db: this.db }) }).catch(() => {});
+	}
+}
+
+/** A statement's text for the server: PL/SQL without its "/" line. */
+function payloadText(s: Stmt): string {
+	if (s.kind === 'plsql') return s.text.replace(/\n[ \t]*\/[ \t]*$/, '');
+	return s.text;
+}
+
 /** What to write for one statement. */
 function payload(s: Stmt): string {
 	if (s.kind === 'plus') return s.text;
@@ -464,6 +513,13 @@ export type SqlWorkspace = {
 export function mountSqlWorkspace(o: { dock: HTMLElement; term: HTMLElement; head: HTMLElement; grid: HTMLElement; t: T; signedIn: boolean; onMode: (m: 'sql' | 'term') => void }): SqlWorkspace {
 	const t = o.t;
 	const sessions: Record<Db, Session> = { lab: new Session('lab'), remote: new Session('remote') };
+	const server: Record<Db, ServerDb> = { lab: new ServerDb('lab'), remote: new ServerDb('remote') };
+	const pendingIn = (db: Db) => server[db].pending || sessions[db].pending;
+	if (o.signedIn) {
+		// Log in ahead of the first Run, and let the page's sessions go with it.
+		void fetch('/api/oracle/sql/warm', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sid: SID }) }).catch(() => {});
+		addEventListener('pagehide', () => navigator.sendBeacon?.('/api/oracle/sql/close', new Blob([JSON.stringify({ sid: SID })], { type: 'application/json' })));
+	}
 	let saved: Saved = { tabs: [{ id: 1, name: 'SQL 1', db: 'lab', text: '' }], active: 1, mode: 'sql', resH: 220, objects: false };
 	try {
 		const s = JSON.parse(localStorage.getItem(KEY) ?? '') as Saved;
@@ -471,7 +527,7 @@ export function mountSqlWorkspace(o: { dock: HTMLElement; term: HTMLElement; hea
 	} catch {}
 	const results = new Map<number, { list: Result[]; pick: number; errLines: Set<number> }>();
 	const save = () => localStorage.setItem(KEY, JSON.stringify(saved));
-	let running: Session | null = null;
+	let running: { stop(): void } | null = null;
 
 	// mode switch in the dock head
 	const sw = document.createElement('div');
@@ -641,15 +697,22 @@ export function mountSqlWorkspace(o: { dock: HTMLElement; term: HTMLElement; hea
 		if (!objs.hidden) void loadObjects();
 	});
 	function paintTx() {
-		txEl.hidden = !sessions[tab().db].pending;
+		txEl.hidden = !pendingIn(tab().db);
 	}
 	txEl.addEventListener('click', (e) => {
 		const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-tx]');
-		if (b) void run('all', b.dataset.tx + ';', true);
+		if (b) void runTx(b.dataset.tx as 'COMMIT' | 'ROLLBACK');
 	});
+	/** Commit or Rollback: in every session of this database that has changes. */
+	async function runTx(word: 'COMMIT' | 'ROLLBACK') {
+		const db = tab().db;
+		const st: Stmt = { text: word, kind: 'tx', from: 0, to: 0 };
+		if (sessions[db].pending) await runStmts(tab().id, db, [st], true, true);
+		if (server[db].pending || !sessions[db].pending) await runStmts(tab().id, db, [st], true);
+	}
 
 	// ----- running -----
-	function setRunning(s: Session | null) {
+	function setRunning(s: { stop(): void } | null) {
 		running = s;
 		runBtn.disabled = !!s;
 		stopBtn.hidden = !s;
@@ -688,7 +751,8 @@ export function mountSqlWorkspace(o: { dock: HTMLElement; term: HTMLElement; hea
 		return runStmts(id, x.db, stmts, quiet);
 	}
 
-	async function runStmts(id: number, db: Db, stmts: Stmt[], quiet: boolean) {
+	async function runStmts(id: number, db: Db, stmts: Stmt[], quiet: boolean, plus = false) {
+		if (!plus && stmts.every(onServer)) return runOnServer(id, db, stmts, quiet);
 		const s = sessions[db];
 		setRunning(s);
 		status.textContent = s.pty ? '…' : t.sqlConnecting.replace('{db}', db.toUpperCase());
@@ -715,15 +779,61 @@ export function mountSqlWorkspace(o: { dock: HTMLElement; term: HTMLElement; hea
 			const msg = String((e as Error).message);
 			list.push({ stmt: stmts[list.length] ?? stmts[0], ok: false, message: msg === 'stopped' ? t.sqlStopped : /ORA-|SP2-/.test(msg) ? msg : t.sqlDown, ms: 0 });
 		}
+		finish(id, list, start, changed, quiet);
+	}
+
+	/** Runs statements on the server: one request for all of them. */
+	async function runOnServer(id: number, db: Db, stmts: Stmt[], quiet: boolean) {
+		const sv = server[db];
+		setRunning(sv);
+		if (!sv.opened) status.textContent = t.sqlConnecting.replace('{db}', db.toUpperCase());
+		const start = performance.now();
+		const list: Result[] = [];
+		const send = stmts.filter((st) => !st.skip);
+		let changed = false;
+		try {
+			const out = send.length ? await sv.run(send) : [];
+			let k = 0;
+			for (const st of stmts) {
+				if (st.skip) {
+					list.push({ stmt: st, ok: true, skipped: true, message: st.skip === 'format' ? t.sqlSkipFormat : st.skip === 'term' ? t.sqlSkipTerm : t.sqlSkipSession, ms: 0 });
+					continue;
+				}
+				const r = out[k++];
+				if (!r) break;
+				if (st.kind === 'ddl' || st.kind === 'plsql') changed = true;
+				if (r.message === 'stopped') {
+					list.push({ stmt: st, ok: false, message: t.sqlStopped, ms: r.ms });
+					break;
+				}
+				const res: Result = { stmt: st, ok: r.ok, message: r.message || t.sqlDone, output: r.output || undefined, errLine: r.errLine || undefined, ms: r.ms };
+				if (r.query) {
+					res.cols = r.cols ?? [];
+					res.rows = r.rows ?? [];
+					res.num = r.num ?? [];
+					res.limited = r.limited;
+					res.message = rowsText(res.rows.length, t) + (r.limited ? ` (${t.sqlLimited.replace('{n}', String(res.rows.length))})` : '');
+				}
+				list.push(res);
+			}
+		} catch (e) {
+			const msg = String((e as Error).message);
+			list.push({ stmt: stmts[list.length] ?? stmts[0], ok: false, message: msg === 'guest' ? t.sqlGuest : msg === 'down' ? t.sqlDown : msg, ms: 0 });
+		}
+		finish(id, list, start, changed, quiet);
+	}
+
+	function finish(id: number, list: Result[], start: number, changed: boolean, quiet: boolean) {
 		setRunning(null);
 		paintTx();
 		const ms = performance.now() - start;
 		paintRun(id, list, true, quiet);
 		const bad = list.filter((r) => !r.ok).length;
 		const q = [...list].reverse().find((r) => r.rows);
+		const took = ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(2)} s`;
 		status.textContent = bad
-			? `${bad} ✗ · ${(ms / 1000).toFixed(2)} s`
-			: (list.length === 1 && q ? q.message : list.length > 1 ? t.sqlStatements.replace('{n}', String(list.length)) : list[0]?.message ?? t.sqlDone) + ` · ${(ms / 1000).toFixed(2)} s`;
+			? `${bad} ✗ · ${took}`
+			: (list.length === 1 && q ? q.message : list.length > 1 ? t.sqlStatements.replace('{n}', String(list.length)) : list[0]?.message ?? t.sqlDone) + ` · ${took}`;
 		if (changed && !objs.hidden) void loadObjects();
 	}
 
@@ -799,7 +909,7 @@ export function mountSqlWorkspace(o: { dock: HTMLElement; term: HTMLElement; hea
 			const li = document.createElement('li');
 			li.className = r.skipped ? 'skip' : r.ok ? 'ok' : 'bad';
 			const first = r.stmt.text.split('\n')[0].slice(0, 90) + (r.stmt.text.length > 90 || r.stmt.text.includes('\n') ? ' …' : '');
-			li.innerHTML = `<span class="ic">${r.skipped ? I.skip : r.ok ? I.ok : I.bad}</span><code class="st"></code><span class="ms num">${r.ms ? (r.ms / 1000).toFixed(2) + ' s' : ''}</span><div class="msg"></div>`;
+			li.innerHTML = `<span class="ic">${r.skipped ? I.skip : r.ok ? I.ok : I.bad}</span><code class="st"></code><span class="ms num">${r.ms ? (r.ms < 1000 ? Math.max(1, Math.round(r.ms)) + ' ms' : (r.ms / 1000).toFixed(2) + ' s') : ''}</span><div class="msg"></div>`;
 			li.querySelector('.st')!.textContent = first;
 			li.querySelector('.msg')!.textContent = r.message;
 			if (r.output) {
@@ -911,8 +1021,7 @@ export function mountSqlWorkspace(o: { dock: HTMLElement; term: HTMLElement; hea
 		const db = tab().db;
 		const st: Stmt = { text: OBJ_SQL, kind: 'query', from: 0, to: 0 };
 		try {
-			const out = await sessions[db].use((send) => send(OBJ_SQL + '\n/'));
-			const r = parse(st, out, t);
+			const [r] = await server[db].run([st]);
 			const groups = new Map<string, { name: string; ok: boolean }[]>();
 			for (const row of r.rows ?? []) {
 				const g = groups.get(row[0] ?? '') ?? [];
@@ -993,7 +1102,7 @@ export function mountSqlWorkspace(o: { dock: HTMLElement; term: HTMLElement; hea
 	if (saved.objects) {
 		objs.hidden = false;
 		objBtn.setAttribute('aria-pressed', 'true');
-		lab.addEventListener('state', () => lab.state === 'ready' && void loadObjects());
+		void loadObjects();
 	}
 	setMode(saved.mode);
 
@@ -1029,6 +1138,6 @@ export function mountSqlWorkspace(o: { dock: HTMLElement; term: HTMLElement; hea
 			}
 			return qs[qs.length - 1].text;
 		},
-		pending: () => sessions.lab.pending || sessions.remote.pending
+		pending: () => pendingIn('lab') || pendingIn('remote')
 	};
 }

@@ -61,6 +61,7 @@ type Manager struct {
 	db      *sql.DB
 	ensured time.Time
 	seen    sync.Map // user id -> time the account was last found in both databases
+	sql     sessions // the SQL window's and the checks' open sessions (sqlrun.go)
 }
 
 // New returns nil when ORACLE_URL is not set.

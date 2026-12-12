@@ -21,6 +21,9 @@ type Ex = {
 	/** A query task: the page saves the learner's SELECT before the check. */
 	query?: boolean;
 	db?: 'lab' | 'remote';
+	/** The right SELECT: the server compares the rows of both. */
+	right?: string;
+	ordered?: boolean;
 };
 type Data = {
 	lang: string;
@@ -449,28 +452,19 @@ exEls.forEach((el, i) => {
 					say('no', T.sqlNoQuery);
 					return;
 				}
-				const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(q)));
-				await lab.exec(`mkdir -p "$HOME/.sql" && printf %s '${b64}' | base64 -d > "$HOME/.sql/${ex.id}.sql"`, 'user');
+				const fast = ex.right ? await serverCheck(ex, q) : null;
+				if (!fast) {
+					// No answer from the server: check in the lab, the old way.
+					const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(q)));
+					await lab.exec(`mkdir -p "$HOME/.sql" && printf %s '${b64}' | base64 -d > "$HOME/.sql/${ex.id}.sql"`, 'user');
+				} else {
+					await finishCheck(fast.ok, fast.why);
+					return;
+				}
 			}
 			const r = await lab.exec(ex.check, 'user');
 			const ok = r.exitCode === 0;
-			if (ok) say('ok', T.passed);
-			else {
-				const why = (r.stdout || r.stderr).trim().split('\n').slice(-3).join('\n') || T.notYet;
-				// Rows the SQL window changed stay invisible to the check until Commit.
-				say('no', !ex.query && sql?.pending() ? `${why}\n${T.sqlUncommitted}` : why);
-			}
-			if (ok && !ex.passed) {
-				ex.passed = true;
-				paintPassed();
-				paintCount();
-				for (const f of $$('.ex-head .face', el)) hop(f);
-				for (const c of ex.concepts) {
-					const k = conceptCrew(c);
-					if (k) meet(k);
-				}
-			}
-			celebrate(await saveAttempt(D.signedIn, ex.key, ok, ex.used, ex.concepts).catch(() => null));
+			await finishCheck(ok, ok ? '' : (r.stdout || r.stderr).trim().split('\n').slice(-3).join('\n') || T.notYet);
 		} catch {
 			say('no', T.labError);
 		} finally {
@@ -478,6 +472,25 @@ exEls.forEach((el, i) => {
 			checkBtn.disabled = false;
 		}
 	});
+	async function finishCheck(ok: boolean, why: string) {
+		if (ok) say('ok', T.passed);
+		// Rows the SQL window changed stay invisible to the check until Commit.
+		else say('no', !ex.query && sql?.pending() ? `${why}\n${T.sqlUncommitted}` : why);
+		if (ok && !ex.passed) {
+			ex.passed = true;
+			paintPassed();
+			paintCount();
+			for (const f of $$('.ex-head .face', el)) hop(f);
+			for (const c of ex.concepts) {
+				const k = conceptCrew(c);
+				if (k) meet(k);
+			}
+		}
+		// The answer shows now; saving it does not hold the button.
+		void saveAttempt(D.signedIn, ex.key, ok, ex.used, ex.concepts)
+			.catch(() => null)
+			.then(celebrate);
+	}
 });
 paintCount();
 
@@ -605,3 +618,27 @@ if (!$('#day-body')!.hidden) {
 	});
 }
 if (step === 'practice') openDock(true);
+
+/** A query task checked on the server: both queries run next to the
+ *  database in one request. null: no answer, so the page checks in the lab. */
+async function serverCheck(ex: Ex, query: string): Promise<{ ok: boolean; why: string } | null> {
+	try {
+		const r = await fetch('/api/oracle/check', {
+			method: 'POST',
+			credentials: 'same-origin',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ db: ex.db ?? 'lab', right: ex.right, query, ordered: !!ex.ordered })
+		});
+		if (!r.ok) return null;
+		const v = (await r.json()) as { ok: boolean; why?: string; got?: number; want?: number; error?: string };
+		const fill = (s: string) => s.replace('{got}', String(v.got ?? 0)).replace('{want}', String(v.want ?? 0)).replace('{error}', v.error ?? '');
+		const why = v.ok
+			? ''
+			: fill(
+					{ order: T.sqlChkOrder, count: T.sqlChkCount, values: T.sqlChkValues, error: T.sqlChkError, notquery: T.sqlChkNotQuery, right: T.sqlChkRight }[v.why ?? ''] ?? T.notYet
+				);
+		return { ok: v.ok, why };
+	} catch {
+		return null;
+	}
+}

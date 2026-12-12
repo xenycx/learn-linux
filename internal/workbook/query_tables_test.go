@@ -32,3 +32,26 @@ SQL`
 		t.Fatalf("built-in views should not show: %+v", n)
 	}
 }
+
+func TestCompareRows(t *testing.T) {
+	a := []string{`"Nino",1`, `"Ana",2`}
+	b := []string{`"Ana",2`, `"Nino",1`}
+	for _, c := range []struct {
+		got, want []string
+		ordered   bool
+		ok        bool
+		why       string
+	}{
+		{a, a, true, true, ""},
+		{b, a, false, true, ""},
+		{b, a, true, false, "order"},
+		{a[:1], a, false, false, "count"},
+		{[]string{`"Nino",1`, `"Ana",3`}, a, false, false, "values"},
+		{[]string{`1`}, []string{`"1"`}, false, false, "values"},
+	} {
+		v := CompareRows(c.got, c.want, c.ordered)
+		if v.OK != c.ok || v.Why != c.why {
+			t.Errorf("%v vs %v ordered=%v: got %+v", c.got, c.want, c.ordered, v)
+		}
+	}
+}

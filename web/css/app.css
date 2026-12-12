@@ -869,7 +869,11 @@ span.chip {
 .ex-qtags {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0 0.5rem;
+	gap: 0.4rem 0.5rem;
+	margin-top: 0.6rem;
+}
+.ex-qtags .ex-qtag {
+	margin: 0;
 }
 .ex-qtag.ex-table {
 	display: block;
