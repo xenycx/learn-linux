@@ -104,7 +104,10 @@
           <span class="faces">{{range $e.Crew}}{{if (crew .).Line}}{{face . 30}}{{end}}{{end}}</span>
         </div>
         <div class="task prose">{{mdin $e.Task $d.Subject}}</div>
-        {{if $e.Query}}<p class="ex-qtag">{{icon "terminal" 14}} {{$p.T "sqlQueryTag"}}</p>{{end}}
+        {{if $e.Query}}<div class="ex-qtags">
+          <p class="ex-qtag">{{icon "terminal" 14}} {{$p.T "sqlQueryTag"}}</p>
+          {{range $e.Tables}}<p class="ex-qtag ex-table" title="{{$p.T "sqlTableTitle"}}">{{icon "list" 14}} <span>{{$p.T "sqlTable"}}</span> <code>{{.Name}}</code>{{if .Cols}} <span class="cols">({{join .Cols ", "}})</span>{{end}}</p>{{end}}
+        </div>{{end}}
         <ol class="hints">
           {{range $j, $h := $e.Hints}}<li data-hint="{{$j}}" hidden>{{icon "bulb" 16}}<div class="prose">{{mdin $h $d.Subject}}</div></li>{{end}}
         </ol>

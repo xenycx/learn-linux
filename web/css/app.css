@@ -866,6 +866,26 @@ span.chip {
 	font: 600 0.78rem/1.4 var(--mono);
 	color: var(--quiet);
 }
+.ex-qtags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 0.5rem;
+}
+.ex-qtag.ex-table {
+	display: block;
+	width: fit-content;
+	max-width: 100%;
+}
+.ex-table svg {
+	vertical-align: -2px;
+}
+.ex-table code {
+	color: var(--accent);
+	font: inherit;
+}
+.ex-table .cols {
+	font-weight: 400;
+}
 .ex-actions {
 	display: flex;
 	flex-wrap: wrap;

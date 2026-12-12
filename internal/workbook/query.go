@@ -171,3 +171,91 @@ func HeredocSQL(cmd string) (db, sql string, ok bool) {
 	}
 	return strings.ToLower(m[1]), sql, true
 }
+
+// Table is one table a query task reads, with its columns in setup order.
+type Table struct {
+	Name string
+	Cols []string
+}
+
+var createTable = regexp.MustCompile(`(?i)\bcreate\s+(?:global\s+temporary\s+)?table\s+(?:if\s+not\s+exists\s+)?"?([a-z][a-z0-9_$#]*)"?\s*(\(|as\b)`)
+
+// QueryTables lists the tables the setup creates that the right query reads,
+// in the order the query names them. The page shows them next to the task, so
+// the learner always knows where the rows are.
+func QueryTables(query, setup string) []Table {
+	q := strings.ToLower(blockComm.ReplaceAllString(lineComment.ReplaceAllString(query, ""), ""))
+	made := map[string]Table{}
+	for _, m := range createTable.FindAllStringSubmatchIndex(setup, -1) {
+		name := strings.ToLower(setup[m[2]:m[3]])
+		t := Table{Name: name}
+		if strings.HasPrefix(setup[m[4]:m[5]], "(") {
+			t.Cols = tableCols(setup[m[5]:])
+		}
+		made[name] = t
+	}
+	type hit struct {
+		at int
+		t  Table
+	}
+	var hits []hit
+	for name, t := range made {
+		re := regexp.MustCompile(`(^|[^a-z0-9_$#])` + regexp.QuoteMeta(name) + `($|[^a-z0-9_$#])`)
+		if loc := re.FindStringIndex(q); loc != nil {
+			hits = append(hits, hit{loc[0], t})
+		}
+	}
+	for i := 1; i < len(hits); i++ {
+		for j := i; j > 0 && hits[j].at < hits[j-1].at; j-- {
+			hits[j], hits[j-1] = hits[j-1], hits[j]
+		}
+	}
+	out := make([]Table, len(hits))
+	for i, h := range hits {
+		out[i] = h.t
+	}
+	return out
+}
+
+// tableCols reads column names from a CREATE TABLE body (the text after "(").
+func tableCols(body string) []string {
+	depth, start := 0, 0
+	var items []string
+	closed := false
+	for i, r := range body {
+		if closed {
+			break
+		}
+		switch r {
+		case '(':
+			depth++
+		case ')':
+			if depth == 0 {
+				items = append(items, body[start:i])
+				closed = true
+			}
+			depth--
+		case ',':
+			if depth == 0 {
+				items = append(items, body[start:i])
+				start = i + 1
+			}
+		}
+	}
+	if !closed {
+		return nil
+	}
+	var cols []string
+	for _, it := range items {
+		f := strings.Fields(it)
+		if len(f) == 0 {
+			continue
+		}
+		switch strings.ToUpper(f[0]) {
+		case "CONSTRAINT", "PRIMARY", "FOREIGN", "UNIQUE", "CHECK":
+			continue
+		}
+		cols = append(cols, strings.ToLower(strings.Trim(f[0], `"`)))
+	}
+	return cols
+}
