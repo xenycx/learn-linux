@@ -6,7 +6,7 @@ import { mountTerminal } from './terminal';
 import { guest, met, saveAttempt, saveCrew, saveDay, saveQuiz } from './progress';
 import { celebrate } from './celebrate';
 import { ask } from './ui';
-import { heredocSQL, mountSqlWorkspace, type SqlWorkspace } from './sqlws';
+import { heredocSQL, mountSqlWorkspace, sqlplusParts, type SqlWorkspace } from './sqlws';
 
 type Ex = {
 	key: string;
@@ -335,23 +335,43 @@ document.addEventListener('click', (e) => {
 });
 
 // ---------- examples ----------
+// A button that is working shows a spinner and waits.
+function busy(b: HTMLButtonElement, on: boolean) {
+	b.disabled = on;
+	if (on) b.setAttribute('aria-busy', 'true');
+	else b.removeAttribute('aria-busy');
+}
 for (const b of $$<HTMLButtonElement>('[data-run]')) {
 	b.addEventListener('click', async () => {
 		const ex = D.examples.find((x) => x.i === Number(b.dataset.run));
 		if (!ex) return;
 		openDock(true);
+		// Oracle: the setup and the SQL both run on the server, next to the
+		// database (ms). Each Run makes the example's tables fresh again, so
+		// the result matches the one on the page.
+		const q = sql ? heredocSQL(ex.cmd) : null;
+		const prep = sql && q ? (ex.setup ? sql.prep(ex.setup) : Promise.resolve(true)) : null;
+		if (sql && q && prep) {
+			busy(b, true);
+			try {
+				await prep;
+				await sql.openExample(`${T.sqlExample} ${D.examples.indexOf(ex) + 1}`, q.db, q.sql);
+			} finally {
+				busy(b, false);
+			}
+			return;
+		}
 		await lab.boot();
 		if (lab.state !== 'ready') return;
 		if (ex.setup) {
-			b.disabled = true;
+			busy(b, true);
 			try {
 				await lab.setupOnce(`${D.prefix}-e-${ex.i}`, ex.setup, { clear: `${D.prefix}-e-` });
 			} catch {
 				/* the lab can't run here */
 			}
-			b.disabled = false;
+			busy(b, false);
 		}
-		const q = sql ? heredocSQL(ex.cmd) : null;
 		if (sql && q) return sql.openExample(`${T.sqlExample} ${D.examples.indexOf(ex) + 1}`, q.db, q.sql);
 		sql?.setMode('term');
 		lab.input('\x15');
@@ -368,24 +388,35 @@ for (const b of $$<HTMLButtonElement>('[data-run]')) {
 // on screen; the button runs it again, then opens the SQL window or the
 // terminal.
 const tryBtns = $$<HTMLButtonElement>('[data-try]');
-const prepTry = (b: HTMLButtonElement, force: boolean) =>
-	b.dataset.prep ? lab.setupOnce(`${D.prefix}-t-${b.dataset.try}`, b.dataset.prep, { force }).catch(() => null) : Promise.resolve(null);
+// Oracle setups run on the server (sql.prep, a few ms); a marker in the
+// browser keeps the automatic run to once. Anything else runs in the lab.
+const tryOnServer = (b: HTMLButtonElement) => !!sql && (!b.dataset.prep || !!sqlplusParts(b.dataset.prep));
+const prepTry = (b: HTMLButtonElement, force: boolean): Promise<unknown> => {
+	const script = b.dataset.prep;
+	if (!script) return Promise.resolve(null);
+	if (sql && sqlplusParts(script)) {
+		const key = `ll-prep:${D.user.username}:${D.prefix}-t-${b.dataset.try}`;
+		if (!force && localStorage.getItem(key)) return Promise.resolve(null);
+		const p = sql.prep(script);
+		if (p) return p.then((ok) => ok && localStorage.setItem(key, '1'));
+	}
+	return lab.setupOnce(`${D.prefix}-t-${b.dataset.try}`, script, { force }).catch(() => null);
+};
 for (const b of tryBtns) {
 	b.addEventListener('click', async () => {
 		openDock(true);
-		await lab.boot();
-		if (lab.state !== 'ready') return;
-		b.disabled = true;
-		b.setAttribute('aria-busy', 'true');
+		if (!tryOnServer(b)) {
+			await lab.boot();
+			if (lab.state !== 'ready') return;
+		}
+		busy(b, true);
 		await prepTry(b, true);
-		b.disabled = false;
-		b.removeAttribute('aria-busy');
+		busy(b, false);
 		if (sql) {
 			sql.openTask(`${b.dataset.name ?? ''} ${tryBtns.indexOf(b) + 1}`.trim(), 'lab', b.dataset.sql ?? '');
 			sql.focus();
 			return;
 		}
-		sql?.setMode('term');
 		focusTerm();
 	});
 }
@@ -397,7 +428,8 @@ if (autoTry.length && 'IntersectionObserver' in window) {
 			io.unobserve(e.target);
 			const b = e.target as HTMLButtonElement;
 			// Oracle days start the lab anyway; elsewhere only use a running one.
-			if (D.oracle) void lab.boot().then(() => lab.state === 'ready' && prepTry(b, false));
+			if (tryOnServer(b)) void prepTry(b, false);
+			else if (D.oracle) void lab.boot().then(() => lab.state === 'ready' && prepTry(b, false));
 			else if (lab.state === 'ready') void prepTry(b, false);
 		}
 	});

@@ -787,7 +787,22 @@ span.chip {
 	flex: 1;
 }
 .try .try-go { margin: 0.75rem 0 0; }
-.try-run[aria-busy='true'] { opacity: 0.7; cursor: progress; }
+/* A Run or Try it button at work: a spinner in place of its icon. */
+.btn[aria-busy='true'] { cursor: progress; opacity: 1; }
+.btn[aria-busy='true'] > .icon { visibility: hidden; position: relative; }
+.btn[aria-busy='true']::before {
+	content: '';
+	position: absolute;
+	width: 10px;
+	height: 10px;
+	margin-left: 1px;
+	border: 2px solid currentColor;
+	border-right-color: transparent;
+	border-radius: 50%;
+	animation: btn-spin 0.7s linear infinite;
+}
+@keyframes btn-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .btn[aria-busy='true']::before { animation-duration: 2s; } }
 
 .next-step {
 	display: flex;

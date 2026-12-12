@@ -164,6 +164,21 @@ export function heredocSQL(cmd: string): { db: Db; sql: string } | null {
 	return { db: m[1].toLowerCase() as Db, sql };
 }
 
+/** A script that is only sqlplus heredocs, one after another, as their SQL;
+ *  null if anything else is in it. */
+export function sqlplusParts(script: string): { db: Db; sql: string }[] | null {
+	const re = /^[ \t]*sqlplus\b[^\n]*<<-?\s*(['"]?)(\w+)\1[ \t]*\n[\s\S]*?\n[ \t]*\2[ \t]*$/gm;
+	const parts: { db: Db; sql: string }[] = [];
+	let rest = script;
+	for (const m of script.matchAll(re)) {
+		const q = heredocSQL(m[0]);
+		if (!q) return null;
+		parts.push(q);
+		rest = rest.replace(m[0], '');
+	}
+	return parts.length && !rest.trim() ? parts : null;
+}
+
 // ---------- CSV from sqlplus (SET MARKUP CSV ON QUOTE ON) ----------
 
 function csv(text: string): { v: string; q: boolean }[][] {
@@ -405,11 +420,18 @@ type ServerResult = { ok: boolean; message: string; output?: string; cols?: stri
 /** The page's id: its sessions on the server are its own. */
 const SID = (crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/[^A-Za-z0-9-]/g, '');
 
+// A second session per page for lesson setups (an example's tables), so a
+// setup's COMMIT or DDL never touches what the learner has open.
+const PREP_SID = SID.slice(0, 40) + '-prep';
+
 class ServerDb {
 	pending = false;
 	opened = false;
 	private chain: Promise<unknown> = Promise.resolve();
-	constructor(readonly db: Db) {}
+	constructor(
+		readonly db: Db,
+		readonly sid = SID
+	) {}
 
 	/** Runs statements alone on this session (runs never overlap). */
 	run(stmts: Stmt[]): Promise<ServerResult[]> {
@@ -418,7 +440,7 @@ class ServerDb {
 				method: 'POST',
 				credentials: 'same-origin',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ sid: SID, db: this.db, stmts: stmts.map((x) => ({ text: payloadText(x), kind: x.kind })) })
+				body: JSON.stringify({ sid: this.sid, db: this.db, stmts: stmts.map((x) => ({ text: payloadText(x), kind: x.kind })) })
 			});
 			const j = (await r.json().catch(() => ({}))) as { results?: ServerResult[]; pending?: boolean; error?: string };
 			if (!r.ok || !j.results) throw new Error(r.status === 401 ? 'guest' : j.error || 'down');
@@ -431,7 +453,7 @@ class ServerDb {
 	}
 
 	stop() {
-		void fetch('/api/oracle/sql/stop', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sid: SID, db: this.db }) }).catch(() => {});
+		void fetch('/api/oracle/sql/stop', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sid: this.sid, db: this.db }) }).catch(() => {});
 	}
 }
 
@@ -502,7 +524,8 @@ export type SqlWorkspace = {
 	mode(): 'sql' | 'term';
 	setMode(m: 'sql' | 'term'): void;
 	focus(): void;
-	openExample(name: string, db: Db, sql: string): void;
+	/** Opens an example's SQL in its tab and runs it; resolves when the result is in. */
+	openExample(name: string, db: Db, sql: string): Promise<void>;
 	/** Opens (or picks) the tab of a query task; start is its first text. */
 	openTask(name: string, db: Db, start: string): void;
 	/** The learner's SELECT for a task: from its own tab, else the open tab.
@@ -510,17 +533,24 @@ export type SqlWorkspace = {
 	queryFor(name: string): string | null;
 	/** Changes that are not committed yet, in either database. */
 	pending(): boolean;
+	/** Runs a lesson setup (sqlplus heredocs only) on the server, in a
+	 *  session of its own, and commits: a few ms instead of sqlplus in the
+	 *  lab. null: the script needs the lab. Resolves false on an error. */
+	prep(script: string): Promise<boolean> | null;
 };
 
 export function mountSqlWorkspace(o: { dock: HTMLElement; term: HTMLElement; head: HTMLElement; grid: HTMLElement; t: T; signedIn: boolean; page: string; onMode: (m: 'sql' | 'term') => void }): SqlWorkspace {
 	const t = o.t;
 	const sessions: Record<Db, Session> = { lab: new Session('lab'), remote: new Session('remote') };
 	const server: Record<Db, ServerDb> = { lab: new ServerDb('lab'), remote: new ServerDb('remote') };
+	const prepDb: Record<Db, ServerDb> = { lab: new ServerDb('lab', PREP_SID), remote: new ServerDb('remote', PREP_SID) };
 	const pendingIn = (db: Db) => server[db].pending || sessions[db].pending;
 	if (o.signedIn) {
 		// Log in ahead of the first Run, and let the page's sessions go with it.
 		void fetch('/api/oracle/sql/warm', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sid: SID }) }).catch(() => {});
-		addEventListener('pagehide', () => navigator.sendBeacon?.('/api/oracle/sql/close', new Blob([JSON.stringify({ sid: SID })], { type: 'application/json' })));
+		addEventListener('pagehide', () => {
+			for (const sid of [SID, PREP_SID]) navigator.sendBeacon?.('/api/oracle/sql/close', new Blob([JSON.stringify({ sid })], { type: 'application/json' }));
+		});
 	}
 	let saved: Saved = { tabs: [{ id: 1, name: 'SQL 1', db: 'lab', text: '' }], active: 1, mode: 'sql', resH: 220, objects: false };
 	try {
@@ -1133,7 +1163,7 @@ export function mountSqlWorkspace(o: { dock: HTMLElement; term: HTMLElement; hea
 				same.db = db;
 				pick(same.id);
 			} else newTab(sql, name, db, o.page);
-			void run('all');
+			return run('all');
 		},
 		openTask(name, db, start) {
 			setMode('sql');
@@ -1153,6 +1183,20 @@ export function mountSqlWorkspace(o: { dock: HTMLElement; term: HTMLElement; hea
 			}
 			return qs[qs.length - 1].text;
 		},
-		pending: () => pendingIn('lab') || pendingIn('remote')
+		pending: () => pendingIn('lab') || pendingIn('remote'),
+		prep(script) {
+			const jobs = sqlplusParts(script)?.map((p) => ({ db: p.db, stmts: split(p.sql).filter((x) => !x.skip) }));
+			if (!jobs || !o.signedIn || jobs.some((j) => !j.stmts.every(onServer))) return null;
+			return (async () => {
+				let ok = true;
+				for (const j of jobs) {
+					if (!j.stmts.length) continue;
+					// sqlplus commits when it exits; so does this.
+					const out = await prepDb[j.db].run([...j.stmts, ...split('COMMIT;')]);
+					if (out.some((x) => !x.ok)) ok = false;
+				}
+				return ok;
+			})().catch(() => false);
+		}
 	};
 }
