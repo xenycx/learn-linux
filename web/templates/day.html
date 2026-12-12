@@ -88,7 +88,7 @@
       {{end}}
     {{end}}
     <div class="next-step">
-      <span>{{if $d.Exercises}}{{.T "learnOutro"}}{{else}}{{.T "learnOutroQuiz"}}{{end}}</span>
+      <span>{{if and $d.Exercises $d.Python}}{{.T "learnOutroPy"}}{{else if $d.Exercises}}{{.T "learnOutro"}}{{else}}{{.T "learnOutroQuiz"}}{{end}}</span>
       {{if $d.Exercises}}<a class="btn go" href="{{$d.Base}}/practice" data-go="practice">{{.T "toPractice"}} {{icon "arrow-right" 16}}</a>
       {{else}}<a class="btn go" href="{{$d.Base}}/quiz" data-go="quiz">{{.T "toQuiz"}} {{icon "arrow-right" 16}}</a>{{end}}
     </div>
