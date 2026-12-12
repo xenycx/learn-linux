@@ -625,3 +625,10 @@ dialog.aiw::backdrop { background: rgb(5 5 8 / 0.6); backdrop-filter: blur(2px);
 .np-idea.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .np-top { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
 .np-goal { font-size: 13px; color: var(--quiet); }
+
+/* AI helper: one-click limit changes per learner */
+.tquick { flex-wrap: wrap; }
+.tquick .btn.small { min-height: 28px; padding: 0 0.6rem; font-size: 0.8rem; }
+.panel > form.tquick { margin-top: 0.75rem; }
+.tusage td { white-space: nowrap; }
+.tusage .tquick { flex-wrap: nowrap; }

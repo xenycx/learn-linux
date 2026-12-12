@@ -48,6 +48,13 @@
     <p class="dim small">Blank uses the default from <a href="/admin/tutor">AI helper</a>.</p>
     <button class="btn small go">Save limits</button>
   </form>
+  <form method="post" action="/admin/tutor/user/{{.ID}}/quick" class="inline tquick">
+    <input type="hidden" name="back" value="user">
+    <span class="dim small">Quick:</span>
+    <button class="btn small" name="do" value="double" title="Twice the limits this learner has now">×2 limits</button>
+    <button class="btn small" name="do" value="clear" title="What they used so far stops counting: they can ask again now">Clear used</button>
+    {{if or .Limits.FiveHour .Limits.Daily .Limits.Weekly}}<button class="btn small" name="do" value="default" title="Back to the default limits">Default limits</button>{{end}}
+  </form>
 </section>{{end}}
 {{/* F: learning */}}
 <section class="panel" data-fold="u-learning"><div class="phead"><h2>{{icon "book" 18}} Courses <span class="count">{{len $d.Courses}}</span></h2></div>

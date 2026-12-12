@@ -92,7 +92,8 @@ func (s *Server) loadTutorUsage(ctx context.Context, uid string) (tutorUsage, er
 		min(created_at) filter (where created_at > now() - interval '24 hours'),
 		min(created_at),
 		coalesce(sum(cost_usd), 0)::float8, count(*)::int
-		from ai_calls where user_id = $1 and purpose = 'tutor' and created_at > now() - interval '7 days'`, uid).
+		from ai_calls where user_id = $1 and purpose = 'tutor' and created_at > now() - interval '7 days'
+		and created_at > coalesce((select used_from from ai_limits where user_id = $1), '-infinity')`, uid).
 		Scan(&u.Used[0], &u.Used[1], &u.Used[2], &u.Oldest[0], &u.Oldest[1], &u.Oldest[2], &u.Cost7, &u.Calls7)
 	return u, err
 }
