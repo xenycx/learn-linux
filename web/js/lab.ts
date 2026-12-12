@@ -1,9 +1,11 @@
 // One Rocky Linux 9 lab VM per page. The learner's changes persist in
 // IndexedDB (unkernel's data disk). Exercises use exec(): setup as root,
 // check as user. Port of src/lib/vm/lab.svelte.ts without Svelte.
+import { version as UK_VERSION } from 'unkernel/package.json';
+import { dropSnap, loadSnap, saveSnap } from './labsnap';
 import { linuxUsername, oracleEnv, oracleScript, personalizeScript, type OracleCreds } from './personalize';
 
-export type LabIdentity = { username: string; displayName: string; greeting: string[] };
+export type LabIdentity = { username: string; displayName: string; greeting: string[]; otherTab?: string };
 export type LabState = 'idle' | 'checking' | 'booting' | 'ready' | 'unsupported' | 'error';
 type ExecResult = { stdout: string; stderr: string; exitCode: number | null };
 export type Pty = {
@@ -21,13 +23,61 @@ export type Proc = {
 	close(): Promise<void>;
 	ended: Promise<unknown>;
 };
+type TtySession = { id: string; cols: number; rows: number };
+type Snapshot = { ttys?: TtySession[] };
 type Kernel = {
 	exec(f: string, a: string[], o?: Record<string, unknown>): Promise<ExecResult>;
 	spawn(f?: string, a?: string[], o?: Record<string, unknown>): Promise<Pty>;
+	attach(s: TtySession, o?: Record<string, unknown>): Promise<Pty>;
+	snapshot(o?: Record<string, unknown>): Promise<Snapshot>;
+	stop(): unknown;
 	exited: Promise<unknown>;
 };
 
 const DISK = 'learnlinux';
+const KERNEL = '/vm/unkernel.wasm';
+/** A saved machine above this size is saved again without the guest's file cache. */
+const SNAP_LEAN = 150e6;
+
+/** The kernel (12 MB) from Cache Storage, kept per unkernel version, so a
+ *  later page neither downloads it nor asks the server whether it changed.
+ *  The first page fetches it once and keeps a copy. Compiled here once, so
+ *  a refused restore and the boot after it share the module. */
+async function kernelModule(): Promise<WebAssembly.Module | string> {
+	const key = `${KERNEL}?v=${encodeURIComponent(UK_VERSION)}`;
+	try {
+		const c = await caches.open('learnlinux-vm');
+		const hit = await c.match(key);
+		if (hit) return await WebAssembly.compileStreaming(hit).catch(async () => (await c.delete(key), KERNEL));
+		const r = await fetch(KERNEL);
+		if (!r.ok || !r.body) return KERNEL;
+		const [mine, kept] = r.body.tee();
+		void c
+			.put(key, new Response(kept, { headers: { 'Content-Type': 'application/wasm' } }))
+			.then(async () => {
+				for (const k of await c.keys()) if (!k.url.endsWith(key)) await c.delete(k);
+			})
+			.catch(() => {});
+		return await WebAssembly.compileStreaming(new Response(mine, { headers: { 'Content-Type': 'application/wasm' } }));
+	} catch {
+		return KERNEL;
+	}
+}
+
+/** The tab lock on the saved disk (unkernel leaves it to the page). Held
+ *  until the page goes; a reload gets it back at once, another tab waits a
+ *  moment and then runs on a copy. */
+function ownDisk(): Promise<boolean> {
+	if (!navigator.locks) return Promise.resolve(true);
+	return new Promise((res) => {
+		navigator.locks
+			.request('learnlinux-lab-disk', { signal: AbortSignal.timeout(2000) }, () => {
+				res(true);
+				return new Promise(() => {});
+			})
+			.catch(() => res(false));
+	});
+}
 
 class Lab extends EventTarget {
 	state: LabState = 'idle';
@@ -81,7 +131,10 @@ class Lab extends EventTarget {
 	}
 
 	private async doBoot() {
+		const t0 = performance.now();
 		this.set('checking', '');
+		const saved = loadSnap();
+		const kernel = kernelModule();
 		const uk = await import('unkernel/web');
 		const support = await uk.checkSupport();
 		if (!support.ok) {
@@ -90,6 +143,9 @@ class Lab extends EventTarget {
 		}
 		this.set('booting', '');
 		const ora = this.oracle ? this.oracleAccount() : null;
+		// One tab owns the saved disk. Another tab gets a copy in memory and
+		// never saves (two machines on one disk would break its files).
+		this.owner = await ownDisk();
 		// Oracle pages: sqlplus on a read-only disk (read lazily, only the parts
 		// sqlplus touches) and a network that reaches only the database.
 		const extra = this.oracle
@@ -97,15 +153,44 @@ class Lab extends EventTarget {
 					net: { kind: 'net', backend: { kind: 'wisp', servers: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/lab/net` } }
 				}
 			: {};
-		const disks: unknown[] = [{ kind: 'data', template: 'bundled', name: DISK }];
+		const disks: unknown[] = [{ kind: 'data', template: 'bundled', name: DISK, ...(this.owner ? {} : { mode: 'snapshot' }) }];
 		if (this.oracle) disks.push({ kind: 'http', url: '/vm/oracle.erofs', readOnly: true, prefetch: false });
+		// In a worker: the page stays smooth, and when the page goes away the
+		// worker and its 1 GiB of memory go at once. Inline, the memory of
+		// earlier pages waited for garbage collection, and after a few
+		// reloads a new lab could not get its memory.
+		const base = { kernel: await kernel, distro: '/vm/rocky9.erofs', disks, worker: true, ...extra };
+
+		let note = '';
+		if (ora) {
+			const a = await ora;
+			this.oracleCreds = a.creds;
+			this.env = oracleEnv(a.creds);
+			note = a.note;
+		}
+
+		// A refresh or the next page: resume the machine saved by the last page.
+		const snap = this.owner ? await saved : null;
+		if (!this.owner) {
+			this.noSave = true;
+			note = [note, this.identity.otherTab ?? ''].filter(Boolean).join('\r\n');
+		}
+		if (snap && snap.meta.key === this.snapKey()) {
+			const vm = await this.restore(uk, base, snap.data).catch((e: unknown) => {
+				console.info('lab: saved machine not usable, booting:', (e as Error)?.message ?? e);
+				void dropSnap();
+				return null;
+			});
+			if (vm) {
+				console.info(`lab: resumed in ${Math.round(performance.now() - t0)} ms (${(snap.meta.bytes / 1e6).toFixed(0)} MB saved ${Math.round((Date.now() - snap.meta.at) / 1000)} s ago)`);
+				return;
+			}
+		}
+
 		const vm = (await uk.createKernel({
-			kernel: '/vm/unkernel.wasm',
-			distro: '/vm/rocky9.erofs',
+			...base,
 			memoryMiB: 1024,
 			memoryFallbackMiB: [768, 512],
-			disks,
-			...extra,
 			onProgress: (p: { loaded?: number; total?: number }) => {
 				if (p?.loaded && p?.total) this.set('booting', `${(p.loaded / 1e6).toFixed(1)} / ${(p.total / 1e6).toFixed(1)} MB`);
 			}
@@ -114,25 +199,120 @@ class Lab extends EventTarget {
 		await vm
 			.exec('bash', ['-c', personalizeScript(this.identity.username, this.identity.displayName)], { user: 'root' })
 			.catch((e: unknown) => console.warn('personalize failed', e));
-		let note = '';
 		if (ora) {
-			const a = await ora;
-			this.oracleCreds = a.creds;
-			this.env = oracleEnv(a.creds);
-			note = a.note;
 			await vm
-				.exec('bash', ['-c', oracleScript(a.creds)], { user: 'root' })
+				.exec('bash', ['-c', oracleScript(this.oracleCreds)], { user: 'root' })
 				.catch((e: unknown) => console.warn('oracle setup failed', e));
 		}
 		this.banner(note);
 		await this.openShell();
+		this.started(vm);
+		console.info(`lab: booted in ${Math.round(performance.now() - t0)} ms`);
+		// Save the fresh machine at once, so the next page already resumes.
+		this.changed = true;
+		void this.save(true);
+	}
+
+	/** Resumes a saved machine; rejects when unkernel says it does not fit (another image, a disk written since). */
+	private async restore(uk: typeof import('unkernel/web'), base: Record<string, unknown>, data: Blob): Promise<Kernel> {
+		const s = uk.decodeSnapshot(new Uint8Array(await data.arrayBuffer()));
+		const vm = (await uk.createKernel({ ...base, restore: s, transferRestore: true } as never)) as unknown as Kernel;
+		this.vm = vm;
+		try {
+			const tty = (s as unknown as Snapshot).ttys?.[0];
+			const pty = tty ? await vm.attach(tty, { cols: this.size.cols, rows: this.size.rows }).catch(() => null) : null;
+			// No shell to take over (an older guest): a fresh one, the files are there.
+			await this.openShell(pty ?? undefined);
+		} catch (e) {
+			// Never two machines on one disk: stop this one before the boot.
+			this.vm = null;
+			await Promise.resolve(vm.stop()).catch(() => {});
+			throw e;
+		}
+		this.started(vm);
+		return vm;
+	}
+
+	private started(vm: Kernel) {
+		performance.mark('lab-ready');
 		this.set('ready', '');
 		vm.exited.then(() => {
+			if (this.vm !== vm) return;
 			this.vm = null;
 			this.pty = null;
 			this.booting = null;
 			this.set('idle', '');
 		});
+		if (!this.hooked) {
+			this.hooked = true;
+			// A hidden tab may be closed or frozen next: save now.
+			document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && void this.save(true));
+			addEventListener('pagehide', () => void this.save(true));
+		}
+	}
+
+	// ---------- saving the machine ----------
+	// After something happened (a command, a check, a setup) and the lab has
+	// been quiet for a moment, the machine is saved. The saved copy stays
+	// good until the guest writes its disk again; then the next quiet moment
+	// saves a new one. A restore of a stale copy is refused by unkernel.
+	private hooked = false;
+	private changed = false;
+	private busy = 0;
+	private quietAt = 0;
+	private timer: ReturnType<typeof setTimeout> | null = null;
+	private saving: Promise<void> | null = null;
+	private noSave = false;
+	private owner = true;
+
+	private snapKey() {
+		const c = this.oracleCreds;
+		return JSON.stringify([1, this.identity.username, this.identity.displayName, this.oracle ? (c ? [c.user, c.epoch] : 'o') : 0]);
+	}
+	/** Something changed in the guest: save at the next quiet moment. */
+	private touch() {
+		this.changed = true;
+		this.quiet();
+	}
+	/** Activity (output, keys): push the save back a little. */
+	private quiet() {
+		this.quietAt = performance.now();
+		if (this.changed) this.saveSoon(1500);
+	}
+	private saveSoon(ms: number) {
+		if (this.timer) clearTimeout(this.timer);
+		this.timer = setTimeout(() => {
+			this.timer = null;
+			void this.save(ms === 0);
+		}, ms);
+	}
+	private async save(now: boolean) {
+		if (!this.changed || this.noSave || this.saving || this.state !== 'ready' || !this.vm) return;
+		if (this.busy > 0 || (!now && performance.now() - this.quietAt < 1400)) return this.saveSoon(1500);
+		const vm = this.vm;
+		this.changed = false;
+		const t0 = performance.now();
+		this.saving = (async () => {
+			try {
+				const uk = await import('unkernel/web');
+				// Keep the guest's file cache, so the resumed machine does not
+				// download the files it just used again. When the cache has
+				// grown large, save without it.
+				let bytes = uk.encodeSnapshot((await vm.snapshot({ dropCaches: false })) as never);
+				if (bytes.byteLength > SNAP_LEAN) bytes = uk.encodeSnapshot((await vm.snapshot({ dropCaches: true })) as never);
+				const t1 = performance.now();
+				await saveSnap(this.snapKey(), bytes);
+				console.info(`lab: saved (${(bytes.byteLength / 1e6).toFixed(0)} MB, snapshot ${Math.round(t1 - t0)} ms, store ${Math.round(performance.now() - t1)} ms)`);
+			} catch (e) {
+				// A disk kept in memory only (another tab has the lab), no quota:
+				// stop trying here, and keep what another tab saved.
+				console.info('lab: not saved:', (e as Error)?.message ?? e);
+				this.noSave = true;
+			} finally {
+				this.saving = null;
+			}
+		})();
+		await this.saving;
 	}
 
 	private emit(b: Uint8Array) {
@@ -142,10 +322,13 @@ class Lab extends EventTarget {
 		for (const s of this.sinks) s(b);
 	}
 
-	/** Starts a login shell; resolves once it prints its first output (the prompt). */
-	private async openShell() {
+	/** Starts a login shell (or reads one taken over after a restore);
+	 *  resolves once it prints its first output (the prompt). The shell is
+	 *  detachable, so a saved machine brings it back as it was. */
+	private async openShell(given?: Pty) {
 		if (!this.vm) return;
-		const pty = await this.vm.spawn('bash', ['-l'], { cols: this.size.cols, rows: this.size.rows, cwd: '/home/user', env: this.env });
+		const pty =
+			given ?? (await this.vm.spawn('bash', ['-l'], { cols: this.size.cols, rows: this.size.rows, cwd: '/home/user', env: this.env, detachable: true }));
 		this.pty = pty;
 		const reader = pty.output.getReader();
 		let spoke: () => void = () => {};
@@ -156,6 +339,7 @@ class Lab extends EventTarget {
 				if (done) break;
 				if (value) {
 					this.emit(value);
+					this.quiet();
 					spoke();
 				}
 			}
@@ -164,7 +348,7 @@ class Lab extends EventTarget {
 		pty.ended.then(() => {
 			if (this.vm && this.pty === pty) {
 				this.emit(new TextEncoder().encode('\r\n[shell exited. Starting a new one.]\r\n'));
-				void this.openShell();
+				this.openShell().catch(() => {}); // the machine is going down (reset)
 			}
 		});
 		// Keep the boot screen until the prompt is there, at most 20 s.
@@ -190,6 +374,8 @@ class Lab extends EventTarget {
 	input(data: string) {
 		void this.pty?.write(data);
 		this.track(data);
+		if (data.includes('\r')) this.touch();
+		else this.quiet();
 	}
 	private track(data: string) {
 		if (data.startsWith('\x1b')) return; // arrows and other keys
@@ -237,20 +423,33 @@ class Lab extends EventTarget {
 	async spawnProc(script: string): Promise<Proc> {
 		await this.boot();
 		if (!this.vm) throw new Error(this.message || 'lab not running');
-		const p = await this.vm.spawn('bash', ['-c', script], { pty: false, cwd: '/home/user', env: this.env });
-		return p as unknown as Proc;
+		const p = (await this.vm.spawn('bash', ['-c', script], { pty: false, cwd: '/home/user', env: this.env })) as unknown as Proc;
+		this.touch();
+		void p.ended.finally(() => this.touch());
+		return p;
 	}
 
 	async exec(script: string, user: 'root' | 'user' = 'user'): Promise<ExecResult> {
 		await this.boot();
 		if (!this.vm) throw new Error(this.message || 'lab not running');
-		return this.vm
-			.exec('bash', ['-c', script], { user, env: this.env, signal: AbortSignal.timeout(60_000) })
-			.catch((e: unknown) => ({ stdout: '', stderr: String((e as Error)?.message ?? e), exitCode: -1 }));
+		this.busy++;
+		try {
+			return await this.vm
+				.exec('bash', ['-c', script], { user, env: this.env, signal: AbortSignal.timeout(60_000) })
+				.catch((e: unknown) => ({ stdout: '', stderr: String((e as Error)?.message ?? e), exitCode: -1 }));
+		} finally {
+			this.busy--;
+			this.touch();
+		}
 	}
 
 	async reset() {
+		// A copy in memory (the lab is open in another tab): a reload makes a new copy.
+		if (!this.owner) return location.reload();
 		const uk = await import('unkernel/web');
+		this.noSave = true;
+		await this.saving;
+		await dropSnap();
 		try {
 			await this.vm?.exec('poweroff', [], { user: 'root' });
 		} catch {

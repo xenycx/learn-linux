@@ -633,7 +633,7 @@ func (s *Server) day(w http.ResponseWriter, r *http.Request, lang string) {
 		"lang": lang, "dayId": day.ID, "courseId": c.ID, "signedIn": uid != "", "base": base, "step": step,
 		"release": release, "prevDayIds": prevIDs, "completed": d.Completed, "concept": d.Concept,
 		"exercises": cex, "examples": cexample, "answers": answers, "prefix": strconv.Itoa(day.ID),
-		"user":    map[string]any{"username": name, "displayName": display, "greeting": []string{i18n.T("en", "labHello", display, name), i18n.T("en", "labHelloSub")}},
+		"user":    map[string]any{"username": name, "displayName": display, "greeting": []string{i18n.T("en", "labHello", display, name), i18n.T("en", "labHelloSub")}, "otherTab": i18n.T("en", "labOtherTab")},
 		"crew":    crewClient(d.Crew, lang),
 		"subject": d.Subject,
 		"oracle":  d.Oracle, "oracleText": oracleText(),

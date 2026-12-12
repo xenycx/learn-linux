@@ -133,7 +133,7 @@ func (s *Server) review(w http.ResponseWriter, r *http.Request, lang string) {
 		"lang": lang, "dayId": 0, "courseId": 0, "signedIn": true, "base": base, "step": step, "review": true,
 		"release": "all", "prevDayIds": []int{}, "completed": true, "concept": false, "prefix": prefix,
 		"exercises": cex, "examples": cexample, "answers": answers,
-		"user":    map[string]any{"username": u.LabName(), "displayName": u.Name, "greeting": []string{i18n.T("en", "labHello", u.Name, u.LabName()), i18n.T("en", "labHelloSub")}},
+		"user":    map[string]any{"username": u.LabName(), "displayName": u.Name, "greeting": []string{i18n.T("en", "labHello", u.Name, u.LabName()), i18n.T("en", "labHelloSub")}, "otherTab": i18n.T("en", "labOtherTab")},
 		"crew":    crewClient(d.Crew, lang),
 		"subject": d.Subject,
 		"oracle":  s.oracleSubject(ctx, rv.SubjectID), "oracleText": oracleText(),
