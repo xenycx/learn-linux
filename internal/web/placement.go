@@ -5,9 +5,11 @@ import (
 	"html/template"
 	"math/rand/v2"
 	"net/http"
+	"strconv"
 
 	"github.com/xenycx/learn-linux/internal/i18n"
 	"github.com/xenycx/learn-linux/internal/learn"
+	"github.com/xenycx/learn-linux/internal/workbook"
 )
 
 const quizPerBlock = 3
@@ -91,8 +93,10 @@ func (s *Server) placementIn(w http.ResponseWriter, r *http.Request, lang string
 		qs := append([]learn.PlacementQuiz{}, bank.Quizzes...)
 		rand.Shuffle(len(qs), func(i, j int) { qs[i], qs[j] = qs[j], qs[i] })
 		for _, q := range qs[:min(quizPerBlock, len(qs))] {
-			pq := pQuiz{Question: markdown(q.Question), Answer: q.Answer, Explanation: markdown(q.Explanation)}
-			for _, o := range q.Options {
+			ans := q.Answer
+			sq := (&workbook.Section{Type: "quiz", Question: q.Question, Options: q.Options, Answer: &ans}).Shuffled(strconv.FormatUint(rand.Uint64(), 36))
+			pq := pQuiz{Question: markdown(q.Question), Answer: sq.AnswerIndex(), Explanation: markdown(q.Explanation)}
+			for _, o := range sq.Options {
 				pq.Options = append(pq.Options, markdownStatic(o))
 			}
 			b.Quizzes = append(b.Quizzes, pq)

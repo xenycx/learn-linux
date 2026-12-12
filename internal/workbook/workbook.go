@@ -6,6 +6,8 @@ package workbook
 import (
 	"encoding/json"
 	"fmt"
+	"hash/fnv"
+	"math/rand/v2"
 	"regexp"
 	"strconv"
 	"strings"
@@ -332,4 +334,37 @@ func child(node any, k string) any {
 		}
 	}
 	return nil
+}
+
+// optionRef: an option that points at other options ("B and C", "all of the
+// above"); a quiz with one keeps its order.
+var optionRef = regexp.MustCompile(`(?i)^\s*\(?[a-d]\)?(\s*(,|and|&|or|და|ან)\s*\(?[a-d]\)?)+\s*\.?$|\b(all|none|both) of the (above|below)\b|ზემოთ ჩამოთვლილ|ქვემოთ ჩამოთვლილ`)
+
+// Shuffled is a copy of a quiz with its options in an order picked by seed
+// (the same seed gives the same order), and the answer moved with them. The
+// AI tends to put the right option first; the page must not.
+func (s *Section) Shuffled(seed string) *Section {
+	if s.Type != "quiz" || len(s.Options) < 2 {
+		return s
+	}
+	for _, o := range s.Options {
+		if optionRef.MatchString(o) {
+			return s
+		}
+	}
+	h := fnv.New64a()
+	h.Write([]byte(seed + "\x00" + s.Question))
+	r := rand.New(rand.NewPCG(h.Sum64(), 0x9e3779b97f4a7c15))
+	order := r.Perm(len(s.Options))
+	c := *s
+	c.Options = make([]string, len(s.Options))
+	ans := s.AnswerIndex()
+	for to, from := range order {
+		c.Options[to] = s.Options[from]
+		if from == ans {
+			a := to
+			c.Answer = &a
+		}
+	}
+	return &c
 }

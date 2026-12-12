@@ -619,7 +619,7 @@ func (s *Server) day(w http.ResponseWriter, r *http.Request, lang string) {
 		}
 	}
 
-	cex, cexample, answers := s.fillLesson(&d, wb, strconv.Itoa(day.ID), attempts)
+	cex, cexample, answers := s.fillLesson(&d, wb, strconv.Itoa(day.ID), attempts, userID(r))
 	name, display := "guest", "Guest"
 	if u != nil {
 		name, display = u.LabName(), u.Name
@@ -737,7 +737,8 @@ type clientExample struct {
 // fillLesson splits a workbook into the Learn, Practice and Quiz parts and
 // picks its crew. prefix is the attempt key prefix: a day id, or
 // "review-<id>" for a review workbook.
-func (s *Server) fillLesson(d *dayData, wb *workbook.Workbook, prefix string, attempts map[string]learn.Attempt) ([]clientEx, []clientExample, []int) {
+// who seeds the quiz option order: each learner gets their own, stable order.
+func (s *Server) fillLesson(d *dayData, wb *workbook.Workbook, prefix string, attempts map[string]learn.Attempt, who string) ([]clientEx, []clientExample, []int) {
 	add := func(names ...string) {
 		for _, n := range names {
 			if !slices.Contains(d.Crew, n) && crew.Known(n) {
@@ -786,6 +787,9 @@ func (s *Server) fillLesson(d *dayData, wb *workbook.Workbook, prefix string, at
 			ID: ex.ID, Query: ex.Query != "", DB: ex.DB, Right: ex.Query, Ordered: ex.Ordered})
 	}
 	d.Quizzes = wb.Quizzes()
+	for i, q := range d.Quizzes {
+		d.Quizzes[i] = q.Shuffled(who + ":" + prefix)
+	}
 	answers := make([]int, len(d.Quizzes))
 	for i, q := range d.Quizzes {
 		answers[i] = q.AnswerIndex()

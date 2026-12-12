@@ -55,3 +55,32 @@ func TestCompareRows(t *testing.T) {
 		}
 	}
 }
+
+func TestShuffled(t *testing.T) {
+	zero := 0
+	q := &Section{Type: "quiz", Question: "Which?", Options: []string{"right", "b", "c", "d"}, Answer: &zero}
+	firsts := map[int]int{}
+	for i := range 400 {
+		seed := "user-" + string(rune('a'+i%26)) + string(rune('a'+i/26))
+		s := q.Shuffled(seed)
+		if s.Options[s.AnswerIndex()] != "right" {
+			t.Fatalf("answer lost: %+v", s)
+		}
+		if again := q.Shuffled(seed); !reflect.DeepEqual(again.Options, s.Options) {
+			t.Fatal("same seed, other order")
+		}
+		firsts[s.AnswerIndex()]++
+	}
+	for i := range 4 {
+		if firsts[i] < 60 {
+			t.Errorf("right answer at %d only %d of 400 times: %v", i, firsts[i], firsts)
+		}
+	}
+	if q.Options[0] != "right" || *q.Answer != 0 {
+		t.Error("the original changed")
+	}
+	ref := &Section{Type: "quiz", Question: "x", Options: []string{"A", "B", "B and C", "None"}, Answer: &zero}
+	if s := ref.Shuffled("u"); s != ref {
+		t.Error("a quiz whose options point at each other must keep its order")
+	}
+}

@@ -157,7 +157,8 @@ const SCHEMA = `{"day": int, "title": str, "summary": str, "estimated_minutes": 
    {"type":"exercise","id":kebab-id,"task":str,"setup":str,"check":str,"solution":str,"hints":[str],"concepts":[id]} |
    {"type":"quiz","question":str,"options":[str],"answer":index,"explanation":str}
  ],
- "challenge"?: {"type":"exercise", ...same fields as an exercise}}`
+ "challenge"?: {"type":"exercise", ...same fields as an exercise}}
+Quiz items: 4 options, exactly one correct, all plausible. The page shuffles the options, so never point to another option by its letter or place ("B and C", "all of the above").`
 
 // CONTRACT is the exercise contract the verifier enforces (practice kind vm).
 const CONTRACT = `EXERCISE CONTRACT (an automated verifier runs every exercise on a fresh machine; broken ones are rejected):
@@ -348,7 +349,7 @@ WHAT TO WRITE
 - 6 quiz items and 2 hands-on tasks, spread over the whole course (early and late days).
 - Test only what the course really teaches (its concepts and the skills in its exercises). Nothing from later courses.
 - Test understanding, not trivia: reading command output, picking the right command or flag for a goal, spotting the mistake, predicting what a command does. No questions about who wrote a tool or history.
-- Quiz items: 4 options, exactly one correct, all options plausible and about the same length. "answer" is the index of the correct option. A one-line "explanation" of why.
+- Quiz items: 4 options, exactly one correct, all options plausible and about the same length. "answer" is the index of the correct option. A one-line "explanation" of why. The page shuffles the options: never point to another option by its letter or place ("B and C", "all of the above").
 - Someone who skipped the course should usually fail; someone who knows it should pass easily.
 - Tasks: one clear outcome each, solvable in 2 to 5 minutes by someone who knows the course. No hints needed. Use realistic data. Keep files under /home/user/placement/<task-id>/.
 

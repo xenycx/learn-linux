@@ -128,7 +128,7 @@ func (s *Server) review(w http.ResponseWriter, r *http.Request, lang string) {
 	attempts, _ := s.Learn.AttemptsFor(ctx, u.ID, prefix+":")
 	base := "/review/" + strconv.Itoa(rv.ID)
 	d := dayData{WB: wb, Translated: true, Step: step, Base: base, Review: rv.ID, Unlock: learn.Open, CourseTitle: i18n.T(lang, "reviewWorkbook"), Subject: rv.SubjectID}
-	cex, cexample, answers := s.fillLesson(&d, wb, prefix, attempts)
+	cex, cexample, answers := s.fillLesson(&d, wb, prefix, attempts, u.ID)
 	d.Client = map[string]any{
 		"lang": lang, "dayId": 0, "courseId": 0, "signedIn": true, "base": base, "step": step, "review": true,
 		"release": "all", "prevDayIds": []int{}, "completed": true, "concept": false, "prefix": prefix,

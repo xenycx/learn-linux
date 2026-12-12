@@ -89,7 +89,8 @@ const oracleSchema = `{"day": int, "title": str, "summary": str, "estimated_minu
    {"type":"exercise","id":kebab-id,"task":str,"setup":str,"query"?:str,"ordered"?:bool,"db"?:"remote","check":str,"solution":str,"hints":[str],"concepts":[id]} |
    {"type":"quiz","question":str,"options":[str],"answer":index,"explanation":str}
  ],
- "challenge"?: {"type":"exercise", ...same fields as an exercise}}`
+ "challenge"?: {"type":"exercise", ...same fields as an exercise}}
+Quiz items: 4 options, exactly one correct, all plausible. The page shuffles the options, so never point to another option by its letter or place ("B and C", "all of the above").`
 
 // OraclePack teaches Oracle SQL, PL/SQL and DB links with sqlplus.
 var OraclePack = Pack{
