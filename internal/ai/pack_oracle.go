@@ -72,8 +72,8 @@ RULES FOR BOTH
     SELECT COUNT(*) FROM user_tables WHERE table_name = 'ORDERS_E1';
     EXIT
     SQL
-    ) || { echo "Not yet: the table ORDERS_E1 is missing."; exit 1; }
-    [ "$(echo $out)" = "1" ] || { echo "Not yet: ..."; exit 1; }
+    ) || { echo "ჯერ არა: ცხრილი ORDERS_E1 არ არსებობს. / Not yet: the table ORDERS_E1 is missing."; exit 1; }
+    [ "$(echo $out)" = "1" ] || { echo "ჯერ არა: ... / Not yet: ..."; exit 1; }
   Squeeze spaces before comparing (echo $out). A missing object makes sqlplus fail with ORA-00942: handle it with || as above. Compute expected values in SQL from the data, never hard-code them. On failure print one short, helpful sentence. A check only reads: never INSERT, UPDATE, DELETE, DROP or COMMIT in a check.
 - "solution" (CHANGE tasks only): bash run as USER: the sqlplus commands that solve the task using ONLY known concepts and today's concepts; the check must then pass. COMMIT after DML.
 - Each exercise is checked on its own fresh, empty user: a task may rely only on what its own setup made (and Oracle built-ins like DUAL).

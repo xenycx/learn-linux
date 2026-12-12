@@ -304,6 +304,13 @@ func (d Deps) WriteDay(ctx context.Context, r Run, dayID int) (map[string]any, e
 		if result, err = d.verify(ctx, r, wb, pack); err != nil {
 			return nil, err
 		}
+		// Check messages only in Georgian: one more round to add the English
+		// half. On the last attempt they don't block the day (they still work).
+		if result.OK && attempt < MaxRepairs {
+			if f := CheckMessageFailures(wb); len(f) > 0 {
+				result = &Result{Failures: f}
+			}
+		}
 		if result.OK || attempt == MaxRepairs {
 			break
 		}

@@ -800,9 +800,9 @@ func (s *Server) fillLesson(d *dayData, wb *workbook.Workbook, prefix string, at
 		}
 		v := exView{Section: ex, Key: key, SetupKey: strings.Replace(key, ":", "-x-", 1), N: i + 1, Challenge: ex == wb.Challenge, Passed: a.Passed, Used: a.Hints,
 			Crew: crew.FromCode(sub, code), File: taskPyFile(ex.Task)}
-		if ex.Query != "" {
-			v.Tables = workbook.QueryTables(ex.Query, ex.Setup)
-		}
+		// The tables the answer works on, with their columns: from the right
+		// query, or for a change task (UPDATE, DELETE ...) from its solution.
+		v.Tables = workbook.QueryTables(code, ex.Setup)
 		d.Exercises = append(d.Exercises, v)
 		cex = append(cex, clientEx{Key: key, SetupKey: v.SetupKey, Setup: ex.Setup, Check: ex.Check, Hints: len(ex.Hints), Concepts: ex.Concepts, Passed: a.Passed, Used: a.Hints,
 			ID: ex.ID, Query: ex.Query != "", DB: ex.DB, Right: ex.Query, Ordered: ex.Ordered, File: v.File})

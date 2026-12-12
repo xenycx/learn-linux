@@ -6,6 +6,7 @@ import { lab } from './lab';
 import { mountTerminal } from './terminal';
 import { guest, savePlacement } from './progress';
 import { icon } from './icons';
+import { checkMessage } from './checkmsg';
 
 type Quiz = { question: string; options: string[]; answer: number; explanation: string };
 type Block = { courseId: number; quizzes: Quiz[]; task: { task: string; setup: string; check: string } | null };
@@ -180,7 +181,7 @@ async function checkTask() {
 	renderTask(T.checking, 'info', 'busy');
 	const r = await lab.exec(block().task!.check, 'user');
 	if (r.exitCode === 0) finishBlock(true);
-	else renderTask((r.stdout || r.stderr).trim().split('\n').slice(-3).join('\n') || T.notYet, 'no', 'ready');
+	else renderTask(checkMessage(r.stdout || r.stderr, D.lang, T.notYet), 'no', 'ready');
 }
 
 function finishBlock(taskOk: boolean, stopped = false) {

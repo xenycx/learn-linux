@@ -9,6 +9,7 @@ import { ask } from './ui';
 import { heredocSQL, mountSqlWorkspace, sqlplusParts, type SqlWorkspace } from './sqlws';
 import { icon } from './icons';
 import { mountPyWorkspace, type PyWorkspace } from './pyws';
+import { checkMessage } from './checkmsg';
 
 type Ex = {
 	key: string;
@@ -586,7 +587,7 @@ exEls.forEach((el, i) => {
 			await py?.saveAll();
 			const r = await lab.exec(ex.check, 'user');
 			const ok = r.exitCode === 0;
-			await finishCheck(ok, ok ? '' : (r.stdout || r.stderr).trim().split('\n').slice(-3).join('\n') || T.notYet);
+			await finishCheck(ok, ok ? '' : checkMessage(r.stdout || r.stderr, D.lang, T.notYet));
 		} catch {
 			say('no', T.labError);
 		} finally {

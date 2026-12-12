@@ -75,6 +75,14 @@ const STYLE = `WRITING STYLE (strict):
 - Never use em dashes (` + emDash + `) or en dashes (` + enDash + `) in prose. Use a period, comma or colon instead.
 - One idea per sentence. Bullet lists over long paragraphs.`
 
+// CHECK_MESSAGES: a check script is code, so both languages share it and the
+// translator never sees it. Its messages must carry both languages; the page
+// shows only the learner's half (web/js/checkmsg.ts).
+const CHECK_MESSAGES = `CHECK MESSAGES (strict):
+- Georgian and English pages run the SAME check script, and the translator never changes scripts. So every message a check prints is ONE line in BOTH languages: Georgian first, then " / ", then English. The page shows only the learner's half.
+- Example: echo "ჯერ არა: ფაილი notes.txt არ არსებობს. / Not yet: the file notes.txt does not exist."
+- Georgian is informal (შენ). Names, commands, paths and code stay the same in both halves. Never put a double quote inside the message.`
+
 const CONCEPT_IDS = `Concept ids are stable and lowercase: "cmd.<command>" for a command, "cmd.<command>.flag.<flag>" for an important flag (cmd.ls.flag.l), "<tool>.<feature>" for tool features (awk.nr, sed.substitute, sqlite.select), "bash.<feature>" (bash.for-loop), "concept.<idea>" (concept.pipe, concept.exit-status). Dots between parts, "-" inside words. Reuse an existing id from the catalog when it means the same thing.`
 
 // The plain functions below are the Linux pack.
@@ -187,6 +195,8 @@ TEACHING RULES
 ` + STYLE + `
 
 ` + p.Contract + `
+
+` + CHECK_MESSAGES + `
 
 FORMAT: JSON only:
 ` + p.Schema + `
@@ -357,6 +367,8 @@ WHAT TO WRITE
 ` + STYLE + `
 
 ` + p.Contract + `
+
+` + CHECK_MESSAGES + `
 In tasks "hints" may be []. The learner gets no help in the test.` + placementNote(p) + `
 
 FORMAT: JSON only:
