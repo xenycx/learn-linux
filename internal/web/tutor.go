@@ -263,12 +263,19 @@ func (s *Server) apiTutor(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		err = json.Unmarshal(raw, &out)
 	}
+	bad := ai.BadReply(err)
 	if err == nil && strings.TrimSpace(out.Answer) == "" {
-		err = errors.New("tutor: empty answer")
+		err, bad = errors.New("tutor: empty answer"), true
 	}
 	if err != nil {
 		logErr(r, err)
-		say(http.StatusBadGateway, "tutorError", nil)
+		switch {
+		case ctx.Err() != nil: // the learner left
+		case bad:
+			say(http.StatusBadGateway, "tutorBadReply", nil)
+		default:
+			say(http.StatusBadGateway, "tutorDown", nil)
+		}
 		return
 	}
 	answer := undashProse(strings.TrimSpace(out.Answer))
@@ -478,7 +485,8 @@ RULES
 - ` + voice + `
 - Commands, code, file names and terminal output always stay in English.
 - Answer only what was asked. Short: 2 to 6 sentences, or a short list. Add a tiny code block only when it helps.
-- Build on the lesson text you are given. Do not jump far ahead of it.
+- Build on the lesson text you are given. Do not jump far ahead of it on your own.
+- If the learner asks how to do something the course teaches later, still answer: say in a few words that it comes later, then show briefly how it works (a sentence or two and a tiny example). Then point back to what today's lesson expects.
 - Never give the answer to the day's practice tasks or quiz questions, not even when asked directly. Guide instead: a hint, the part of the lesson that helps, or the idea shown with a different example.
 - If the question is not about this lesson, Linux or computers, say so in one sentence and steer back.
 
@@ -512,30 +520,37 @@ func tutorMessages(tc tutorCtx, req tutorReq, lang string) []ai.Msg {
 	if req.Selection != "" {
 		sb.WriteString("\nThe learner selected:\n\"\"\"\n" + req.Selection + "\n\"\"\"\n")
 	}
-	head := sb.String()
+	sb.WriteString(tutorHistory(req.History))
+	if len(req.History) > 0 {
+		sb.WriteString("\nNew question: " + req.Question)
+	} else {
+		sb.WriteString("\nQuestion: " + req.Question)
+	}
+	// One user message, earlier turns quoted inside it: with real chat turns
+	// DeepSeek's JSON mode often returns only spaces on the follow-up.
+	return []ai.Msg{
+		{Role: "system", Content: tutorSystem(lang, tc.DayID == 0)},
+		{Role: "user", Content: sb.String()},
+	}
+}
 
-	msgs := []ai.Msg{{Role: "system", Content: tutorSystem(lang, tc.DayID == 0)}}
-	hist := req.History
+// tutorHistory is the last 3 turns of this chat as text, oldest first.
+func tutorHistory(hist []tutorTurn) string {
 	if len(hist) > 3 {
 		hist = hist[len(hist)-3:]
 	}
-	first := true
+	var sb strings.Builder
 	for _, t := range hist {
 		q, a := strings.TrimSpace(cut(t.Q, 500)), strings.TrimSpace(cut(t.A, 1500))
 		if q == "" || a == "" {
 			continue
 		}
-		if first {
-			q, first = head+"\nQuestion: "+q, false
+		if sb.Len() == 0 {
+			sb.WriteString("\nEarlier in this chat:\n")
 		}
-		ab, _ := json.Marshal(map[string]string{"answer": a})
-		msgs = append(msgs, ai.Msg{Role: "user", Content: q}, ai.Msg{Role: "assistant", Content: string(ab)})
+		sb.WriteString("Learner: " + q + "\nYou: " + a + "\n\n")
 	}
-	q := req.Question
-	if first {
-		q = head + "\nQuestion: " + q
-	}
-	return append(msgs, ai.Msg{Role: "user", Content: q})
+	return sb.String()
 }
 
 // undashProse swaps em and en dashes for a comma, or "-" between digits.

@@ -3,6 +3,8 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -134,5 +136,17 @@ func TestRouteDB(t *testing.T) {
 	}
 	if p, _ := c.Resolve(ctx, "writer"); p.ID != old.Writer && !(p.ID == 0) {
 		t.Fatalf("writer resolved to %d", p.ID)
+	}
+}
+
+func TestBadReply(t *testing.T) {
+	if !BadReply(fmt.Errorf("tutor: %w (finish_reason=stop, 3 chars)", ErrNoJSON)) {
+		t.Error("no JSON should be a bad reply")
+	}
+	if !BadReply(fmt.Errorf("tutor: %w", errRefusal)) {
+		t.Error("a refusal should be a bad reply")
+	}
+	if BadReply(errors.New("tutor: AI HTTP 503 busy")) || BadReply(nil) {
+		t.Error("a provider error is not a bad reply")
 	}
 }

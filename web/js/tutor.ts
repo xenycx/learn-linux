@@ -232,6 +232,8 @@ function init(root: HTMLElement) {
 				wait.classList.remove('wait');
 				wait.classList.add('prose');
 				wait.innerHTML = j.html;
+				// Show the answer from its first line (the log scrolls, not the page).
+				if (log) log.scrollBy({ top: wait.getBoundingClientRect().top - log.getBoundingClientRect().top - 8, behavior: reduced ? 'auto' : 'smooth' });
 				history.push({ q: shown, a: j.answer });
 				history = history.slice(-3);
 				if (newBtn) newBtn.hidden = false;

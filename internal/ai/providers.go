@@ -275,3 +275,10 @@ func compactJSON(text string) ([]byte, bool) {
 }
 
 var errRefusal = errors.New("the model declined the request (stop_reason refusal)")
+
+// ErrNoJSON: the model answered, but not with JSON (after all retries).
+var ErrNoJSON = errors.New("no JSON from the model")
+
+// BadReply says the model did answer, but with nothing usable (no JSON, or a
+// refusal), as opposed to the provider not answering at all.
+func BadReply(err error) bool { return errors.Is(err, ErrNoJSON) || errors.Is(err, errRefusal) }

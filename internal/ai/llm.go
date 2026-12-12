@@ -234,7 +234,7 @@ func (c *Client) ChatWith(ctx context.Context, p Provider, msgs []Msg, o Opts) (
 			return b, nil
 		}
 		if attempt >= retries {
-			return nil, fmt.Errorf("%s: no JSON from the model (finish_reason=%s, %d chars)", label, finish, len([]rune(text)))
+			return nil, fmt.Errorf("%s: %w (finish_reason=%s, %d chars)", label, ErrNoJSON, finish, len([]rune(text)))
 		}
 	}
 }
