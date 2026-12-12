@@ -8,6 +8,7 @@ import { celebrate } from './celebrate';
 import { ask } from './ui';
 import { heredocSQL, mountSqlWorkspace, sqlplusParts, type SqlWorkspace } from './sqlws';
 import { icon } from './icons';
+import { mountPyWorkspace, type PyWorkspace } from './pyws';
 
 type Ex = {
 	key: string;
@@ -25,6 +26,8 @@ type Ex = {
 	/** The right SELECT: the server compares the rows of both. */
 	right?: string;
 	ordered?: boolean;
+	/** Python days: the file the task names (~/...). */
+	file?: string;
 };
 type Data = {
 	lang: string;
@@ -51,6 +54,8 @@ type Data = {
 	/** Oracle subject: the lab gets sqlplus and the database. */
 	oracle?: boolean;
 	oracleText?: string[];
+	/** Python subject: the dock has a code editor. */
+	python?: boolean;
 	t: Record<string, string>;
 };
 type Step = 'learn' | 'practice' | 'quiz';
@@ -250,7 +255,14 @@ async function startTerminal() {
 let termFocus = () => {};
 // Oracle days: the SQL window shares the dock with the terminal.
 let sql: SqlWorkspace | null = null;
-const focusTerm = () => (sql?.mode() === 'sql' ? sql.focus() : termFocus());
+// Python days: the code editor shares the dock with the terminal.
+let py: PyWorkspace | null = null;
+const focusTerm = () => (sql?.mode() === 'sql' ? sql.focus() : py?.mode() === 'ed' ? py.focus() : termFocus());
+// Commands typed into the terminal: the editor steps aside first.
+const toTerm = () => {
+	sql?.setMode('term');
+	py?.setMode('term');
+};
 
 // ---------- crew ----------
 const lineup = new Map($$<HTMLElement>('.lineup .member').map((m) => [m.dataset.crew!, m]));
@@ -329,6 +341,7 @@ document.addEventListener('click', (e) => {
 	if (!chip) return;
 	openDock(true);
 	if (lab.state !== 'ready') return;
+	toTerm();
 	lab.input('\x15'); // clear the current line first
 	lab.type(chip.dataset.type!, false);
 	focusTerm();
@@ -373,10 +386,33 @@ for (const b of $$<HTMLButtonElement>('[data-run]')) {
 			busy(b, false);
 		}
 		if (sql && q) return sql.openExample(`${T.sqlExample} ${D.examples.indexOf(ex) + 1}`, q.db, q.sql);
-		sql?.setMode('term');
+		toTerm();
 		lab.input('\x15');
 		lab.type(ex.cmd);
 		focusTerm();
+	});
+}
+
+// Python days: an example's file opens in the editor (its setup makes it).
+for (const b of $$<HTMLButtonElement>('[data-pyopen]')) {
+	b.addEventListener('click', async () => {
+		const ex = D.examples.find((x) => x.i === Number(b.dataset.ex));
+		openDock(true);
+		await lab.boot();
+		if (lab.state !== 'ready') return;
+		if (ex?.setup) {
+			busy(b, true);
+			await lab.setupOnce(`${D.prefix}-e-${ex.i}`, ex.setup, { clear: `${D.prefix}-e-` }).catch(() => null);
+			busy(b, false);
+		}
+		await py?.open(b.dataset.pyopen!);
+	});
+}
+// A try or a task that names a file: write it in the editor.
+for (const b of $$<HTMLButtonElement>('.try [data-pyfile]')) {
+	b.addEventListener('click', () => {
+		openDock(true);
+		void py?.open(b.dataset.pyfile!);
 	});
 }
 
@@ -501,10 +537,18 @@ exEls.forEach((el, i) => {
 		openDock(true);
 		sql?.openTask(taskTab, ex.db ?? 'lab', (T.sqlTaskStart ?? '').replace('{n}', String(i + 1)) + '\n');
 	});
+	$('[data-pyfile]', el)?.addEventListener('click', async () => {
+		openDock(true);
+		// The setup makes (and empties) the folder: let it run first, so it
+		// can't remove what the learner writes.
+		if (!ex.passed && !ready) await prepare();
+		await py?.open(ex.file!);
+	});
 	$('[data-reset]', el)!.addEventListener('click', async () => {
 		openDock(true);
 		say('info', T.preparing);
 		await prepare(true);
+		await py?.reload();
 	});
 	checkBtn.addEventListener('click', async () => {
 		openDock(true);
@@ -538,6 +582,8 @@ exEls.forEach((el, i) => {
 					return;
 				}
 			}
+			// The editor's last changes go to the file the check reads.
+			await py?.saveAll();
 			const r = await lab.exec(ex.check, 'user');
 			const ok = r.exitCode === 0;
 			await finishCheck(ok, ok ? '' : (r.stdout || r.stderr).trim().split('\n').slice(-3).join('\n') || T.notYet);
@@ -686,10 +732,30 @@ if (D.oracle) {
 		onMode: (m) => m === 'term' && requestAnimationFrame(() => fit?.())
 	});
 }
+// The exercise setups, in page order, once the lab is up.
+let prepared: Promise<unknown> = Promise.resolve();
+if (D.python) {
+	// Start with the first task's file that is not done yet.
+	const start = (D.exercises.find((e) => e.file && !e.passed) ?? D.exercises.find((e) => e.file))?.file;
+	py = mountPyWorkspace({
+		dock,
+		grid,
+		term: $('#term')!,
+		head: $('#dock-head')!,
+		t: T,
+		user: D.user.username,
+		start,
+		ready: () => prepared,
+		onMode: (m) => m === 'term' && requestAnimationFrame(() => fit?.()),
+		onRun: (code) => {
+			for (const c of crewOf(code)) meet(c);
+		}
+	});
+}
 paintState();
 if (!$('#day-body')!.hidden) {
 	void startTerminal();
-	void lab.boot().then(async () => {
+	prepared = lab.boot().then(async () => {
 		if (lab.state !== 'ready') return;
 		for (const p of queuePrepare) await p();
 	});

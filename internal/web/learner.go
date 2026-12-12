@@ -128,6 +128,8 @@ func (s *Server) review(w http.ResponseWriter, r *http.Request, lang string) {
 	attempts, _ := s.Learn.AttemptsFor(ctx, u.ID, prefix+":")
 	base := "/review/" + strconv.Itoa(rv.ID)
 	d := dayData{WB: wb, Translated: true, Step: step, Base: base, Review: rv.ID, Unlock: learn.Open, CourseTitle: i18n.T(lang, "reviewWorkbook"), Subject: rv.SubjectID}
+	d.Oracle = s.oracleSubject(ctx, rv.SubjectID)
+	d.Python = !d.Oracle && s.pythonSubject(ctx, rv.SubjectID)
 	cex, cexample, answers := s.fillLesson(&d, wb, prefix, attempts, u.ID)
 	d.Client = map[string]any{
 		"lang": lang, "dayId": 0, "courseId": 0, "signedIn": true, "base": base, "step": step, "review": true,
@@ -136,7 +138,7 @@ func (s *Server) review(w http.ResponseWriter, r *http.Request, lang string) {
 		"user":    map[string]any{"username": u.LabName(), "displayName": u.Name, "greeting": []string{i18n.T("en", "labHello", u.Name, u.LabName()), i18n.T("en", "labHelloSub")}, "otherTab": i18n.T("en", "labOtherTab")},
 		"crew":    crewClient(d.Crew, lang),
 		"subject": d.Subject,
-		"oracle":  s.oracleSubject(ctx, rv.SubjectID), "oracleText": oracleText(),
+		"oracle":  d.Oracle, "oracleText": oracleText(), "python": d.Python,
 		"met": s.metNames(ctx, u.ID),
 		"t":   clientStrings(lang),
 	}

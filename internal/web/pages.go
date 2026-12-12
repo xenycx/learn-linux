@@ -493,6 +493,7 @@ type exView struct {
 	Used      int // hints used
 	Crew      []string
 	Tables    []workbook.Table // query tasks: the tables the answer reads
+	File      string           // Python days: the file the task names (~/...)
 }
 
 type sectionView struct {
@@ -500,6 +501,8 @@ type sectionView struct {
 	I    int
 	Crew []string
 	SQL  string // an Oracle example shown as its SQL only
+	// Python days: the file an example runs, or the file a try names.
+	PyFile string
 	// try steps (trysteps.go): the script that gets it ready, whether that
 	// script replays the examples above (Oracle days only), and its query.
 	Prep   string
@@ -530,6 +533,7 @@ type dayData struct {
 	Review      int          // review workbook id (0 for a course day)
 	Subject     string       // the subject whose crew the lesson uses ("" or linux: the Linux crew)
 	Oracle      bool         // the SQL window is on this page
+	Python      bool         // the Python editor is on this page
 	Badge       *badgeCard   // the course badge, on the finish card
 	Offer       *reviewOffer // a review workbook offer, on the finish card
 }
@@ -634,6 +638,7 @@ func (s *Server) day(w http.ResponseWriter, r *http.Request, lang string) {
 		prevIDs = []int{days[idx-1].ID}
 	}
 	d.Oracle = s.oracleLab(ctx, c)
+	d.Python = !d.Oracle && s.pythonLab(ctx, c)
 	d.Client = map[string]any{
 		"lang": lang, "dayId": day.ID, "courseId": c.ID, "signedIn": uid != "", "base": base, "step": step,
 		"release": release, "prevDayIds": prevIDs, "completed": d.Completed, "concept": d.Concept,
@@ -642,6 +647,7 @@ func (s *Server) day(w http.ResponseWriter, r *http.Request, lang string) {
 		"crew":    crewClient(d.Crew, lang),
 		"subject": d.Subject,
 		"oracle":  d.Oracle, "oracleText": oracleText(),
+		"python": d.Python,
 		"met": s.metNames(r.Context(), uid),
 		"t":   clientStrings(lang),
 	}
@@ -700,12 +706,16 @@ func crewClient(names []string, lang string) []crewInfo {
 // The SQL window's strings (Oracle days).
 var sqlKeys = []string{"sqlMode", "sqlTerminal", "sqlRun", "sqlRunTip", "sqlStop", "sqlCommit", "sqlRollback", "sqlPending", "sqlNewTab", "sqlCloseTab", "sqlObjects", "sqlRefresh", "sqlNoObjects", "sqlOutput", "sqlResult", "sqlRows", "sqlRow1", "sqlNoRows", "sqlLimited", "sqlConnecting", "sqlEmpty", "sqlSkipFormat", "sqlSkipTerm", "sqlSkipSession", "sqlStopped", "sqlGuest", "sqlDown", "sqlDone", "sqlStatements", "sqlRenameTip", "sqlDbTip", "sqlExample", "sqlTask", "sqlTaskStart", "sqlNoQuery", "sqlUncommitted", "sqlChkCount", "sqlChkOrder", "sqlChkValues", "sqlChkError", "sqlChkNotQuery", "sqlChkRight"}
 
+// The Python editor's strings (web/js/pyws.ts).
+var pyKeys = []string{"pyMode", "pyRun", "pyRunTip", "pyStop", "pySave", "pySaveTip", "pySaved", "pySaveFailed", "pyKeys", "pyIndent", "pyDedent", "pyEmpty", "pyNewFile", "pyCloseTab", "pyOutput", "pyOutHint", "pyInput", "pyLoading", "pyNewHere", "pyRunning", "pyExitOk", "pyExit", "pyStopped", "pyTooMuch", "labError"}
+
 // Strings the browser needs.
 func clientStrings(lang string) map[string]string {
 	keys := []string{"labBooting", "labDownloading", "labReady", "labUnsupported", "labError", "preparing", "prepared", "resetDone", "check", "checking", "passed",
 		"notYet", "hint", "nextHint", "correct", "wrong", "resetConfirm", "completed", "markComplete", "quizPerfect", "quizGood", "quizLow", "seeResults", "nextQuestion",
 		"unlocksTomorrow", "unlocksAfter", "lockedTitle", "crewMet", "practiceAllDone", "dayComplete"}
 	keys = append(keys, sqlKeys...)
+	keys = append(keys, pyKeys...)
 	out := map[string]string{}
 	for _, k := range keys {
 		out[k] = i18n.T(lang, k)
@@ -731,6 +741,8 @@ type clientEx struct {
 	// The right SELECT: the server compares the learner's rows with its rows.
 	Right   string `json:"right,omitempty"`
 	Ordered bool   `json:"ordered,omitempty"`
+	// Python days: the file the task names.
+	File string `json:"file,omitempty"`
 }
 
 type clientExample struct {
@@ -768,12 +780,13 @@ func (s *Server) fillLesson(d *dayData, wb *workbook.Workbook, prefix string, at
 			if _, q, ok := workbook.HeredocSQL(sec.Command); ok {
 				v.SQL = q
 			}
+			v.PyFile = examplePyFile(sec.Command)
 			d.Learn = append(d.Learn, v)
 		case "flags":
 			d.Learn = append(d.Learn, sectionView{Section: sec, I: i, Crew: crew.FromCode(sub, sec.Command)})
 		case "try":
 			prep, replay := tryPrep(wb, i)
-			d.Learn = append(d.Learn, sectionView{Section: sec, I: i, Prep: prep, Replay: replay, TrySQL: trySQL(wb, i)})
+			d.Learn = append(d.Learn, sectionView{Section: sec, I: i, Prep: prep, Replay: replay, TrySQL: trySQL(wb, i), PyFile: taskPyFile(sec.Prompt)})
 		default:
 			d.Learn = append(d.Learn, sectionView{Section: sec, I: i})
 		}
@@ -786,13 +799,13 @@ func (s *Server) fillLesson(d *dayData, wb *workbook.Workbook, prefix string, at
 			code = ex.Query
 		}
 		v := exView{Section: ex, Key: key, SetupKey: strings.Replace(key, ":", "-x-", 1), N: i + 1, Challenge: ex == wb.Challenge, Passed: a.Passed, Used: a.Hints,
-			Crew: crew.FromCode(sub, code)}
+			Crew: crew.FromCode(sub, code), File: taskPyFile(ex.Task)}
 		if ex.Query != "" {
 			v.Tables = workbook.QueryTables(ex.Query, ex.Setup)
 		}
 		d.Exercises = append(d.Exercises, v)
 		cex = append(cex, clientEx{Key: key, SetupKey: v.SetupKey, Setup: ex.Setup, Check: ex.Check, Hints: len(ex.Hints), Concepts: ex.Concepts, Passed: a.Passed, Used: a.Hints,
-			ID: ex.ID, Query: ex.Query != "", DB: ex.DB, Right: ex.Query, Ordered: ex.Ordered})
+			ID: ex.ID, Query: ex.Query != "", DB: ex.DB, Right: ex.Query, Ordered: ex.Ordered, File: v.File})
 	}
 	d.Quizzes = wb.Quizzes()
 	for i, q := range d.Quizzes {

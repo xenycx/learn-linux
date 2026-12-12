@@ -5751,6 +5751,108 @@ button.bd-art[aria-pressed='true'] > span { background: var(--nav); color: #111;
 	}
 }
 
+/* ---------- Python editor (Python days, web/js/pyws.ts) ---------- */
+.example .run-acts { display: flex; flex: none; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
+.pyws .sqw-code pre,
+.pyws .sqw-code textarea { tab-size: 4; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+.pyws .sqw-code textarea[hidden] { display: none; }
+.sqw-code .b { color: var(--network); }
+.sqw-code .f { color: var(--text); font-weight: 600; }
+.pyws .sqw-tab .fi { display: grid; color: var(--faint); }
+.pyws .sqw-tab.on .fi { color: var(--accent); }
+.pyws .sqw-tab .dot { display: none; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--nav); }
+.pyws .sqw-tab.dirty .dot { display: block; }
+.pyws .sqw-tab .x { opacity: 0; }
+.pyws .sqw-tab:hover .x,
+.pyws .sqw-tab .x:focus-visible { opacity: 1; }
+.pyw-new { display: flex; margin: 0 0 3px 2px; }
+.pyw-new input {
+	width: 220px;
+	height: 28px;
+	padding: 0 8px;
+	border: 1px solid var(--accent);
+	border-radius: 6px;
+	background: var(--sunk);
+	color: var(--text);
+	font: 500 0.76rem var(--mono);
+	outline: none;
+}
+.sqw-status.bad { color: var(--bad); }
+.pyw-keys { display: none; gap: 4px; padding: 5px 8px; overflow-x: auto; border-bottom: 1px solid var(--rule); background: var(--ground); scrollbar-width: none; }
+.pyw-keys button {
+	flex: none;
+	min-width: 40px;
+	height: 32px;
+	padding: 0 10px;
+	border: 1px solid var(--rule-2);
+	border-radius: 6px;
+	background: var(--raised);
+	color: var(--text);
+	font: 600 0.9rem/1 var(--mono);
+	touch-action: manipulation;
+}
+.pyw-keys button:active { background: var(--raised-2); border-color: var(--accent); }
+@media (pointer: coarse) {
+	.pyw-keys { display: flex; }
+}
+.pyw-empty {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-content: center;
+	justify-items: center;
+	gap: 10px;
+	padding: 20px;
+	color: var(--faint);
+	text-align: center;
+	font-family: var(--sans);
+}
+.pyw-empty[hidden] { display: none; }
+.pyw-empty p { max-width: 30ch; margin: 0; }
+.pyws .sqw-rtabs { align-items: center; }
+.pyw-exit { margin-left: auto; padding-right: 4px; color: var(--faint); font-size: 0.72rem; white-space: nowrap; }
+.pyw-exit.ok { color: var(--ok); }
+.pyw-exit.bad { color: var(--bad); }
+.pyw-out {
+	margin: 0;
+	padding: 10px 12px;
+	font: inherit;
+	font-size: 0.8rem;
+	line-height: 1.5;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	color: var(--text);
+}
+.pyw-out.dim { color: var(--faint); font-family: var(--sans); }
+.pyw-out .cmd { color: var(--faint); }
+.pyw-out .err { color: var(--bad); }
+.pyw-out .in { color: var(--nav); }
+.pyw-in {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 10px;
+	border-top: 1px solid var(--rule);
+	background: var(--ground);
+}
+.pyw-in[hidden] { display: none; }
+.pyw-in span { color: var(--nav); font-weight: 700; }
+.pyw-in input {
+	flex: 1;
+	min-width: 0;
+	height: 30px;
+	border: 0;
+	background: none;
+	color: var(--text);
+	font: inherit;
+	outline: none;
+}
+@media (max-width: 680px) {
+	.pyw-run kbd { display: none; }
+	.pyws .sqw-bar .btn.small span { display: none; }
+	.pyws .sqw-bar .btn.small.pyw-run span { display: inline; }
+}
+
 /* ---------- shop, second drop: frames, banners, name badges ---------- */
 
 /* frames: all draw a gradient ring like the bronze group */

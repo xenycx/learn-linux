@@ -63,7 +63,7 @@
           <div class="cmdrow">
             {{face $owner 34}}
             {{if .SQL}}<pre class="cmd sql"><span class="ps">SQL&gt; </span>{{.SQL}}</pre>{{else}}<pre class="cmd"><span class="ps">$ </span>{{.Command}}</pre>{{end}}
-            <button type="button" class="btn small run" data-run="{{.I}}">{{icon "play" 12}} {{$p.T "runInTerminal"}}</button>
+            <span class="run-acts">{{if and $d.Python .PyFile}}<button type="button" class="btn small plain run" data-pyopen="{{.PyFile}}" data-ex="{{.I}}">{{icon "code" 13}} {{$p.T "pyOpen"}}</button>{{end}}<button type="button" class="btn small run" data-run="{{.I}}">{{icon "play" 12}} {{$p.T "runInTerminal"}}</button></span>
           </div>
           {{with .Output}}<pre class="out" aria-label="{{$p.T "output"}}">{{.}}</pre>{{end}}
           {{if .Explanation}}<div class="why prose">{{mdin .Explanation $d.Subject}}</div>{{end}}
@@ -82,7 +82,8 @@
       {{else if eq .Type "try"}}
         {{$prep := ""}}{{if or (not .Replay) $d.Oracle}}{{$prep = .Prep}}{{end}}
         <div class="try">{{icon "terminal" 20}}<div class="prose"><p><strong>{{$p.T "tryIt"}}.</strong></p>{{mdin .Prompt $d.Subject}}
-          {{if or $d.Oracle $prep}}<p class="try-go"><button type="button" class="btn small try-run" data-try="{{.I}}" data-name="{{$p.T "tryIt"}}"{{with $prep}} data-prep="{{.}}"{{end}}{{with .TrySQL}} data-sql="{{.}}"{{end}}>{{icon "play" 12}} {{if $d.Oracle}}{{$p.T "tryInSql"}}{{else}}{{$p.T "tryInTerm"}}{{end}}</button></p>{{end}}
+          {{if and $d.Python .PyFile}}<p class="try-go"><button type="button" class="btn small try-run" data-pyfile="{{.PyFile}}">{{icon "code" 13}} {{$p.T "pyTryHere"}}</button></p>
+          {{else if or $d.Oracle $prep}}<p class="try-go"><button type="button" class="btn small try-run" data-try="{{.I}}" data-name="{{$p.T "tryIt"}}"{{with $prep}} data-prep="{{.}}"{{end}}{{with .TrySQL}} data-sql="{{.}}"{{end}}>{{icon "play" 12}} {{if $d.Oracle}}{{$p.T "tryInSql"}}{{else}}{{$p.T "tryInTerm"}}{{end}}</button></p>{{end}}
         </div></div>
       {{end}}
     {{end}}
@@ -96,7 +97,7 @@
   <section class="step" data-step="practice" {{if ne $d.Step "practice"}}hidden{{end}}>
     {{if $d.Exercises}}
     <div class="practice-score">
-      <span>{{if $d.Oracle}}{{.T "practiceIntroSql"}}{{else}}{{.T "practiceIntro"}}{{end}}</span>
+      <span>{{if $d.Oracle}}{{.T "practiceIntroSql"}}{{else if $d.Python}}{{.T "practiceIntroPy"}}{{else}}{{.T "practiceIntro"}}{{end}}</span>
     </div>
     {{range $i, $e := $d.Exercises}}
       {{$owner := "bash"}}{{if $e.Crew}}{{$owner = index $e.Crew 0}}{{end}}
@@ -115,6 +116,7 @@
           {{range $j, $h := $e.Hints}}<li data-hint="{{$j}}" hidden>{{icon "bulb" 16}}<div class="prose">{{mdin $h $d.Subject}}</div></li>{{end}}
         </ol>
         <div class="ex-actions">
+          {{if and $d.Python $e.File}}<button type="button" class="btn" data-pyfile="{{$e.File}}">{{icon "code" 16}} <span>{{$p.T "pyWriteHere"}}</span></button>{{end}}
           {{if $e.Query}}<button type="button" class="btn" data-sqltask>{{icon "terminal" 16}} <span>{{$p.T "sqlWriteHere"}}</span></button>{{end}}
           <button type="button" class="btn go check" data-check>{{icon "check" 16}} <span>{{$p.T "check"}}</span></button>
           <button type="button" class="btn" data-hint-btn>{{icon "bulb" 16}} <span>{{$p.T "hint"}}</span> <span class="num" data-hint-count></span></button>

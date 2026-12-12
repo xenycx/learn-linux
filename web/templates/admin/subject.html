@@ -72,7 +72,7 @@
   </div>
   <div class="grid3">
     <label>Practice <select name="practice">
-      {{range $f.Practices}}<option value="{{.}}" {{if eq . $f.Practice}}selected{{else if ne . "vm"}}disabled{{end}}>{{.}}{{if eq . "vm"}}, Linux lab{{else if ne . $f.Practice}}, later{{end}}</option>{{end}}
+      {{range $f.Practices}}<option value="{{.}}" {{if eq . $f.Practice}}selected{{else if and (ne . "vm") (ne . "python")}}disabled{{end}}>{{.}}{{if eq . "vm"}}, Linux lab{{else if eq . "python"}}, code editor and lab{{else if ne . $f.Practice}}, later{{end}}</option>{{end}}
     </select></label>
     <label><span>Pack <small>prompt rules for the AI</small></span><select name="pack">
       {{range $f.Packs}}<option {{if eq . $f.Pack}}selected{{end}}>{{.}}</option>{{end}}

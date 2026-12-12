@@ -365,8 +365,8 @@ func (s *Server) readSubjectForm(ctx context.Context, f map[string][]string, old
 		return sub, settings, "Glyph: 1 to 3 characters"
 	case sub.Practice == "oracle" && sub.Pack != "oracle":
 		return sub, settings, "Practice oracle needs the oracle pack"
-	case sub.Practice != "vm" && sub.Practice != "oracle" && (old == nil || sub.Practice != old.Practice):
-		return sub, settings, "Practice: only the Linux lab (vm) and the Oracle lab (oracle) work for now"
+	case sub.Practice != "vm" && sub.Practice != "oracle" && sub.Practice != "python" && (old == nil || sub.Practice != old.Practice):
+		return sub, settings, "Practice: only the Linux lab (vm), the Oracle lab (oracle) and the Python editor (python) work for now"
 	case !oneOf(sub.Pack, subjectPacks):
 		return sub, settings, "Pack: pick one from the list"
 	case len(sub.Scope) > 4000 || len(sub.Foundation) > 4000:
