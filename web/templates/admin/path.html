@@ -19,7 +19,7 @@
       {{range $i, $c := .Cards}}
       <li class="bcard{{if not .Published}} hidden-c{{end}}" draggable="true" tabindex="0" data-id="{{.ID}}" data-title="{{.Name}}"
         data-needs="{{range $j, $n := .NeedIDs}}{{if $j}},{{end}}{{$n}}{{end}}" aria-roledescription="draggable course">
-        <span class="bc-grip" aria-hidden="true">⋮⋮</span>
+        <span class="bc-grip" aria-hidden="true">{{icon "grip" 16}}</span>
         <span class="bc-n mono" data-n>{{add $i 1}}</span>
         <div class="bc-main">
           <a class="bc-title" href="/admin/courses/{{.ID}}" draggable="false">{{.Name}}</a>
@@ -39,5 +39,5 @@
   </section>
   {{end}}
 </div>
-<div class="btoast" data-toast hidden role="status"><span data-toast-text></span><button type="button" class="btn small" data-undo>Undo</button></div>
+<div class="btoast" data-toast hidden role="status"><span data-toast-text></span><button type="button" class="btn small" data-undo>{{icon "undo" 14}} Undo</button></div>
 {{end}}

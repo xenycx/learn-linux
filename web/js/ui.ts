@@ -1,3 +1,4 @@
+import { icon } from './icons';
 // Small shared UI: the confirm dialog, collapsible sidebars and the coin chip.
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -145,7 +146,7 @@ export function wireCoinPop(lang: string) {
 	});
 }
 
-const CHEV = '<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+const CHEV = icon('chevron-down');
 
 /** Panels with data-fold="key" get a fold button on their heading; the state is remembered. */
 export function wireFolds() {

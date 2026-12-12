@@ -11,19 +11,19 @@
     <form method="post" action="{{$base}}/publish"><input type="hidden" name="on" value="{{if $c.Published}}0{{else}}1{{end}}">
       <button class="btn small{{if not $c.Published}} go{{end}}">{{if $c.Published}}Hide from learners{{else}}{{icon "check" 14}} Publish{{end}}</button></form>
     {{if $c.Published}}<a class="btn small" href="/c/{{$c.Slug}}" target="_blank" rel="noopener">{{icon "external" 14}} Open</a>{{end}}
-    <button class="btn small" data-open="d-settings">Settings</button>
+    <button class="btn small" data-open="d-settings">{{icon "gear" 14}} Settings</button>
     <button class="btn small icon-only" popovertarget="m-course" aria-label="Course actions">{{template "dots"}}</button>
     <div popover id="m-course" class="menu">
-      {{if $d.Days}}<form method="post" action="{{$base}}/generateNext"><button data-pending="Starting...">Write next day</button></form>{{end}}
-      <form method="post" action="{{$base}}/replan" data-confirm="Plan this course again?" data-confirm-body="Unwritten days are replaced. This spends AI money." data-confirm-yes="Plan again"><button>Plan again</button></form>
+      {{if $d.Days}}<form method="post" action="{{$base}}/generateNext"><button data-pending="Starting...">{{icon "spark" 15}} Write next day</button></form>{{end}}
+      <form method="post" action="{{$base}}/replan" data-confirm="Plan this course again?" data-confirm-body="Unwritten days are replaced. This spends AI money." data-confirm-yes="Plan again"><button>{{icon "redo" 15}} Plan again</button></form>
       <form method="post" action="{{$base}}/recheck"><button>Re-check days <small>no AI cost</small></button></form>
       <form method="post" action="{{$base}}/placement"><button data-pending="Starting...">{{if $d.Bank}}Write placement test again{{else}}Write placement test{{end}}</button></form>
-      <form method="post" action="{{$base}}/addDay"><button>Add a day</button></form>
-      {{if gt (len $d.Subjects) 1}}<button data-open="d-subject">Move to subject...</button>{{end}}
-      {{if $d.Busy}}<form method="post" action="{{$base}}/cancelJobs"><button class="danger">Stop jobs</button></form>{{end}}
+      <form method="post" action="{{$base}}/addDay"><button>{{icon "plus" 15}} Add a day</button></form>
+      {{if gt (len $d.Subjects) 1}}<button data-open="d-subject">{{icon "swap" 15}} Move to subject...</button>{{end}}
+      {{if $d.Busy}}<form method="post" action="{{$base}}/cancelJobs"><button class="danger">{{icon "stop" 15}} Stop jobs</button></form>{{end}}
       <hr>
-      {{if not $d.Written}}<button class="danger" data-open="d-reject">Reject course...</button>{{end}}
-      <button class="danger" data-open="d-delete">Delete course...</button>
+      {{if not $d.Written}}<button class="danger" data-open="d-reject">{{icon "x" 15}} Reject course...</button>{{end}}
+      <button class="danger" data-open="d-delete">{{icon "trash" 15}} Delete course...</button>
     </div>
   </div>
 </div>
@@ -48,18 +48,18 @@
         {{if .Flagged}}<span class="st st-needs_review">re-check failed</span>{{end}}
         {{if .Stale}}<span class="st st-planned">old rules</span>{{end}}
         <div class="row-actions">
-          {{if .Langs}}<a class="btn small" href="/admin/days/{{.ID}}">Edit lesson</a>{{end}}
+          {{if .Langs}}<a class="btn small" href="/admin/days/{{.ID}}">{{icon "edit" 14}} Edit lesson</a>{{end}}
           <button class="btn small icon-only" popovertarget="m-d{{.ID}}" aria-label="Actions for day {{.Day}}">{{template "dots"}}</button>
           <div popover id="m-d{{.ID}}" class="menu">
-            <button data-open="d-plan{{.ID}}">Edit plan...</button>
-            <button data-open="d-write{{.ID}}">Write again...</button>
-            {{if .Langs}}<form method="post" action="{{$base}}/translate"><input type="hidden" name="id" value="{{.ID}}"><button>Translate again</button></form>{{end}}
+            <button data-open="d-plan{{.ID}}">{{icon "edit" 15}} Edit plan...</button>
+            <button data-open="d-write{{.ID}}">{{icon "redo" 15}} Write again...</button>
+            {{if .Langs}}<form method="post" action="{{$base}}/translate"><input type="hidden" name="id" value="{{.ID}}"><button>{{icon "redo" 15}} Translate again</button></form>{{end}}
             <hr>
             {{range $st := (list "published" "needs_review" "planned")}}{{if ne $st $day.Status}}<form method="post" action="{{$base}}/setStatus"><input type="hidden" name="id" value="{{$day.ID}}"><input type="hidden" name="status" value="{{$st}}"><button>Mark {{human $st}}</button></form>{{end}}{{end}}
             <hr>
-            {{if gt $i 0}}<form method="post" action="{{$base}}/move"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="dir" value="-1"><button>Move up</button></form>{{end}}
-            {{if lt (add $i 1) (len $d.Days)}}<form method="post" action="{{$base}}/move"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="dir" value="1"><button>Move down</button></form>{{end}}
-            <form method="post" action="{{$base}}/deleteDay" data-confirm="Delete day {{.Day}}?" data-confirm-body="This cannot be undone." data-confirm-yes="Delete day" data-danger><input type="hidden" name="id" value="{{.ID}}"><button class="danger">Delete day</button></form>
+            {{if gt $i 0}}<form method="post" action="{{$base}}/move"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="dir" value="-1"><button>{{icon "arrow-up" 15}} Move up</button></form>{{end}}
+            {{if lt (add $i 1) (len $d.Days)}}<form method="post" action="{{$base}}/move"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="dir" value="1"><button>{{icon "arrow-down" 15}} Move down</button></form>{{end}}
+            <form method="post" action="{{$base}}/deleteDay" data-confirm="Delete day {{.Day}}?" data-confirm-body="This cannot be undone." data-confirm-yes="Delete day" data-danger><input type="hidden" name="id" value="{{.ID}}"><button class="danger">{{icon "trash" 15}} Delete day</button></form>
           </div>
         </div>
       </div>
@@ -76,7 +76,7 @@
             <label>Lab <select name="lab"><option value="terminal" {{if ne .Plan.Lab "concept"}}selected{{end}}>terminal</option><option value="concept" {{if eq .Plan.Lab "concept"}}selected{{end}}>concept</option></select></label>
           </div>
           <label>Note for the AI <textarea name="note" rows="2">{{.Note}}</textarea></label>
-          <footer><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go">Save plan</button></footer>
+          <footer><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go">{{icon "save" 14}} Save plan</button></footer>
         </form>
       </dialog>
       <dialog id="d-write{{.ID}}" class="dlg" aria-labelledby="d-write{{.ID}}-h">
@@ -85,7 +85,7 @@
           <input type="hidden" name="id" value="{{.ID}}">
           <p class="dim small">The AI writes it from the plan, checks it in the lab and translates it. About $0.05.{{if eq .Status "published"}} The live version stays until the new one passes.{{end}}</p>
           <label>Note for the AI <small>optional</small><textarea name="note" rows="3">{{.Note}}</textarea></label>
-          <footer><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go" data-pending="Starting...">Write again</button></footer>
+          <footer><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go" data-pending="Starting...">{{icon "redo" 14}} Write again</button></footer>
         </form>
       </dialog>
     </li>
@@ -121,7 +121,7 @@
     <label>Text (en) <input name="text_en" value="{{index $d.Badge.Text "en"}}" maxlength="160"></label>
     <label>Text (ka) <input name="text_ka" value="{{index $d.Badge.Text "ka"}}" maxlength="160"></label>
     <label>Crew face <select name="crew"><option value="">auto</option>{{range $d.CrewAll}}<option {{if eq .Name $d.Badge.Crew}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
-    <button class="btn small go">Save badge</button>
+    <button class="btn small go">{{icon "save" 14}} Save badge</button>
   </form>
 </section>
 
@@ -152,7 +152,7 @@
     {{if $d.Others}}<fieldset><legend>Needs these courses first</legend>
       {{range $d.Others}}<label class="check"><input type="checkbox" name="prereqs" value="{{.ID}}" {{if .On}}checked{{end}}> {{.Title}}</label>{{end}}</fieldset>{{end}}
     <label>Notes for the AI <textarea name="notes" rows="3">{{$c.Brief.Notes}}</textarea></label>
-    <footer><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go">Save settings</button></footer>
+    <footer><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go">{{icon "save" 14}} Save settings</button></footer>
   </form>
 </dialog>
 {{if gt (len $d.Subjects) 1}}<dialog id="d-subject" class="dlg" aria-labelledby="subj-h">
@@ -160,14 +160,14 @@
     <header><h2 id="subj-h">Move to subject</h2>{{template "x"}}</header>
     <p class="dim small">Now in <b>{{$d.Subject.Title}}</b>. Learners keep their progress and course links.</p>
     <label>Subject <select name="subjectId">{{range $d.Subjects}}<option value="{{.ID}}" {{if eq .ID $c.SubjectID}}selected{{end}}>{{.Title}} ({{.ID}})</option>{{end}}</select></label>
-    <footer><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go">Move</button></footer>
+    <footer><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go">{{icon "swap" 14}} Move</button></footer>
   </form>
 </dialog>{{end}}
 <dialog id="d-delete" class="dlg" aria-labelledby="del-h">
   <form method="post" action="{{$base}}/delete" class="aform">
     <header><h2 id="del-h">Delete "{{$d.Name}}"?</h2>{{template "x"}}</header>
     <p class="dim small">All its days and learner progress go too. This cannot be undone.</p>
-    <footer><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go danger-go">Delete course</button></footer>
+    <footer><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go danger-go">{{icon "trash" 14}} Delete course</button></footer>
   </form>
 </dialog>
 {{if not $d.Written}}<dialog id="d-reject" class="dlg" aria-labelledby="rej-h">
@@ -175,7 +175,7 @@
     <header><h2 id="rej-h">Reject "{{$d.Name}}"?</h2>{{template "x"}}</header>
     <p class="dim small">Its jobs stop, the course is deleted, and its idea is marked rejected. The AI will not suggest anything like it again.</p>
     <label>Why? <small>optional, the AI reads it</small><textarea name="reason" rows="3" maxlength="300"></textarea></label>
-    <footer><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go danger-go">Reject course</button></footer>
+    <footer><button type="button" class="btn small" data-close>Cancel</button><button class="btn small go danger-go">{{icon "x" 14}} Reject course</button></footer>
   </form>
 </dialog>{{end}}
 {{end}}

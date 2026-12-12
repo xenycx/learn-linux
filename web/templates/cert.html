@@ -45,7 +45,7 @@
   <details class="set-card no-print"><summary>{{.T "certRename"}}</summary>
     <form method="post"><p class="dim small">{{.T "certRenameHelp"}}</p>
       <label class="field"><span>{{.T "fName"}}</span><input name="name" value="{{$c.Name}}" maxlength="60" required></label>
-      <button class="btn">{{.T "save"}}</button></form></details>
+      <button class="btn">{{icon "save" 16}} {{.T "save"}}</button></form></details>
   {{end}}
   {{if $v.Own}}<p class="dim small no-print">{{.T "certViews" $c.Views}}</p>{{end}}
 </div>

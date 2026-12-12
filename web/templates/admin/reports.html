@@ -31,13 +31,13 @@
       {{if eq .Status "open"}}
         {{if .Found}}
         <form method="post" action="/admin/reports/{{.ID}}/act/hide-bio"><button class="btn small" {{if not (or .Bio .Location)}}disabled title="No bio or location to remove"{{end}}>Remove bio</button></form>
-        <form method="post" action="/admin/reports/{{.ID}}/act/reset-name"><button class="btn small">Reset name</button></form>
+        <form method="post" action="/admin/reports/{{.ID}}/act/reset-name"><button class="btn small">{{icon "retry" 14}} Reset name</button></form>
         <form method="post" action="/admin/reports/{{.ID}}/act/hide-profile"><button class="btn small" {{if not .Public}}disabled title="Already private"{{end}}>Make private</button></form>
-        <form method="post" action="/admin/reports/{{.ID}}/act/ban" data-confirm="Ban {{or .TargetName .Handle "this learner"}} from social?" data-confirm-body="They keep learning, but disappear from feeds, boards and people lists. Lift the ban on their learner page." data-confirm-yes="Ban" data-danger><button class="btn small danger" {{if .Banned}}disabled title="Already banned"{{end}}>Ban</button></form>
+        <form method="post" action="/admin/reports/{{.ID}}/act/ban" data-confirm="Ban {{or .TargetName .Handle "this learner"}} from social?" data-confirm-body="They keep learning, but disappear from feeds, boards and people lists. Lift the ban on their learner page." data-confirm-yes="Ban" data-danger><button class="btn small danger" {{if .Banned}}disabled title="Already banned"{{end}}>{{icon "ban" 14}} Ban</button></form>
         {{end}}
-        <form method="post" action="/admin/reports/{{.ID}}/close"><button class="btn small plain">Dismiss</button></form>
+        <form method="post" action="/admin/reports/{{.ID}}/close"><button class="btn small plain">{{icon "x" 14}} Dismiss</button></form>
       {{else}}
-        <form method="post" action="/admin/reports/{{.ID}}/reopen"><button class="btn small plain">Reopen</button></form>
+        <form method="post" action="/admin/reports/{{.ID}}/reopen"><button class="btn small plain">{{icon "redo" 14}} Reopen</button></form>
       {{end}}
     </div>
   </li>{{end}}

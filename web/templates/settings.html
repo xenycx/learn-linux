@@ -123,7 +123,7 @@
     <footer class="set-foot">
       <span class="sf-note sf-saved">{{icon "check" 15}} {{.T "saved"}}</span>
       <span class="sf-note sf-dirty"><i></i> {{.T "unsaved"}}</span>
-      <button class="btn go">{{.T "save"}}</button>
+      <button class="btn go">{{icon "save" 16}} {{.T "save"}}</button>
     </footer>
   </form>
 
@@ -188,7 +188,7 @@
       <a class="btn plain small" href="/shop#sh-banner">{{icon "bag" 15}} {{.T "moreInShop"}}</a>
       <span class="sf-note sf-saved">{{icon "check" 15}} {{.T "saved"}}</span>
       <span class="sf-note sf-dirty"><i></i> {{.T "unsaved"}}</span>
-      <button class="btn go">{{.T "save"}}</button>
+      <button class="btn go">{{icon "save" 16}} {{.T "save"}}</button>
     </footer>
   </form>
 
@@ -226,7 +226,7 @@
       {{if $s.Profile}}<a class="btn plain small" href="/u/{{$u.Handle}}?as=public">{{icon "eye" 15}} {{.T "previewPublic"}}</a>{{end}}
       <span class="sf-note sf-saved">{{icon "check" 15}} {{.T "saved"}}</span>
       <span class="sf-note sf-dirty"><i></i> {{.T "unsaved"}}</span>
-      <button class="btn go">{{.T "save"}}</button>
+      <button class="btn go">{{icon "save" 16}} {{.T "save"}}</button>
     </footer>
   </form>
 
@@ -250,7 +250,7 @@
     <footer class="set-foot">
       <span class="sf-note sf-saved">{{icon "check" 15}} {{.T "saved"}}</span>
       <span class="sf-note sf-dirty"><i></i> {{.T "unsaved"}}</span>
-      <button class="btn go">{{.T "save"}}</button>
+      <button class="btn go">{{icon "save" 16}} {{.T "save"}}</button>
     </footer>
   </form>
 
@@ -263,7 +263,7 @@
     <footer class="set-foot">
       <span class="sf-note sf-saved">{{icon "check" 15}} {{.T "saved"}}</span>
       <span class="sf-note sf-dirty"><i></i> {{.T "unsaved"}}</span>
-      <button class="btn go">{{.T "save"}}</button>
+      <button class="btn go">{{icon "save" 16}} {{.T "save"}}</button>
     </footer>
   </form>
 
@@ -279,7 +279,7 @@
         <input type="hidden" name="section" value="delete">
         <p>{{.T "deleteHelp"}}</p>
         <label class="field"><span>{{.T "deleteType" $u.Handle}}</span><input class="inp" name="confirm" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
-        <button class="btn danger">{{.T "deleteForever"}}</button>
+        <button class="btn danger">{{icon "trash" 16}} {{.T "deleteForever"}}</button>
       </form>
     </details>
   </section>

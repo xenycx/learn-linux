@@ -2919,8 +2919,7 @@ footer.foot {
 
 /* ---------- streak chip and bell in the bar ---------- */
 .streak-mark {
-	font: 800 0.9em/1 var(--mono);
-	letter-spacing: -0.08em;
+	display: inline-flex;
 	color: var(--faint);
 }
 .streak-chip {
@@ -3039,7 +3038,7 @@ footer.foot {
 .ctoast a { color: var(--nav); }
 .ctoast .tk { display: flex; flex: none; }
 .ctoast .tk svg { width: 48px; height: 48px; }
-.ctoast.streak .streak-mark { color: var(--nav); font-size: 1.2rem; }
+.ctoast.streak .streak-mark { color: var(--nav); }
 .ctoast.err { border-color: color-mix(in oklab, var(--bad) 60%, var(--rule)); }
 .cert-ico { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: color-mix(in oklab, var(--ok) 18%, transparent); color: var(--ok); font-weight: 800; }
 .tx {
@@ -3189,7 +3188,7 @@ footer.foot {
 .stat-strip dt { color: var(--quiet); font-size: 0.8rem; line-height: 1.3; }
 .stat-strip dd { margin: 0; font: 800 1.8rem/1 var(--mono); letter-spacing: -0.02em; }
 .stat-strip dd small { font-size: 0.55em; color: var(--faint); font-weight: 600; }
-.stat-strip .streak-mark { margin-right: 0.25rem; font-size: 0.6em; vertical-align: 0.2em; }
+.stat-strip .streak-mark { margin-right: 0.3rem; vertical-align: 0.1em; }
 .st-streak.lit dd { color: var(--nav); }
 
 .prof-grid {

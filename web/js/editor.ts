@@ -1,4 +1,5 @@
 import { ask } from './ui';
+import { icon } from './icons';
 // Lesson editor: both languages side by side. `a` is the main language and
 // holds the scripts; `b` is the translation with the same structure.
 // Text fields write straight into the state; structure changes re-draw.
@@ -156,14 +157,14 @@ if (root && cfgEl) {
 		}
 		return `<section class="ecard" data-type="${s.type}">
 			<header><span class="mono num">${String(i + 1).padStart(2, '0')}</span><span class="mono type">${LABEL[s.type]}</span><span class="grow"></span>
-			${btn(`move:${i}:-1`, '&uarr;', `aria-label="Move up" ${i === 0 ? 'disabled' : ''}`)}
-			${btn(`move:${i}:1`, '&darr;', `aria-label="Move down" ${i === a.sections.length - 1 ? 'disabled' : ''}`)}
+			${btn(`move:${i}:-1`, icon('arrow-up', 14), `aria-label="Move up" ${i === 0 ? 'disabled' : ''}`)}
+			${btn(`move:${i}:1`, icon('arrow-down', 14), `aria-label="Move down" ${i === a.sections.length - 1 ? 'disabled' : ''}`)}
 			${btn(`del:${i}`, 'Delete', '', 'danger')}</header>${body}</section>`;
 	}
 
 	const adder = (at: number) =>
 		`<div class="adder">${
-			adding === at ? TYPES.map((t) => btn(`insert:${at}:${t}`, LABEL[t])).join('') + btn('add-cancel', 'Cancel') : btn(`add:${at}`, '+ Add section', '', 'plain')
+			adding === at ? TYPES.map((t) => btn(`insert:${at}:${t}`, LABEL[t])).join('') + btn('add-cancel', 'Cancel') : btn(`add:${at}`, `${icon('plus', 14)} Add section`, '', 'plain')
 		}</div>`;
 
 	function draw() {
@@ -184,7 +185,7 @@ if (root && cfgEl) {
 		<div class="savebar${dirty() ? ' dirty' : ''}">
 			<span class="mono state">${message ? `<span class="${message.kind}">${esc(message.text)}</span>` : dirty() ? 'Unsaved changes' : 'No changes'}</span>
 			<a class="btn small" href="${cfg.preview}" target="_blank" rel="noopener">Preview</a>
-			${btn('check:', checking === '*' ? 'Checking all...' : '&#9656; Check all in VM', checking ? 'disabled' : '')}
+			${btn('check:', checking === '*' ? 'Checking all...' : `${icon('play', 13)} Check all in VM`, checking ? 'disabled' : '')}
 			${btn('discard', 'Discard', dirty() ? '' : 'disabled')}
 			${btn('save', 'Save new version', !dirty() || cfg.busy ? 'disabled' : '', 'go')}
 		</div>`;
@@ -404,7 +405,8 @@ show(new URLSearchParams(location.search).get('tab') || 'edit');
 document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) =>
 	b.addEventListener('click', async () => {
 		await navigator.clipboard.writeText(document.getElementById(b.dataset.copy!)!.textContent!);
-		b.textContent = 'Copied';
-		setTimeout(() => (b.textContent = 'Copy'), 1500);
+		const html = b.innerHTML;
+		b.innerHTML = `${icon('check', 14)} Copied`;
+		setTimeout(() => (b.innerHTML = html), 1500);
 	})
 );

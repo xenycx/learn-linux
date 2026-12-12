@@ -41,10 +41,10 @@
     <td class="mono dim">{{when .At}}</td><td class="mono r">{{.Views}}</td>
     <td>{{if .Revoked}}<span class="st st-failed">revoked</span>{{with .Reason}}<div class="dim small">{{.}}</div>{{end}}{{else}}{{template "status" .Status}}{{end}}</td>
     <td class="r row-actions">
-      <a class="btn small" href="/cert/{{.ID}}" target="_blank" rel="noopener">View</a>
-      {{if and (eq .Status "pending") (not .Revoked)}}<form method="post" action="/admin/certs/{{.ID}}/approve"><button class="btn small go">Approve</button></form>{{end}}
-      {{if .Revoked}}<form method="post" action="/admin/certs/{{.ID}}/restore"><button class="btn small">Restore</button></form>
-      {{else}}<form method="post" action="/admin/certs/{{.ID}}/revoke" data-confirm="Revoke {{.ID}}?" data-confirm-body="Its page will say it was revoked by the admin. You can restore it later." data-confirm-yes="Revoke" data-danger><button class="btn small">Revoke</button></form>{{end}}
+      <a class="btn small" href="/cert/{{.ID}}" target="_blank" rel="noopener">{{icon "eye" 14}} View</a>
+      {{if and (eq .Status "pending") (not .Revoked)}}<form method="post" action="/admin/certs/{{.ID}}/approve"><button class="btn small go">{{icon "check" 14}} Approve</button></form>{{end}}
+      {{if .Revoked}}<form method="post" action="/admin/certs/{{.ID}}/restore"><button class="btn small">{{icon "history" 14}} Restore</button></form>
+      {{else}}<form method="post" action="/admin/certs/{{.ID}}/revoke" data-confirm="Revoke {{.ID}}?" data-confirm-body="Its page will say it was revoked by the admin. You can restore it later." data-confirm-yes="Revoke" data-danger><button class="btn small">{{icon "ban" 14}} Revoke</button></form>{{end}}
     </td>
   </tr>{{end}}</tbody>
 </table></div>

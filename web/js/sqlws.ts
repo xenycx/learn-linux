@@ -6,6 +6,7 @@
 // go to the learner's own sqlplus in the lab, which prints CSV; this file
 // turns that into grids too.
 import { lab, type Proc } from './lab';
+import { icon } from './icons';
 
 type T = Record<string, string>;
 type Db = 'lab' | 'remote';
@@ -506,18 +507,16 @@ function highlight(src: string): string {
 	return out + esc(src.slice(last)) + '\n';
 }
 
-const svg = (d: string, size = 14) =>
-	`<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const I = {
-	play: svg('<path d="M7 5l12 7-12 7z" fill="currentColor"/>'),
-	stop: svg('<rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/>'),
-	plus: svg('<path d="M12 5v14M5 12h14"/>'),
-	x: svg('<path d="M6 6l12 12M18 6L6 18"/>', 12),
-	tree: svg('<path d="M4 5h6M4 12h16M4 19h10"/>'),
-	refresh: svg('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>', 13),
-	ok: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 13),
-	bad: svg('<path d="M12 7v6M12 17v.01"/><circle cx="12" cy="12" r="9"/>', 13),
-	skip: svg('<path d="M6 12h12"/>', 13)
+	play: icon('play', 14),
+	stop: icon('stop', 14),
+	plus: icon('plus', 14),
+	x: icon('x', 12),
+	tree: icon('tree', 14),
+	refresh: icon('redo', 13),
+	ok: icon('check', 13),
+	bad: icon('warn-circle', 13),
+	skip: icon('minus', 13)
 };
 
 export type SqlWorkspace = {

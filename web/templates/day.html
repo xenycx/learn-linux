@@ -162,7 +162,7 @@
         <button type="button" class="btn go big" id="finish-btn" {{if $d.Completed}}hidden{{end}}>{{icon "check" 17}} {{.T "markComplete"}}</button>
         {{with $d.Next}}<a class="btn big{{if $d.Completed}} go{{end}}" id="next-day" href="{{.Href}}">{{$p.T "nextDay"}}: {{.Title}} {{icon "arrow-right" 16}}</a>{{end}}
         {{with $d.NextCourse}}<a class="btn big" href="/c/{{.Slug}}">{{$p.T "nextCourse"}}: {{.Title}} {{icon "arrow-right" 16}}</a>{{end}}
-        <a class="btn plain big" href="/c/{{$d.Course.Slug}}">{{.T "backToCourse"}}</a>
+        <a class="btn plain big" href="/c/{{$d.Course.Slug}}">{{icon "arrow-left" 18}} {{.T "backToCourse"}}</a>
       </div>
       {{if not .User}}<p style="margin:0;color:var(--faint);font-size:.88rem">{{.T "guestNote"}}</p>{{end}}
       {{if or $d.Badge $d.Offer}}<div class="f-finish-extra">

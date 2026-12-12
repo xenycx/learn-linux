@@ -7,6 +7,7 @@ import { guest, met, saveAttempt, saveCrew, saveDay, saveQuiz } from './progress
 import { celebrate } from './celebrate';
 import { ask } from './ui';
 import { heredocSQL, mountSqlWorkspace, sqlplusParts, type SqlWorkspace } from './sqlws';
+import { icon } from './icons';
 
 type Ex = {
 	key: string;
@@ -143,8 +144,7 @@ function openDock(open: boolean) {
 	if (btn) btn.innerHTML = open ? chevron('down') : chevron('up');
 	if (open) requestAnimationFrame(() => fit?.());
 }
-const chevron = (d: 'up' | 'down') =>
-	`<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d === 'up' ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg>`;
+const chevron = (d: 'up' | 'down') => icon(d === 'up' ? 'chevron-up' : 'chevron-down');
 $('#dock-head')!.addEventListener('click', (e) => {
 	if ((e.target as HTMLElement).closest('#lab-reset, #dock-hide, .sqw-mode')) return;
 	if (matchMedia('(max-width: 1080px)').matches) openDock(!dock.classList.contains('open'));

@@ -5,6 +5,7 @@
 import { lab } from './lab';
 import { mountTerminal } from './terminal';
 import { guest, savePlacement } from './progress';
+import { icon } from './icons';
 
 type Quiz = { question: string; options: string[]; answer: number; explanation: string };
 type Block = { courseId: number; quizzes: Quiz[]; task: { task: string; setup: string; check: string } | null };
@@ -19,8 +20,7 @@ const T = D.t;
 const f = (s: string, a: unknown, b?: unknown) => s.replace('{a}', String(a)).replace('{b}', String(b ?? ''));
 const $ = <E extends HTMLElement = HTMLElement>(s: string) => document.querySelector<E>(s)!;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-const icon = (p: string) => `<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${p}"/></svg>`;
-const ARROW = icon('M5 12h14M13 6l6 6-6 6');
+const ARROW = icon('arrow-right');
 const main = $('#pl-main');
 const title = (id: number) => D.courses.find((c) => c.id === id)?.title ?? '';
 
@@ -151,7 +151,7 @@ async function renderTask(msg: string, kind: '' | 'ok' | 'no' | 'info', state: '
 				: `<button class="btn" id="begin" ${state === 'busy' ? 'disabled' : ''}>${T.prepare}</button><button class="btn go check" id="check" ${state === 'busy' ? 'disabled' : ''}>${T.check}</button><button class="btn plain" id="skip">${T.placementSkipTask}</button>`;
 	main.innerHTML = `${head(` · ${score()}/${block().quizzes.length}`)}
 	<section class="ex">
-		<div class="ex-head"><span class="ex-n">${icon('M4 5h16v14H4zM7.5 9.5l3 2.5-3 2.5M12.5 15h4')}</span><h3 tabindex="-1">${T.placementTask}</h3></div>
+		<div class="ex-head"><span class="ex-n">${icon('terminal')}</span><h3 tabindex="-1">${T.placementTask}</h3></div>
 		<div class="task prose">${t.task}</div>
 		<p class="note">${T.placementTaskLead}</p>
 		<div class="ex-actions">${actions}</div>

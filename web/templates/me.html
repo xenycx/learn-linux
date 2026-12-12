@@ -41,7 +41,7 @@
         <div class="sec-head"><h2 id="rev-h">{{.T "reviewWorkbook"}}</h2></div>
         <p class="dim small">{{if or $d.Known $d.Weak}}{{.T "reviewLead"}}{{else}}{{.T "reviewNone"}}{{end}}</p>
         {{$can := and $d.CanReview (or $d.Known $d.Weak)}}
-        <form method="post" action="/me/review"><button class="btn small go" {{if not $can}}disabled aria-describedby="rev-why"{{end}}>{{.T "makeReview"}}</button></form>
+        <form method="post" action="/me/review"><button class="btn small go" {{if not $can}}disabled aria-describedby="rev-why"{{end}}>{{icon "book" 15}} {{.T "makeReview"}}</button></form>
         {{if and (not $can) $d.Block}}<p class="dim small rev-why" id="rev-why">{{.T (printf "reviewBlock.%s" $d.Block)}}</p>{{end}}
         {{if $d.Queued}}<p class="dim small">{{.T "reviewQueued"}}</p>{{end}}
         <ul class="reviews">
@@ -52,7 +52,7 @@
       {{if $d.Placement}}<section aria-labelledby="pl-h">
         <div class="sec-head"><h2 id="pl-h">{{.T "placementTitle"}}</h2></div>
         <p class="dim small">{{if $d.Passed}}{{.T "placementMeTaken"}}{{else}}{{.T "placementMeLead"}}{{end}}</p>
-        <a class="btn small{{if not $d.Passed}} go{{end}}" href="/placement">{{if $d.Passed}}{{.T "placementRetake"}}{{else}}{{.T "placementStart"}}{{end}}</a>
+        <a class="btn small{{if not $d.Passed}} go{{end}}" href="/placement">{{icon "target" 15}} {{if $d.Passed}}{{.T "placementRetake"}}{{else}}{{.T "placementStart"}}{{end}}</a>
       </section>{{end}}
       {{end}}
       <section class="side-links">

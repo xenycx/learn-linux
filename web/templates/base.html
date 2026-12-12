@@ -40,7 +40,7 @@
   </nav>
   {{with .Bar}}
     <a class="streak-chip{{if .Done}} lit{{end}}{{if .RiskToday}} risk{{end}}" href="/me" title="{{if .Done}}{{$.T "chipDone" .Streak}}{{else if .Streak}}{{$.T "chipKeep" .Streak}}{{else}}{{$.T "chipStart"}}{{end}}">
-      <span class="streak-mark" aria-hidden="true">&gt;&gt;</span><span class="num">{{.Streak}}</span><span class="sr">{{$.T "statStreak"}}</span></a>
+      <span class="streak-mark" aria-hidden="true">{{icon "streak" 16}}</span><span class="num">{{.Streak}}</span><span class="sr">{{$.T "statStreak"}}</span></a>
     <button type="button" class="coin-chip" popovertarget="coin-pop" data-coin-chip aria-label="{{$.T "coinsLabel" .Coins}}">
       {{icon "coin" 16}}<span class="num" data-coins>{{.Coins}}</span></button>
     <div popover id="coin-pop" class="bar-pop coin-pop" data-today="{{$.T "coinToday"}}">
@@ -80,7 +80,7 @@
       <form method="post" action="/auth/logout"><button class="up-out">{{icon "logout" 16}} {{$.T "signOut"}}</button></form>
     </div>
   {{else}}
-    <a class="btn small" href="/login">{{.T "signIn"}}</a>
+    <a class="btn small" href="/login">{{icon "login" 16}} {{.T "signIn"}}</a>
   {{end}}
 </header>
 <main id="main">{{template "main" .}}</main>

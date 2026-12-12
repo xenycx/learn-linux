@@ -3,14 +3,14 @@
 <div class="ahead"><div><h1>{{ava $u.Person 36}} {{dname $u.Person}}</h1>
   <p class="sub mono">{{$u.Email}} · @{{$u.Handle}} · {{$u.TZ}} · joined {{when $u.Joined}}{{if $u.Banned}} · <span class="bad">social banned</span>{{end}}</p></div>
   <div class="row-actions">
-    {{if $u.Settings.Profile}}<a class="btn small" href="/u/{{$u.Handle}}">Public profile</a>{{end}}
+    {{if $u.Settings.Profile}}<a class="btn small" href="/u/{{$u.Handle}}">{{icon "globe" 14}} Public profile</a>{{end}}
     <button class="btn small icon-only" popovertarget="m-user" aria-label="Actions">{{template "dots"}}</button>
     <div popover id="m-user" class="menu">
-      {{if $u.Banned}}<form method="post" action="{{$base}}/unban"><button>Lift social ban</button></form>{{else}}<form method="post" action="{{$base}}/ban" data-confirm="Social ban this learner?" data-confirm-body="They disappear from feeds, boards and people lists." data-confirm-yes="Ban" data-danger><button>Social ban <small>hides them from others</small></button></form>{{end}}
+      {{if $u.Banned}}<form method="post" action="{{$base}}/unban"><button>{{icon "check" 15}} Lift social ban</button></form>{{else}}<form method="post" action="{{$base}}/ban" data-confirm="Social ban this learner?" data-confirm-body="They disappear from feeds, boards and people lists." data-confirm-yes="Ban" data-danger><button>Social ban <small>hides them from others</small></button></form>{{end}}
       <form method="post" action="{{$base}}/hide-bio"><button>Clear bio and location</button></form>
-      <form method="post" action="{{$base}}/reset-name"><button>Reset name to handle</button></form>
+      <form method="post" action="{{$base}}/reset-name"><button>{{icon "retry" 15}} Reset name to handle</button></form>
       <form method="post" action="{{$base}}/hide-profile"><button>Make profile private</button></form>
-      <form method="post" action="{{$base}}/reset-streak" data-confirm="Reset this learner's streak to 0?" data-confirm-yes="Reset streak" data-danger><button>Reset streak</button></form>
+      <form method="post" action="{{$base}}/reset-streak" data-confirm="Reset this learner's streak to 0?" data-confirm-yes="Reset streak" data-danger><button>{{icon "retry" 15}} Reset streak</button></form>
       <form method="post" action="{{$base}}/clear-flags"><button>Clear open flags</button></form>
     </div>
   </div></div>
@@ -27,7 +27,7 @@
   <form method="post" action="{{$base}}/coins" class="inline grant" data-confirm="Change this learner's coins?" data-confirm-body="A gift shows in their coin history. A negative number takes coins away." data-confirm-yes="Save">
     <label class="sr" for="grant-n">Coins to add</label>
     <input id="grant-n" name="n" type="number" step="1" min="-100000" max="100000" placeholder="+50" required>
-    <button class="btn small go">Give coins</button>
+    <button class="btn small go">{{icon "coin" 14}} Give coins</button>
   </form></div>
   <p class="dim small">Wearing: terminal <span class="mono">{{if $d.Wallet.Term}}{{$d.Wallet.Term}}{{else}}default{{end}}</span>, frame <span class="mono">{{if $d.Wallet.Frame}}{{$d.Wallet.Frame}}{{else}}none{{end}}</span>, name badge <span class="mono">{{if $d.Wallet.Flair}}{{$d.Wallet.Flair}}{{else}}none{{end}}</span>.</p>
 </section>
@@ -46,7 +46,7 @@
       <label class="check"><input type="checkbox" name="blocked" {{if .Limits.Blocked}}checked{{end}}> Blocked</label>
     </div>
     <p class="dim small">Blank uses the default from <a href="/admin/tutor">AI helper</a>.</p>
-    <button class="btn small go">Save limits</button>
+    <button class="btn small go">{{icon "save" 14}} Save limits</button>
   </form>
   <form method="post" action="/admin/tutor/user/{{.ID}}/quick" class="inline tquick">
     <input type="hidden" name="back" value="user">
@@ -80,7 +80,7 @@
 </section>
 <section class="panel"><div class="phead"><h2>Badges <span class="count">{{len $d.Badges}}</span></h2></div>
   {{if $d.Badges}}<div class="twrap"><table class="atable"><tbody>{{range $d.Badges}}<tr><td>{{.Name}}</td><td class="mono">tier {{.Tier}}</td><td class="mono dim">{{when .At}}</td>
-    <td class="r"><form method="post" action="{{$base}}/revoke-badge"><input type="hidden" name="badge" value="{{.ID}}"><button class="btn small">Revoke</button></form></td></tr>{{end}}</tbody></table></div>{{else}}<p class="dim small">None.</p>{{end}}
+    <td class="r"><form method="post" action="{{$base}}/revoke-badge"><input type="hidden" name="badge" value="{{.ID}}"><button class="btn small">{{icon "ban" 14}} Revoke</button></form></td></tr>{{end}}</tbody></table></div>{{else}}<p class="dim small">None.</p>{{end}}
 </section>
 <section class="panel"><div class="phead"><h2>Activity</h2></div>
   {{range $d.Feed}}<h3 class="small">{{.Label}}</h3><ul class="alist">{{range .Items}}<li>{{.Text}}{{if gt .Count 1}} <span class="dim">({{.Count}})</span>{{end}}</li>{{end}}</ul>{{else}}<p class="dim small">Nothing yet.</p>{{end}}

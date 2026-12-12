@@ -16,6 +16,7 @@ export type Result = {
 };
 
 import { coinsNow, setCoins } from './ui';
+import { icon } from './icons';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const lang = document.documentElement.lang || 'ka';
@@ -76,10 +77,10 @@ export function celebrate(r: Result | null | undefined) {
 	}
 	if (r.coins) {
 		setCoins(coinsNow() + r.coins, r.coins);
-		if (r.coins >= 10 && t.coins) toast(`<span class="tk coin-ico" aria-hidden="true"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 9.5l3 2.5-3 2.5M13 15h3"/></svg></span><span>${esc(t.coins)}</span>`, { kind: 'coin', ms: 3600 });
+		if (r.coins >= 10 && t.coins) toast(`<span class="tk coin-ico" aria-hidden="true">${icon('coin', 20)}</span><span>${esc(t.coins)}</span>`, { kind: 'coin', ms: 3600 });
 	}
-	if (r.kept && t.streakKept) toast(`<span class="streak-mark">&gt;&gt;</span> <span>${esc(t.milestone ?? t.streakKept)}</span>`, { kind: 'streak', ms: t.milestone ? 6000 : 3200 });
-	if (r.repaired && t.repaired) toast(`<span class="streak-mark">^Q</span> <span>${esc(t.repaired)}</span>`, { kind: 'streak' });
+	if (r.kept && t.streakKept) toast(`<span class="streak-mark">${icon('streak', 22)}</span> <span>${esc(t.milestone ?? t.streakKept)}</span>`, { kind: 'streak', ms: t.milestone ? 6000 : 3200 });
+	if (r.repaired && t.repaired) toast(`<span class="streak-mark">${icon('streak-fix', 22)}</span> <span>${esc(t.repaired)}</span>`, { kind: 'streak' });
 	const aw = r.awards ?? [];
 	if (aw.length > 2 && t.manyBadges) {
 		toast(`<span class="tk">${aw.slice(0, 3).map((a) => a.svg).join('')}</span><span><b>${esc(t.manyBadges)}</b> <a href="/badges?show=earned">${esc(t.seeBadges ?? '')}</a></span>`, { kind: 'badge', ms: 7000 });

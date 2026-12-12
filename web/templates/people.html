@@ -4,7 +4,7 @@
   <form class="search" role="search" method="get">
     <label class="sr" for="pq">{{.T "searchPeople"}}</label>
     {{icon "search" 16}}<input id="pq" name="q" value="{{$v.Q}}" placeholder="{{.T "searchPeople"}}" maxlength="40" autocomplete="off">
-    <button class="btn small">{{.T "search"}}</button>
+    <button class="btn small">{{icon "search" 15}} {{.T "search"}}</button>
   </form>
   {{if $v.Q}}
     <ul class="people grid">{{range $v.People}}{{template "person" (dict "P" $p "X" .)}}{{else}}<li class="dim">{{.T "noPeople"}}</li>{{end}}</ul>

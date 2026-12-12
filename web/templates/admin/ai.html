@@ -19,7 +19,7 @@
         <option value="0" {{if eq $r.Tutor 0}}selected{{end}}>{{$d.Env.Name}} ({{$d.Env.Model}})</option>
         {{range $d.Providers}}<option value="{{.ID}}" {{if eq $r.Tutor .ID}}selected{{end}}>{{.Name}} ({{.Model}})</option>{{end}}
       </select></label>
-    <button class="btn">Save picks</button>
+    <button class="btn">{{icon "save" 15}} Save picks</button>
   </form>
   <p class="dim small">A running job keeps its provider for the call in flight; the next call uses the new pick.</p>
 </section>
@@ -112,7 +112,7 @@
       </details>
       <input type="hidden" name="kind">
       <div class="aiw-foot"><button type="button" class="btn plain" data-aiw-back>{{icon "arrow-left" 14}} Back</button>
-        <button class="btn go">Add provider</button></div>
+        <button class="btn go">{{icon "plus" 15}} Add provider</button></div>
     </section>
   </form>
 </dialog>
@@ -136,7 +136,7 @@
   <div class="row-actions">
     <form method="post" action="/admin/ai/providers/{{$p.ID}}/test"><button class="btn small">{{icon "play" 14}} Test</button></form>
     {{if not $p.Env}}
-    <form method="post" action="/admin/ai/providers/{{$p.ID}}/delete" data-confirm="Delete {{$p.Name}}?" data-confirm-body="Its key is removed. Picks that use it go back to the env provider." data-confirm-yes="Delete" data-danger><button class="btn small danger">Delete</button></form>
+    <form method="post" action="/admin/ai/providers/{{$p.ID}}/delete" data-confirm="Delete {{$p.Name}}?" data-confirm-body="Its key is removed. Picks that use it go back to the env provider." data-confirm-yes="Delete" data-danger><button class="btn small danger">{{icon "trash" 14}} Delete</button></form>
     {{end}}
   </div>
   {{if $p.Test}}{{with $p.Test}}<p class="aim-test {{if .OK}}ok{{else}}bad{{end}} mono small" role="status">{{if .OK}}{{icon "check" 14}} ok in {{.Ms}} ms{{else}}{{icon "x" 14}} failed after {{.Ms}} ms{{end}} <span class="dim">{{when .At}} UTC</span><span class="aim-msg">{{.Msg}}</span></p>{{end}}{{end}}
@@ -145,7 +145,7 @@
   <details class="aim-edit"><summary>Edit</summary>
     <form method="post" action="/admin/ai/providers/{{$p.ID}}" class="aform" autocomplete="off">
       {{template "aim-fields" (dict "P" $p)}}
-      <button class="btn small">Save</button>
+      <button class="btn small">{{icon "save" 14}} Save</button>
     </form>
   </details>
   {{end}}

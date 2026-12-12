@@ -37,7 +37,7 @@
       <code class="mono">{{.Key}}</code>
       <input name="title_en" required maxlength="40" value="{{index .Title "en"}}" aria-label="{{.Key}} title, English" placeholder="English">
       <input name="title_ka" maxlength="40" value="{{index .Title "ka"}}" aria-label="{{.Key}} title, Georgian" placeholder="Georgian" lang="ka">
-      <button class="btn small">Save</button>
+      <button class="btn small">{{icon "save" 14}} Save</button>
     </form>{{end}}
   </div>
 </section>
@@ -61,14 +61,14 @@
             </div>
             <label>Line, English <input name="en" required maxlength="90" value="{{index $m.Line "en"}}"></label>
             <label>Line, Georgian <input name="ka" maxlength="90" lang="ka" value="{{index $m.Line "ka"}}"></label>
-            <button class="btn small go" data-pending="Saving...">Save</button>
+            <button class="btn small go" data-pending="Saving...">{{icon "save" 14}} Save</button>
           </form>
         </details>
       </div>
       <div class="cast-acts">
         <form method="post" action="{{$base}}/hide"><input type="hidden" name="name" value="{{$m.Name}}"><button class="btn small">{{if $m.Hidden}}Show{{else}}Hide{{end}}</button></form>
         <form method="post" action="{{$base}}/delete" data-confirm="Delete {{$m.Name}}?" data-confirm-body="It leaves the cast for good. Hide it instead to keep it." data-confirm-yes="Delete" data-danger>
-          <input type="hidden" name="name" value="{{$m.Name}}"><button class="btn small danger">Delete</button></form>
+          <input type="hidden" name="name" value="{{$m.Name}}"><button class="btn small danger">{{icon "trash" 14}} Delete</button></form>
       </div>
     </li>{{end}}
   </ul>{{else}}<p class="dim small">No members in this family.</p>{{end}}
@@ -87,7 +87,7 @@
       <label>Line, English <input name="en" required maxlength="90"></label>
       <label>Line, Georgian <input name="ka" maxlength="90" lang="ka"></label>
     </div>
-    <button class="btn small go" data-pending="Adding...">Add member</button>
+    <button class="btn small go" data-pending="Adding...">{{icon "plus" 14}} Add member</button>
   </form>
 </section>
 {{end}}

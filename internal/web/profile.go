@@ -489,10 +489,10 @@ func (s *Server) feedDays(ctx context.Context, lang string, rows []social.Row, p
 			it.Glyph = icon("retry", 16)
 		case social.StreakMilestone:
 			it.Text = i18n.T(lang, "feed.streak", num(r.Data["length"]))
-			it.Glyph = template.HTML(`<span class="streak-mark">>></span>`)
+			it.Glyph = `<span class="streak-mark">` + icon("streak", 16) + `</span>`
 		case social.StreakRepaired:
 			it.Text = i18n.T(lang, "feed.repaired")
-			it.Glyph = template.HTML(`<span class="streak-mark">^Q</span>`)
+			it.Glyph = `<span class="streak-mark">` + icon("streak-fix", 16) + `</span>`
 		case social.Joined:
 			it.Text = i18n.T(lang, "feed.joined")
 			it.Glyph = icon("user", 16)

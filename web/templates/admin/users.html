@@ -1,7 +1,7 @@
 {{define "crumbs"}}<nav class="crumbs" aria-label="Breadcrumb"><a href="/admin">Admin</a></nav>{{end}}
 {{define "main"}}{{$d := .Data}}
 <div class="ahead"><div><h1>Learners <span class="count">{{len $d.Users}}</span></h1><p class="sub">Most recently active first.</p></div>
-  <form method="get" class="asearch"><input name="q" value="{{$d.Q}}" placeholder="Email, name or handle" aria-label="Search learners">{{if $d.Flagged}}<input type="hidden" name="flags" value="1">{{end}}<button class="btn small">Search</button></form></div>
+  <form method="get" class="asearch"><input name="q" value="{{$d.Q}}" placeholder="Email, name or handle" aria-label="Search learners">{{if $d.Flagged}}<input type="hidden" name="flags" value="1">{{end}}<button class="btn small">{{icon "search" 14}} Search</button></form></div>
 <nav class="chips f-chips" aria-label="Filter learners"><a href="/admin/users{{with $d.Q}}?q={{.}}{{end}}" {{if not $d.Flagged}}aria-current="true"{{end}}>All</a><a href="/admin/users?flags=1{{with $d.Q}}&amp;q={{.}}{{end}}" {{if $d.Flagged}}aria-current="true"{{end}}>With open flags</a></nav>
 <section class="panel">
 {{if $d.Users}}

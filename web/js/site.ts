@@ -3,6 +3,7 @@
 import { mergeCrewOnce, mergeGuestIfAny, post } from './progress';
 import { celebrate, toast } from './celebrate';
 import { wireCoinPop, wireConfirms, wireSidebars } from './ui';
+import { icon } from './icons';
 
 const signedIn = !!document.querySelector('.bar .who');
 const lang = document.documentElement.lang || 'ka';
@@ -91,6 +92,6 @@ try {
 		sessionStorage.removeItem('ll-flash');
 		const s = document.createElement('span');
 		s.textContent = flash;
-		toast(`<span class="tk coin-ico" aria-hidden="true"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>${s.outerHTML}`, { kind: 'coin', ms: 4200 });
+		toast(`<span class="tk coin-ico" aria-hidden="true">${icon('check', 18)}</span>${s.outerHTML}`, { kind: 'coin', ms: 4200 });
 	}
 } catch {}

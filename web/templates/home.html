@@ -16,7 +16,7 @@
 {{if and (not $p.User) $d.Invited}}<section class="f-invite" aria-label="{{.T "invitedBy" $d.Invited}}">
   <p><span class="f-inv-ps" aria-hidden="true">$ </span><b>{{.T "invitedBy" $d.Invited}}</b> <span class="dim">{{.T "invitedLead"}}</span></p>
   <div class="f-inv-go">{{with $d.Next}}<a class="btn go small" href="/c/{{.Slug}}">{{$p.T "start"}}: {{.Title}} {{icon "arrow-right" 15}}</a>{{end}}
-  <a class="btn small" href="/login">{{.T "signIn"}}</a></div>
+  <a class="btn small" href="/login">{{icon "login" 16}} {{.T "signIn"}}</a></div>
 </section>{{end}}
 <section class="hero{{if not $d.Faces}} solo{{end}}">
   <div>
@@ -26,7 +26,7 @@
       {{if not $p.User}}{{with $d.Next}}
         <a class="btn go big" href="/c/{{.Slug}}">{{if .Done}}{{$p.T "continue"}}{{else if eq .Index 1}}{{$p.T "startHere"}}{{else}}{{$p.T "nextForYou"}}{{end}}: {{.Title}} {{icon "arrow-right" 17}}</a>
       {{end}}{{end}}
-      {{if $d.Placement}}<a class="btn big" href="{{$d.PlaceHref}}">{{if and $d.Subject (ne $d.Subject.ID "linux")}}{{.T "placementCtaIn" ($d.Subject.Title.Pick $lang)}}{{else}}{{.T "placementCta"}}{{end}}</a>{{end}}
+      {{if $d.Placement}}<a class="btn big" href="{{$d.PlaceHref}}">{{icon "target" 18}} {{if and $d.Subject (ne $d.Subject.ID "linux")}}{{.T "placementCtaIn" ($d.Subject.Title.Pick $lang)}}{{else}}{{.T "placementCta"}}{{end}}</a>{{end}}
     </div>
     {{if $d.Linux}}<p class="jspi" data-jspi data-ok="{{.T "home.jspiOk"}}" data-old="{{.T "home.jspiOld"}}"><span class="jspi-dot" aria-hidden="true"></span><span><b data-jspi-text></b> <span class="jspi-need" data-jspi-need>{{.T "home.jspiNeed"}}</span></span></p>{{end}}
   </div>
@@ -136,7 +136,7 @@
     <p class="dim small">{{.T "home.yoursNote"}}</p>
     <div class="yours-acts">
       {{with $d.Next}}<a class="btn go" href="/c/{{.Slug}}">{{$p.T "home.yoursStart"}} {{icon "arrow-right" 15}}</a>{{end}}
-      <a class="btn" href="/login">{{.T "signIn"}}</a>
+      <a class="btn" href="/login">{{icon "login" 16}} {{.T "signIn"}}</a>
     </div>
   </section>
   {{end}}

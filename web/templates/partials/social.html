@@ -29,14 +29,14 @@
         {{else}}<a class="btn small plain" href="/me/settings#privacy">{{icon "eye" 15}} {{.T "makePublic"}}</a>{{end}}
       {{else if $v.Preview}}
         <span class="preview-tag">{{icon "eye" 15}} {{.T "previewNote"}}</span>
-        <a class="btn small" href="/me">{{.T "backToMe"}}</a>
+        <a class="btn small" href="/me">{{icon "arrow-left" 15}} {{.T "backToMe"}}</a>
       {{else}}
         {{if $v.CanFollow}}<button type="button" class="btn small{{if not $v.Follow.Following}} go{{end}}" data-follow="{{$u.ID}}" data-on="{{if $v.Follow.Following}}1{{end}}"
           data-t-follow="{{.T "follow"}}" data-t-unfollow="{{.T "unfollow"}}">{{if $v.Follow.Following}}{{.T "unfollow"}}{{else}}{{.T "follow"}}{{end}}</button>
           {{if $v.Follow.FollowsYou}}<span class="dim small">{{.T "followsYou"}}</span>{{end}}{{end}}
         {{if not .User}}<a class="btn small go" href="/login?next=/u/{{$u.Handle}}">{{.T "follow"}}</a>{{end}}
         <button type="button" class="btn small plain" data-share="{{$v.URL}}" data-share-title="{{dname $u.Person}}" data-share-img="/og/u/{{$u.Handle}}.png?lang={{.Lang}}">{{icon "share" 15}} {{.T "share"}}</button>
-        {{if .User}}<button type="button" class="btn small plain icon-only" popovertarget="prof-more" aria-label="{{.T "more"}}">···</button>
+        {{if .User}}<button type="button" class="btn small plain icon-only" popovertarget="prof-more" aria-label="{{.T "more"}}">{{icon "dots" 16}}</button>
         <div popover id="prof-more" class="pop-menu">
           <button type="button" data-block="{{$u.ID}}" data-on="{{if $v.Follow.Blocked}}1{{end}}">{{if $v.Follow.Blocked}}{{.T "unblock"}}{{else}}{{.T "block"}}{{end}}</button>
           <button type="button" data-report="profile" data-id="{{$u.ID}}" data-ask="{{.T "reportAsk"}}" data-thanks="{{.T "reportThanks"}}">{{icon "flag" 14}} {{.T "report"}}</button>
@@ -50,7 +50,7 @@
 {{define "stat-strip"}}{{$v := .Data}}{{$s := $v.Stats}}
 <dl class="stat-strip" aria-label="{{.T "statsLabel"}}">
   {{if or $v.Own (index $v.Show "heatmap")}}
-  <div class="st-streak{{if $v.Streak.DoneToday}} lit{{end}}"><dt>{{.T "statStreak"}}</dt><dd class="num"><span class="streak-mark" aria-hidden="true">&gt;&gt;</span>{{$s.Streak}}</dd></div>
+  <div class="st-streak{{if $v.Streak.DoneToday}} lit{{end}}"><dt>{{.T "statStreak"}}</dt><dd class="num"><span class="streak-mark" aria-hidden="true">{{icon "streak" 22}}</span>{{$s.Streak}}</dd></div>
   <div><dt>{{.T "statLongest"}}</dt><dd class="num">{{$s.Longest}}</dd></div>{{end}}
   <div><dt>{{.T "statDays"}}</dt><dd class="num">{{$s.Days}}</dd></div>
   <div><dt>{{.T "statExercises"}}</dt><dd class="num">{{$s.Exercises}}</dd></div>
