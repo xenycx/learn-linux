@@ -50,7 +50,7 @@
 {{define "stat-strip"}}{{$v := .Data}}{{$s := $v.Stats}}
 <dl class="stat-strip" aria-label="{{.T "statsLabel"}}">
   {{if or $v.Own (index $v.Show "heatmap")}}
-  <div class="st-streak{{if $v.Streak.DoneToday}} lit{{end}}"><dt>{{.T "statStreak"}}</dt><dd class="num"><span class="streak-mark" aria-hidden="true">{{icon "streak" 22}}</span>{{$s.Streak}}</dd></div>
+  <div class="st-streak{{if $s.Streak}} on{{end}}{{if $v.Streak.DoneToday}} lit{{end}}"><dt>{{.T "statStreak"}}</dt><dd class="num"><span class="streak-mark" aria-hidden="true">{{icon "streak" 22}}</span>{{$s.Streak}}</dd></div>
   <div><dt>{{.T "statLongest"}}</dt><dd class="num">{{$s.Longest}}</dd></div>{{end}}
   <div><dt>{{.T "statDays"}}</dt><dd class="num">{{$s.Days}}</dd></div>
   <div><dt>{{.T "statExercises"}}</dt><dd class="num">{{$s.Exercises}}</dd></div>

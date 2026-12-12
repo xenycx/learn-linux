@@ -2935,8 +2935,10 @@ footer.foot {
 	font: 700 0.92rem/1 var(--mono);
 }
 .streak-chip.lit { border-color: color-mix(in oklab, var(--nav) 60%, var(--rule)); color: var(--text); background: color-mix(in oklab, var(--nav) 12%, transparent); }
-.streak-chip.lit .streak-mark,
-.st-streak.lit .streak-mark { color: var(--nav); }
+/* the flame burns while the streak is alive, grey at 0 */
+.streak-chip.on .streak-mark,
+.st-streak.on .streak-mark,
+.fi-g .streak-mark { color: var(--nav); }
 .streak-chip.risk { border-color: color-mix(in oklab, var(--bad) 60%, var(--rule)); }
 .streak-chip.risk .streak-mark { color: var(--bad); animation: blink 1.2s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0.25; } }
