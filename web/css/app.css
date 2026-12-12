@@ -4364,6 +4364,7 @@ dialog.ask .ask-body p { margin: 0; color: var(--quiet); }
 .looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 0.8rem; }
 .look {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr); /* a long name must not widen the card */
 	border: 1px solid var(--rule);
 	border-radius: var(--r-cell);
 	background: var(--raised);
@@ -5941,7 +5942,7 @@ button.bd-art[aria-pressed='true'] > span { background: var(--nav); color: #111;
 .looks.flairs { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
 .flairs .look-foot { align-content: center; }
 .flairs .look-foot > span:first-child { flex: 1 1 100%; }
-.flair-pv .flair { font-size: 0.8rem; }
+.flair-pv .flair { font-size: 0.8rem; flex: none; }
 .board li a > span, .person b { min-width: 0; }
 .pv-nm { display: flex; align-items: center; min-width: 0; }
 .pv-nm .flair { flex: none; font-size: 0.74rem; vertical-align: 0; }
