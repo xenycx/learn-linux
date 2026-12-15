@@ -30,6 +30,7 @@ type heatCell struct {
 	Date   string
 	Label  string
 	Active bool
+	Frozen bool // a streak freeze covered this day
 }
 
 type heatMonth struct {
@@ -206,7 +207,7 @@ func displayName(p social.Person) string {
 
 // ---------- heatmap ----------
 
-func buildHeatmap(lang string, days map[social.Date]social.HeatDay, today social.Date) *heatmap {
+func buildHeatmap(lang string, days map[social.Date]social.HeatDay, frozen map[social.Date]bool, today social.Date) *heatmap {
 	h := &heatmap{}
 	// 53 weeks ending this week; columns are weeks starting Monday.
 	start := social.WeekStart(today).AddDate(0, 0, -52*7)
@@ -227,7 +228,12 @@ func buildHeatmap(lang string, days map[social.Date]social.HeatDay, today social
 			parts = append(parts, i18n.T(lang, "heatQuiz", hd.Quizzes))
 		}
 		if len(parts) == 0 {
-			parts = append(parts, i18n.T(lang, "heatNone"))
+			if frozen[d] {
+				c.Frozen = true
+				parts = append(parts, i18n.T(lang, "heatFrozen"))
+			} else {
+				parts = append(parts, i18n.T(lang, "heatNone"))
+			}
 		}
 		c.Label = strings.Join(parts, ", ") + " · " + shortDate(lang, d)
 		c.Active = hd.Points > 0 || hd.Exercises+hd.DaysDone+hd.Quizzes > 0
@@ -639,16 +645,22 @@ func (s *Server) buildProfile(ctx context.Context, lang string, viewer *auth.Use
 	if err != nil {
 		return nil, err
 	}
+	if own {
+		_ = social.SettleStreak(ctx, s.DB, p.ID, p.TZ)
+	}
 	sk := social.LoadStreak(ctx, s.DB, p.ID)
 	v.Streak = social.Show(sk, today, now)
 	heat, err := social.HeatDays(ctx, s.DB, p.ID, social.WeekStart(today).AddDate(0, 0, -52*7))
 	if err != nil {
 		return nil, err
 	}
+	frozen := social.FrozenDays(ctx, s.DB, p.ID, social.WeekStart(today).AddDate(0, 0, -52*7))
 	for i := 13; i >= 0; i-- {
 		d := today.AddDate(0, 0, -i)
 		h := heat[d]
-		v.Streak.Last14 = append(v.Streak.Last14, h.Exercises+h.DaysDone+h.Quizzes > 0)
+		on := h.Exercises+h.DaysDone+h.Quizzes > 0
+		v.Streak.Last14 = append(v.Streak.Last14, on)
+		v.Streak.Froze14 = append(v.Streak.Froze14, !on && frozen[d])
 	}
 	ws := social.WeekStart(today)
 	for d := ws; !d.After(today); d = d.AddDate(0, 0, 1) {
@@ -659,7 +671,7 @@ func (s *Server) buildProfile(ctx context.Context, lang string, viewer *auth.Use
 	met, total := crewCount(st.Met)
 	v.Stats = statStrip{Streak: v.Streak.Current, Longest: v.Streak.Longest, Days: st.Days, Exercises: st.Exercises, Courses: st.Courses, Met: met, CrewTotal: total}
 	if v.Show["heatmap"] {
-		v.Heat = buildHeatmap(lang, heat, today)
+		v.Heat = buildHeatmap(lang, heat, frozen, today)
 	}
 
 	// Path map.

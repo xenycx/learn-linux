@@ -68,7 +68,7 @@
     <span class="sp-sub">{{if eq $k.GoalKind "weekly"}}{{.T "dayStreakSmall" $k.Current}}{{else}}{{.T "weekStreakSmall" $k.WeekCurrent}}{{end}} · {{.T "statLongest"}} <b class="num">{{$k.Longest}}</b></span>
   </div>
   <div class="sp-dots" role="img" aria-label="{{.T "last14"}}">
-    {{range $i, $d := $k.Last14}}<i class="{{if $d}}on{{end}}{{if eq $i 13}} today{{end}}"></i>{{end}}
+    {{range $i, $d := $k.Last14}}<i class="{{if $d}}on{{else if index $k.Froze14 $i}}fz{{end}}{{if eq $i 13}} today{{end}}"></i>{{end}}
   </div>
   <div class="sp-side">
     <span class="ice" title="{{.T "freezesTitle"}}">{{range seq 3}}<i class="{{if lt . $k.Freezes}}have{{end}}"></i>{{end}} <span>{{.T "freezes" $k.Freezes}}</span></span>
@@ -90,11 +90,11 @@
     <text x="0" y="{{celly 0 | add 10}}" class="hm-day">{{$p.T "dowMon"}}</text>
     <text x="0" y="{{celly 2 | add 10}}" class="hm-day">{{$p.T "dowWed"}}</text>
     <text x="0" y="{{celly 4 | add 10}}" class="hm-day">{{$p.T "dowFri"}}</text>
-    {{range .Cells}}<rect x="{{cellx .X}}" y="{{celly .Y}}" width="11" height="11" rx="2" class="l{{.Level}}" data-x="{{.X}}" data-y="{{.Y}}" data-label="{{.Label}}"><title>{{.Label}}</title></rect>{{end}}
+    {{range .Cells}}<rect x="{{cellx .X}}" y="{{celly .Y}}" width="11" height="11" rx="2" class="l{{.Level}}{{if .Frozen}} fz{{end}}" data-x="{{.X}}" data-y="{{.Y}}" data-label="{{.Label}}"><title>{{.Label}}</title></rect>{{end}}
   </svg>
   </div>
   <div class="heat-foot"><span id="heat-read" class="dim small" aria-live="polite"></span>
-    <span class="heat-key dim small">{{$p.T "less"}} <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> {{$p.T "more"}}</span></div>
+    <span class="heat-key dim small">{{$p.T "less"}} <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> {{$p.T "more"}} <i class="fz"></i> {{$p.T "heatFrozenKey"}}</span></div>
   <details class="sr-table"><summary class="dim small">{{$p.T "heatTable"}}</summary>
     <ul class="heat-list">{{range .Active}}<li>{{.Label}}</li>{{else}}<li>{{$p.T "heatNone"}}</li>{{end}}</ul>
   </details>

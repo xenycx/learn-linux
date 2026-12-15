@@ -162,3 +162,15 @@ func (s *Store) UsableBanks(ctx context.Context) (map[int]map[string]PlacementBa
 	}
 	return out, rows.Err()
 }
+
+// LastCourse is the course the learner worked on last: the newest opened
+// or passed day, or the newest exercise, quiz or day done. 0 when none.
+func (s *Store) LastCourse(ctx context.Context, userID string) int {
+	var id int
+	_ = s.DB.QueryRow(ctx, `select course_id from (
+			select d.course_id, p.updated_at as at from progress p join course_days d on d.id = p.day_id where p.user_id = $1
+			union all
+			select course_id, at from activity where user_id = $1 and course_id is not null and kind in ('exercise_passed', 'quiz_done', 'day_done')
+		) x order by at desc limit 1`, userID).Scan(&id)
+	return id
+}

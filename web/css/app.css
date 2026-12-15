@@ -47,6 +47,7 @@
 	--faint: #8b8a9c;
 	--ok: #5ee08a;
 	--bad: #ff6b6b;
+	--ice: #8cc3ff;
 
 	--files: #3dd6c6;
 	--textc: #ff6fae;
@@ -3603,6 +3604,9 @@ footer.foot {
 .streak-chip.risk { border-color: color-mix(in oklab, var(--bad) 60%, var(--rule)); }
 .streak-chip.risk .streak-mark { color: var(--bad); animation: blink 1.2s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0.25; } }
+/* evening, nothing done, but a freeze covers today: calm ice blue */
+.streak-chip.ice { border-color: color-mix(in oklab, var(--ice) 55%, var(--rule)); }
+.streak-chip.ice .streak-mark { color: var(--ice); }
 .bell-wrap { position: relative; }
 .bell {
 	position: relative;
@@ -3899,6 +3903,7 @@ footer.foot {
 .sp-dots { grid-area: dots; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 5px; }
 .sp-dots i { height: 26px; border-radius: 5px; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--rule-2); }
 .sp-dots i.on { background: var(--nav); box-shadow: none; }
+.sp-dots i.fz { background: color-mix(in oklab, var(--ice) 45%, var(--sunk)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ice) 60%, transparent); }
 .sp-dots i.today { box-shadow: inset 0 0 0 1px var(--rule-2), 0 0 0 2px var(--raised), 0 0 0 3px var(--quiet); }
 .sp-dots i.on.today { box-shadow: 0 0 0 2px var(--raised), 0 0 0 3px var(--nav); }
 .sp-side { grid-area: side; display: grid; gap: 0.35rem; justify-items: end; text-align: right; }
@@ -3922,6 +3927,7 @@ footer.foot {
 .heatmap rect.l2 { fill: color-mix(in oklab, var(--nav) 55%, var(--raised)); stroke: none; }
 .heatmap rect.l3 { fill: color-mix(in oklab, var(--nav) 78%, var(--raised)); stroke: none; }
 .heatmap rect.l4 { fill: var(--nav); stroke: none; }
+.heatmap rect.fz { fill: color-mix(in oklab, var(--ice) 45%, var(--raised)); stroke: none; }
 .heatmap rect.cur { stroke: var(--text); stroke-width: 2; }
 .heat-foot { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-top: 0.4rem; min-height: 1.4em; }
 .heat-key { display: inline-flex; gap: 3px; align-items: center; }
@@ -3930,6 +3936,7 @@ footer.foot {
 .heat-key i.l2 { background: color-mix(in oklab, var(--nav) 55%, var(--raised)); }
 .heat-key i.l3 { background: color-mix(in oklab, var(--nav) 78%, var(--raised)); }
 .heat-key i.l4 { background: var(--nav); }
+.heat-key i.fz { background: color-mix(in oklab, var(--ice) 45%, var(--raised)); margin-left: 6px; }
 .sr-table summary { cursor: pointer; margin-top: 0.3rem; }
 .heat-list { columns: 2; font-size: 0.85rem; color: var(--quiet); }
 

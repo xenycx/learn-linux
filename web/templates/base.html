@@ -39,7 +39,7 @@
     <a href="/en{{.Path}}" hreflang="en" lang="en" {{if eq .Lang "en"}}aria-current="true"{{end}}>EN</a>
   </nav>
   {{with .Bar}}
-    <a class="streak-chip{{if .Streak}} on{{end}}{{if .Done}} lit{{end}}{{if .RiskToday}} risk{{end}}" href="/me" title="{{if .Done}}{{$.T "chipDone" .Streak}}{{else if .Streak}}{{$.T "chipKeep" .Streak}}{{else}}{{$.T "chipStart"}}{{end}}">
+    <a class="streak-chip{{if .Streak}} on{{end}}{{if .Done}} lit{{end}}{{if .RiskToday}} risk{{end}}{{if .IceToday}} ice{{end}}" href="/me" title="{{if .Done}}{{$.T "chipDone" .Streak}}{{else if .IceToday}}{{$.T "chipIce" .Streak}}{{else if .Streak}}{{$.T "chipKeep" .Streak}}{{else}}{{$.T "chipStart"}}{{end}}">
       <span class="streak-mark" aria-hidden="true">{{icon "streak" 16}}</span><span class="num">{{.Streak}}</span><span class="sr">{{$.T "statStreak"}}</span></a>
     <button type="button" class="coin-chip" popovertarget="coin-pop" data-coin-chip aria-label="{{$.T "coinsLabel" .Coins}}">
       {{icon "coin" 16}}<span class="num" data-coins>{{.Coins}}</span></button>

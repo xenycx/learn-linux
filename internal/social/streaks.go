@@ -145,6 +145,26 @@ func CanRepair(s Streak, today Date, now time.Time) bool {
 		(s.RepairedAt == nil || now.Sub(*s.RepairedAt) >= RepairEvery*24*time.Hour)
 }
 
+// Settle spends freezes on missed days that are over, so the freeze count
+// and the calendar show them the next day, not only on the next active
+// day. LastDay moves to the last frozen day and the length stays the
+// same. When the freezes can't cover the gap the streak is lost and the
+// freezes stay (a rescue can still buy the rest).
+func Settle(s Streak, today Date) (Streak, int) {
+	if s.LastDay == nil || s.Current == 0 {
+		return s, 0
+	}
+	missed := DaysBetween(*s.LastDay, today) - 1
+	if missed <= 0 || missed > s.Freezes {
+		return s, 0
+	}
+	s.Freezes -= missed
+	s.FreezesUsed += missed
+	d := today.AddDate(0, 0, -1)
+	s.LastDay = &d
+	return s, missed
+}
+
 // View is the streak as shown, computed without writing.
 type View struct {
 	Current, Longest int
@@ -158,6 +178,7 @@ type View struct {
 	RepairOpen       bool
 	RepairLen        int
 	Last14           []bool // oldest first, today last
+	Froze14          []bool // days a freeze covered, same order
 }
 
 // Show is the displayed streak on today: the current one if it is still
@@ -170,6 +191,9 @@ func Show(s Streak, today Date, now time.Time) View {
 	if v.WeeklyTarget < 1 {
 		v.WeeklyTarget = 3
 	}
+	// Freezes due for days already over count as spent.
+	s, _ = Settle(s, today)
+	v.Freezes = s.Freezes
 	if s.LastDay != nil {
 		gap := DaysBetween(*s.LastDay, today)
 		v.DoneToday = gap == 0

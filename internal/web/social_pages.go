@@ -1148,6 +1148,8 @@ func (s *Server) noteRows(ctx context.Context, lang, userID string, limit int) (
 			row.Text, row.Href = i18n.T(lang, "note.certPending", title()), "/cert/"+fmt.Sprint(n.Data["cert"])
 		case social.NStreakRisk:
 			row.Text, row.Href = i18n.T(lang, "note.streakRisk", num(n.Data["streak"])), "/"
+		case social.NStreakFrozen:
+			row.Text, row.Href = i18n.T(lang, "note.streakFrozen", num(n.Data["days"]), num(n.Data["streak"]), num(n.Data["left"])), "/me"
 		case social.NReview:
 			row.Text, row.Href = i18n.T(lang, "note.review"), "/me"
 		case social.NBackfillBadge:
@@ -1169,6 +1171,8 @@ func noteIcon(kind string) string {
 		return "shield"
 	case social.NStreakRisk:
 		return "bell"
+	case social.NStreakFrozen:
+		return "snow"
 	case social.NReview:
 		return "retry"
 	}
@@ -1261,8 +1265,8 @@ func (s *Server) streakRiskNote(ctx context.Context, userID string) {
 	}
 	today := social.DayOf(now, loc)
 	v := social.Show(social.LoadStreak(ctx, s.DB, userID), today, now)
-	if v.Current == 0 || v.DoneToday {
-		return
+	if v.Current == 0 || v.DoneToday || v.Freezes > 0 {
+		return // a freeze covers today
 	}
 	var had bool
 	_ = s.DB.QueryRow(ctx, `select exists(select 1 from notifications where user_id = $1 and kind = 'streak_risk' and data->>'day' = $2)`, userID, today.Format("2006-01-02")).Scan(&had)

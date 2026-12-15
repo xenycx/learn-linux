@@ -17,8 +17,8 @@ const (
 	ItemRescue = "rescue"
 	ItemRepair = "repair"
 
-	PriceFreeze    = 40  // one streak freeze
-	PriceRescueDay = 40  // per missed day a rescue fills
+	PriceFreeze    = 75  // one streak freeze (about two days of work)
+	PriceRescueDay = 90  // per missed day a rescue fills (more than a freeze bought ahead)
 	PriceRepair    = 100 // bring a broken streak back today
 
 	ShopFreezeCap = 3 // freezes you can hold when buying

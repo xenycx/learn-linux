@@ -71,7 +71,7 @@ export function celebrate(r: Result | null | undefined) {
 			const n = chip.querySelector('.num');
 			if (n) n.textContent = String(r.streak.Current);
 			chip.classList.toggle('lit', r.streak.DoneToday);
-			chip.classList.remove('risk');
+			chip.classList.remove('risk', 'ice');
 			if (r.kept && !reduced) chip.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 420 });
 		}
 	}

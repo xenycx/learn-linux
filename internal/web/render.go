@@ -54,7 +54,8 @@ type barInfo struct {
 	Unread    int
 	Handle    string
 	Freezes   int
-	RiskToday bool // evening, streak alive, nothing done today
+	RiskToday bool // evening, streak alive, nothing done today, no freeze
+	IceToday  bool // the same, but a freeze will cover today
 	Coins     int
 	Term      string // lab terminal theme ("" is the default)
 	TermPal   string // its palette as JSON, for xterm ("" for the default)

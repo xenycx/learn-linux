@@ -16,6 +16,7 @@ const (
 	NCert          = "cert"
 	NCertPending   = "cert_pending"
 	NStreakRisk    = "streak_risk"
+	NStreakFrozen  = "streak_frozen"
 	NReview        = "review_ready"
 	NBackfillBadge = "backfill_badges"
 )

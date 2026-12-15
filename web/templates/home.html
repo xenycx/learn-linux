@@ -8,7 +8,7 @@
     <b class="ms-title">{{.Title}}</b>
     {{if .Total}}<span class="ms-meter" aria-hidden="true">{{range $i, $_ := seq .Total}}<i{{if lt $i $.Data.Next.Done}} class="on"{{end}}></i>{{end}}</span>
     <span class="num ms-prog">{{$p.T "courseProgress" .Done .Total}}</span>{{end}}
-    <span class="btn go small ms-go">{{if .Done}}{{$p.T "continue"}}{{else}}{{$p.T "openCourse"}}{{end}} {{icon "arrow-right" 15}}</span>
+    <span class="btn go small ms-go">{{if or .Done $d.Resume}}{{$p.T "continue"}}{{else}}{{$p.T "openCourse"}}{{end}} {{icon "arrow-right" 15}}</span>
   </a>
   {{else}}{{if $d.Items}}<p class="ms-next ms-done">{{icon "trophy" 18}} {{.T "home.allDone"}}</p>{{end}}{{end}}
 </section>

@@ -157,3 +157,33 @@ func TestMilestones(t *testing.T) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+func TestSettleSpendsFreezesForPastDays(t *testing.T) {
+	d := func(day int) Date { return time.Date(2026, 12, day, 0, 0, 0, 0, time.UTC) }
+	last := d(13)
+	s := Streak{Current: 4, Longest: 4, LastDay: &last, Freezes: 3}
+	// Today is the 15th: the 14th was missed and is over.
+	ns, n := Settle(s, d(15))
+	if n != 1 || ns.Freezes != 2 || ns.FreezesUsed != 1 || !ns.LastDay.Equal(d(14)) || ns.Current != 4 {
+		t.Fatalf("settle: n=%d %+v", n, ns)
+	}
+	// Settling again changes nothing.
+	if _, n := Settle(ns, d(15)); n != 0 {
+		t.Fatalf("second settle spent %d", n)
+	}
+	// The next active day grows the streak by one, no more freezes spent.
+	ns, o := Apply(ns, d(15), 1, 1, time.Now())
+	if ns.Current != 5 || ns.Freezes != 2 || o.Froze != 0 {
+		t.Fatalf("apply after settle: %+v %+v", ns, o)
+	}
+	// Show counts due freezes before they are written.
+	v := Show(s, d(15), time.Now())
+	if v.Current != 4 || v.Freezes != 2 {
+		t.Fatalf("show: %+v", v)
+	}
+	// Too many missed days: the streak is lost and the freezes stay.
+	ns, n = Settle(s, d(19))
+	if n != 0 || ns.Freezes != 3 {
+		t.Fatalf("lost streak spent freezes: %d %+v", n, ns)
+	}
+}

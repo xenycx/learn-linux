@@ -89,6 +89,7 @@ type pathItem struct {
 type homeData struct {
 	Items     []pathItem
 	Next      *pathItem
+	Resume    bool // Next is the course worked on last
 	Placement bool
 	PlaceHref string
 	SignedIn  bool
@@ -266,6 +267,16 @@ func (s *Server) renderHome(w http.ResponseWriter, r *http.Request, lang string,
 	for i := range d.Items {
 		if d.Items[i].State == "next" {
 			d.Next = &d.Items[i]
+		}
+	}
+	// Signed in: continue the course worked on last, while it is unfinished.
+	if uid := userID(r); uid != "" {
+		if last := s.Learn.LastCourse(ctx, uid); last != 0 {
+			for i := range d.Items {
+				if d.Items[i].ID == last && d.Items[i].State != "done" {
+					d.Next, d.Resume = &d.Items[i], true
+				}
+			}
 		}
 	}
 	d.LabName = "guest"

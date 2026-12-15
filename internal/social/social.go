@@ -311,6 +311,69 @@ func bumpStreak(ctx context.Context, q db.Q, userID string, ev Event, today Date
 	return nil
 }
 
+// Pool can start a transaction (a *pgxpool.Pool).
+type Pool interface {
+	db.Q
+	Begin(ctx context.Context) (pgx.Tx, error)
+}
+
+// SettleStreak spends freezes on missed days that are over (see Settle),
+// logs them and tells the learner. One read when nothing is due.
+func SettleStreak(ctx context.Context, p Pool, userID, tz string) error {
+	now := time.Now()
+	today := DayOf(now, Loc(tz))
+	if _, n := Settle(LoadStreak(ctx, p, userID), today); n == 0 {
+		return nil
+	}
+	return pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
+		s, err := scanStreak(tx.QueryRow(ctx, `select `+streakCols+` from streaks where user_id = $1 for update`, userID))
+		if err != nil {
+			return err
+		}
+		ns, n := Settle(s, today)
+		if n == 0 {
+			return nil
+		}
+		if err := saveStreak(ctx, tx, userID, ns); err != nil {
+			return err
+		}
+		last := ns.LastDay.Format("2006-01-02")
+		if _, _, err := insertActivity(ctx, tx, userID, Event{Kind: StreakFrozen, At: now, Data: map[string]any{"days": n, "last": last}}, today, false); err != nil {
+			return err
+		}
+		return Notify(ctx, tx, userID, NStreakFrozen, map[string]any{"days": n, "streak": ns.Current, "left": ns.Freezes, "day": last})
+	})
+}
+
+// FrozenDays are the days a freeze covered since a date. An event's days
+// end at data.last, or the day before it for older events (spent on the
+// next active day).
+func FrozenDays(ctx context.Context, q db.Q, userID string, since Date) map[Date]bool {
+	out := map[Date]bool{}
+	rows, err := q.Query(ctx, `select day_local, coalesce((data->>'days')::int, 0), coalesce(data->>'last', '') from activity
+		where user_id = $1 and kind = 'streak_frozen' and day_local >= $2`, userID, since)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var day Date
+		var n int
+		var last string
+		if rows.Scan(&day, &n, &last) != nil {
+			continue
+		}
+		end := day.AddDate(0, 0, -1)
+		if t, err := time.Parse("2006-01-02", last); err == nil {
+			end = t
+		}
+		for i := 0; i < n && i < 30; i++ {
+			out[end.AddDate(0, 0, -i)] = true
+		}
+	}
+	return out
+}
+
 // TodayOf is the learner's local date now.
 func TodayOf(tz string) Date { return DayOf(time.Now(), Loc(tz)) }
 

@@ -695,11 +695,13 @@ func (s *Server) barOf(ctx context.Context, userID string) *barInfo {
 	if err := s.DB.QueryRow(ctx, `select tz, coalesce(handle, '') from users where id = $1`, userID).Scan(&tz, &b.Handle); err != nil {
 		return nil
 	}
+	_ = social.SettleStreak(ctx, s.DB, userID, tz)
 	st := social.LoadStreak(ctx, s.DB, userID)
 	now := time.Now()
 	v := social.Show(st, social.DayOf(now, social.Loc(tz)), now)
 	b.Streak, b.Done, b.Freezes = v.Current, v.DoneToday, v.Freezes
-	b.RiskToday = v.Current > 0 && !v.DoneToday && now.In(social.Loc(tz)).Hour() >= 18
+	evening := v.Current > 0 && !v.DoneToday && now.In(social.Loc(tz)).Hour() >= 18
+	b.RiskToday, b.IceToday = evening && v.Freezes == 0, evening && v.Freezes > 0
 	b.Unread = social.Unread(ctx, s.DB, userID)
 	wl := social.LoadWallet(ctx, s.DB, userID)
 	b.Coins, b.Term, b.Cursor = wl.Balance, wl.Term, wl.Cursor
